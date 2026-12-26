@@ -57,6 +57,7 @@
     mig29: { how: 'cloud', c: [0xa3ada4, 0x76857b], k: 0.055, soft: 0.015, at: 0.5, under: 0xb4bfc2, line: -0.3 },
     su47: { how: 'cloud', c: [0x34383e, 0x2c3035], k: 0.03, soft: 0.1, at: 0.5, under: 0x363a40, line: -0.4 },
     su57: { how: 'pixel', c: [0x8297a8, 0x4e5f70], k: 0.06, soft: 0.01, at: 0.47, under: 0xa9bccb, line: -0.2 },
+    x29: { how: 'x29', c: [0xeff0f0, 0xc23a24, 0x16181b], under: 0xeff0f0, line: -9 },
     an225: { how: 'mriya', c: [0xeef0f2, 0xf0c21a, 0x1c4fa8], under: 0xa8b5d2, line: -9 },
     f22: { how: 'cloud', c: [0x8b939a, 0x6d757d], k: 0.045, soft: 0.09, at: 0.5, under: 0x8d959c, line: -0.3 },
     j20: { how: 'cloud', c: [0x5d656d, 0x4d555d], k: 0.05, soft: 0.05, at: 0.5, under: 0x6a727a, line: -0.35 },
@@ -70,6 +71,15 @@
     const soot = paint && o.ex && o.ex.length ? o.ex.length > 1 ? 2 : 1 : 0, cloud = (q) => `texture2D(tNz, ${q}).r`;
     const pat = !s ? '' : `vec2 sp = vSkn.xz * uSp.x + vec2(vSkn.y * uSp.x * 0.8, 0.37); vec3 sc;
       ${s.how === 'viper' ? 'float wob = (nA.g - 0.5) * 1.6, up = smoothstep(0.3, 0.42, vSup + wob * 0.12) * (1.0 - smoothstep(3.0, 3.3, vSkn.z + wob * 1.4)) * (1.0 - smoothstep(3.2, 3.45, abs(vSkn.x) + wob * 0.5)); sc = mix(uSc[1], uSc[0], up);'
+        : s.how === 'x29' ? `// NASA test colours: black bands edged with red along the body, up the tail, across the wing roots and the canards; anti-glare panel and nose tip in black
+          sc = uSc[0]; float ax = abs(vSkn.x), z = vSkn.z, y = vSkn.y, d = 9.0, t = 0.1; bool flat_ = abs(vSup) > 0.6;
+          if (y > 0.05 && ax > 0.93 && z < -1.05 && z > -3.5) { d = z - (-3.35 + 0.85 * (ax - 0.95)) - 0.3; t = 0.085; }
+          else if (flat_ && ax > 0.5 && z > -1.6 && y > 0.05) { d = z - (-0.95 + 2.3 * pow(max(0.0, (3.0 - ax) / 2.4), 1.7) - 1.1 * max(0.0, ax - 3.0)); t = 0.13; }
+          else if (ax < 1.0 && y < 0.6) { float n = smoothstep(-7.1, -8.35, z); d = y - mix(-0.3, -0.16, smoothstep(-3.0, -8.0, z)); t = 0.095 + 0.03 * smoothstep(-3.5, -5.5, z) + 0.4 * n;
+            if (z > 3.3 && z < 4.6) { float up = max(abs(z - 3.95) - 0.17, 0.0) , v = z - 3.95; d = z > 3.95 && y < -0.2 ? max(d, v - 0.02) : d; if (y > -0.3 && y < 0.22) { d = abs(v) < abs(d) + 0.08 ? v : d; t = 0.13; } } else if (z >= 4.6) d = 9.0; }
+          float e = max(fwidth(d), 0.003), q = abs(d); if (e > 0.2) e = 0.003;
+          sc = mix(sc, uSc[1], smoothstep(t + 0.03 - e, t + 0.03 + e, q) * (1.0 - smoothstep(t + 0.062 - e, t + 0.062 + e, q))); sc = mix(sc, uSc[2], 1.0 - smoothstep(t - e, t + e, q));
+          if (z < -4.6 && z > -7.6 && y > -0.02) { float w = max(0.0, z + 6.75) / 1.9, a = ax - 0.36 * sqrt(w), w2 = max(0.0, z + 7.3) / 1.9, a2 = ax - 0.36 * sqrt(w2), f = max(fwidth(a), 0.003); if (z > -6.75) sc = mix(sc, uSc[2], 1.0 - smoothstep(-f, f, a)); if (z < -5.9 && z > -7.3 && a > 0.02) sc = mix(sc, uSc[1], 1.0 - smoothstep(0.02, 0.035, abs(a2))); }`
         : s.how === 'mriya' ? `// yellow over blue with white edges round the nose and along the body, bluish grey below them, following the belly up to the tail; the same sweep on the fins
           sc = uSc[0]; float ax = abs(vSkn.x), zt = max(0.0, vSkn.z - 8.0), h = vSkn.y - 0.0052 * zt * zt - 0.32 * exp(-pow((vSkn.z + 35.0) / 5.0, 2.0)) + 0.45 * smoothstep(-30.0, -12.0, vSkn.z), e = max(fwidth(h), 0.004);
           float yb = -1.42, yt = mix(-0.42, yb, smoothstep(-16.0, 16.0, vSkn.z)), bt = -1.52, bb = mix(-2.42, -2.0, smoothstep(-34.0, -10.0, vSkn.z)); if (ax < (vSkn.z < 21.0 ? 5.4 : 5.6 - vSkn.z * 0.105) && vSkn.y < 2.6) {

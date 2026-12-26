@@ -146,6 +146,18 @@ window.G = {};
       stats: 'Mach 2.2 · 9 g · 2 × D-30F6'
     },
     {
+      id: 'x29', name: 'Grumman X-29', role: 'Forward-swept wing research jet', origin: 'USA', price: 380000,
+      mass: 7400, S: 17.54, span: 8.29, length: 14.7,
+      thrustDry: 47000, thrustAB: 71200, machThrust: 0.12,
+      CL0: 0.1, CLa: 4.1, alphaStall: 0.72, flapCL: 0.42, CD0: 0.0205, k: 0.112, CDw: 0.03,
+      maxG: 7, minG: -3, rollRate: 3.6, pitchRate: 1.15, yawRate: 0.38, tauRoll: 0.14, tauPitch: 0.17,
+      qRef: 5200, machLimit: 1.6, ceiling: 16760, gearH: 1.75, maxRot: 0.22, sinkLimit: 6, spool: 0.6,
+      weapons: [{ type: 'mk82', count: 4 }], flares: 16,
+      cam: { dist: 24, height: 4.6, cockpit: [0, 0.82, -4.05] },
+      sound: { whine: [950, 3500, 0.05, 'sawtooth'], roar: [950, 0.46], rumble: [170, 0.45], ab: 0.85 },
+      stats: 'Mach 1.6 · 7 g · 1 × F404-GE-400'
+    },
+    {
       id: 'su57', name: 'Sukhoi Su-57 Felon', role: 'Stealth multirole', origin: 'Russia', price: 650000,
       mass: 26000, S: 78.8, span: 14.1, length: 20.1,
       thrustDry: 176000, thrustAB: 294000, machThrust: 0.12,

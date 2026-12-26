@@ -22,6 +22,7 @@
     f35: { tail: 'fin', finS: true, strips: [[-5.9, 0.0, 0.8], [-1.6, 0.35, 0.7]], fin: 0.45, tip: true },
     f22: { tail: 'fin', finS: true, strips: [[-7.0, 0.1, 0.9], [-2.2, 0.4, 0.9]], fin: 0.45, tip: true },
     su47: { tail: 'fin' },
+    x29: { tail: 'fin' },
     su57: { tail: 'fin', top: 0.5, belly: 0 },
     rafale: { tail: 'fin', finS: true, strips: [[-5.6, 0.0, 0.8], [1.6, 0.4, 0.9]], fin: 0.42, tip: true },
     typhoon: { tail: 'fin', finS: true, belly: 0, strips: [[-6.1, 0.1, 0.9], [2.0, 0.4, 0.9]], fin: 0.42, tip: true },

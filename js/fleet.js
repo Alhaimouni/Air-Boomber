@@ -41,6 +41,27 @@
       m.userData.engines = [[0, 0, 7.8]]; K.flames(m, m.userData.engines, 0.46, 6.2);
       return { m, gear: { nz: -2.35, mz: 1.15, tr: 1.18, rx: 0.5, r: 0.34, main: 'fwd', nose: 'aft' }, pylons: [[1.9, 2], [2.9, 1], [3.8, 0]] };
     },
+    x29(s) {
+      // forward-swept wing on an F-5A nose: cheek intakes, close canards, long strakes beside the nozzle with flaps at their ends, one tall fin
+      const { m, core } = begin(), b = paint(0xeff0f0, 0.38), b2 = paint(0xe6e8e9, 0.4);
+      const hull = skin([[-8.68, 0.012, -0.17, -0.2], [-8.45, 0.1, -0.07, -0.29], [-8.1, 0.2, 0.02, -0.38], [-7.5, 0.32, 0.15, -0.47], [-6.6, 0.42, 0.3, -0.55], [-5.6, 0.48, 0.44, -0.6], [-4.7, 0.5, 0.56, -0.64], [-3.6, 0.53, 0.84, -0.7], [-2.2, 0.57, 0.93, -0.75], [-0.5, 0.6, 0.88, -0.78], [1.2, 0.55, 0.78, -0.74], [3.0, 0.5, 0.63, -0.62], [4.3, 0.47, 0.5, -0.5], [5.02, 0.455, 0.455, -0.455]], b, { nt: 2.05, nb: 2.3, seg: 48, open: 'a' }); core.add(hull);
+      m.add(at(cyl(0.012, 0.03, 1.45, M.strutW), 0, -0.185, -9.38)); if (K.full) [[0.13, 0], [0, 0.13]].forEach((q) => m.add(at(box(0.01 + q[0], 0.01 + q[1], 0.09, M.strut), 0, -0.185, -9.85)));   // air data boom with its vanes
+      both(m, duct([[-3.63, 0.22, 0.42, -0.56, -0.08, 3.4, 3, 0.69], [-2.6, 0.24, 0.46, -0.62, -0.08, 3.4, 3, 0.67], [-1.4, 0.25, 0.46, -0.64, -0.08, 3.2, 3, 0.65], [-0.5, 0.24, 0.42, -0.6, -0.08, 3, 2.8, 0.55], [1.3, 0.14, 0.24, -0.42, -0.06, 2.4, 2.4, 0.42]], b, { rake: [-0.1, 0.12, 0.35], depth: 1.8 }));
+      both(m, at(box(0.09, 0.62, 0.9, b2), 0.5, -0.08, -3.05));
+      const W = [[0.5, -0.72], [1.54, -0.18], [4.145, -1.52], [4.145, -0.33], [1.12, 2.55], [0.5, 2.55]], pl = PL(0, 0.2, 0);
+      ctl(m, 1, W, 0.17, b, [{ e: 3, c: 0.72, taper: 0.45, segs: [[0.02, 0.36, 'flaperon', 0.4], [0.37, 0.68, 'flaperon', 0.4], [0.69, 0.95, 'ail', 0.4]] }], pl, true);
+      ctl(m, 1, [[0.4, 1.5], [1.13, 2.2], [1.13, 5.07], [0.4, 5.07]], 0.14, b, [{ e: 2, c: 0.95, taper: 1, segs: [[0.1, 0.97, 'elevTE', 0.35]] }], PL(0, 0.06, 0), true);
+      allMove(m, 1, [[0.95, -3.35], [2.07, -2.4], [2.07, -1.7], [0.95, -1.1]], 0.09, b, -2.05, PL(0, 0.22, 0), true, 'canard', 0.35);
+      const Fp = [[2.75, 0.55], [4.55, 2.6], [5.4, 2.6], [5.05, 0.45]], fl = PL(0, 0, 0); ctl(m, 0, Fp, 0.15, b, [{ e: 2, c: 0.52, segs: [[0.14, 0.93, 'rud', 0.45]] }], fl, false);
+      m.add(skin([[2.2, 0.03, 0.72, 0.55], [3.0, 0.12, 0.78, 0.45], [4.6, 0.14, 0.66, 0.35], [5.3, 0.1, 0.58, 0.4], [5.5, 0.03, 0.52, 0.45]], b, { seg: 16 }));
+      canopy(core, hull, [[-5.62, 0.05, 0.46, 0.38], [-5.25, 0.25, 0.7, 0.42], [-4.75, 0.35, 0.95, 0.48], [-4.2, 0.37, 1.08, 0.56], [-3.6, 0.33, 1.06, 0.66], [-3.1, 0.2, 0.98, 0.76], [-2.75, 0.05, 0.93, 0.84]], [-4.72]);
+      nozzle(m, 0.45, 0.34, 0.64, 0, 0, 5.3, false, 'x29', 0.8);
+      insignia(m, 'usaf', { p: W, t: 0.17, pl, s: 3.2, z: 0.05, d: 0.7 }, null);
+      if (K.full) { const N = (t, c, y, z, h, w) => [1, -1].forEach((q) => mark(m, 0, Fp, 0.15, fl, y, z, h, w, decal('text', t, c), q)); N('NASA', '#d2402a', 1.86, 4.42, 0.24, 0.95); N('049', '#24282c', 1.6, 4.45, 0.19, 0.76); N('USAF', '#24282c', 1.24, 4.2, 0.24, 0.95); }
+      if (K.full) { markBody(m, hull, -7.35, -7, 0.62, 22, decal('text', 'X-29', '#f2f2f0')); markBody(m, hull, 2.3, -26, 2.3, 17, decal('text', 'GRUMMAN  DARPA  NASA  USAF', '#f2f2f0')); }
+      m.userData.engines = [[0, 0, 5.62]]; K.flames(m, m.userData.engines, 0.33, 4.8);
+      return { m, gear: { nz: -4.5, mz: 0.95, tr: 1.05, rx: 0.5, r: 0.31, main: 'fwd', nose: 'fwd' }, pylons: [[1.9, 1], [2.8, 0]] };
+    },
     f22(s) {
       const { m, core } = begin(), b = paint(0x747c84, 0.42), b2 = paint(0x666e77, 0.42);
       const hull = skin([[-9.46, 0.02, -0.1, -0.13, -0.11, 1.5, 1.5], [-9.32, 0.13, 0.0, -0.21, -0.11, 1.55, 1.45], [-8.9, 0.31, 0.13, -0.3, -0.1, 1.6, 1.4], [-7.8, 0.58, 0.38, -0.5, -0.06, 1.7, 1.45], [-6.6, 0.84, 0.6, -0.64, 0, 1.8, 1.6], [-5.2, 1.05, 0.74, -0.76, 0.04, 1.9, 2], [-3.6, 1.35, 0.92, -0.84, 0.06, 2, 3], [-1.6, 1.9, 1.0, -0.88, 0.08, 2.2, 5], [1.0, 2.14, 0.94, -0.86, 0.08, 2.4, 6], [4.0, 2.1, 0.76, -0.74, 0.08, 2.6, 5], [6.2, 1.75, 0.55, -0.52, 0.04, 3, 4], [7.35, 1.47, 0.43, -0.43, 0, 6, 6]], b, { seg: 44 }); core.add(hull, K.twinTail(hull, [[0.74, 0, 0.67, 0.44, 0.24], [-0.74, 0, 0.67, 0.44, 0.24]], { from: 4.6, to: 7.34, k: 0.3 }));
@@ -340,10 +361,20 @@
         eg.add(patch(nac.userData.out, -3.19, -2.95, 0, 360, M.lip, { lift: 0.012, na: 40, nz: 3 })); if (K.full) [[0, 180], [180, 0]].forEach((s) => { const A = (a) => (s[0] ? 180 - a : a); eg.add(patch(nac.userData.out, -2.8, 0.0, A(16), A(1), blue, { lift: 0.012, na: 6, nz: 10, z0b: -2.8, z1b: -0.9 })); eg.add(patch(nac.userData.out, -2.8, -0.9, A(-1), A(-9), yel, { lift: 0.012, na: 5, nz: 10, z0b: -2.8, z1b: -1.6 })); });
         K.hotEnd(eg, 0, 0, 0, [-0.35, 1.36, 0.79, 1.225], [[-0.4, 1.0], [0.5, 0.96], [2.0, 0.84], [2.9, 0.62]], [[2.3, 0.36], [2.9, 0.31], [3.9, 0.03]]); eg.add(K.fin([[-1.9, 1.3], [1.2, 2.75], [6.2, 2.65], [2.4, 0.75]], 0.5, b)); both(m, eg); eng.push([x, y, z + 4.0], [-x, y, z + 4.0]);
       });
-      // the flight deck sits high above the nose: two big panes and two small ones on each side, on a narrow crown
-      const pane = (z0, z1, a0, a1, mat, lift, o) => patch(hull, z0, z1, a0, a1, mat, Object.assign({ lift }, o || {}));
-      const PW = [[-38.9, -38.02, 76.2, 89.3, -38.95, -38.06], [-38.86, -37.98, 65.5, 75.0, -38.72, -37.86], [-38.6, -37.76, 59.0, 64.2, -38.46, -37.62], [-38.12, -37.36, 53.5, 57.8, -37.98, -37.26]];
-      PW.forEach((w) => { [1, 0].forEach((side) => { const g = 0.03, l = (e, a, c) => pane(w[0] - e, w[1] + e, side ? a : 180 - a, side ? c : 180 - c, e ? frame : M.window, e ? 0.012 : 0.026, { z0b: w[4] - e, z1b: w[5] + e }); [l(g, w[2] - 0.5, w[3] + 0.5), l(0, w[2], w[3])].forEach((x) => { x.userData.fpHide = true; core.add(x); }); }); });
+      // two broad panes in front and two small ones on each side, with rounded corners, set in rubber on a narrow crown. Corners are given as seen
+      // from ahead [x, y] and every point is carried back along z onto the skin
+      const D = hull.userData.loft.rows, onHull = (x, y) => { let z0 = -41.5, z1 = -34; for (let i = 0; i < 22; i++) { const z = (z0 + z1) / 2, q = K.loft.sec(D, z), up = y >= q[4]; if (Math.pow(Math.abs(x) / q[1], up ? q[5] : q[6]) + Math.pow(Math.abs(y - q[4]) / (up ? q[2] - q[4] : q[4] - q[3]), up ? q[5] : q[6]) > 1) z0 = z; else z1 = z; } return z1; };
+      const glass = new T.MeshPhysicalMaterial({ color: 0x1d2a33, metalness: 0.6, roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.5, side: T.DoubleSide }), rubber = std(0x34393e, 0.1, 0.7); glass.userData.noPaint = rubber.userData.noPaint = true; rubber.side = T.DoubleSide;
+      // c: bottom inner, bottom outer, top outer, top inner; grow: width of the seal
+      const pane = (c, side, grow, lift, mat) => { const cx = (c[0][0] + c[1][0] + c[2][0] + c[3][0]) / 4, cy = (c[0][1] + c[1][1] + c[2][1] + c[3][1]) / 4, NR = K.full ? 7 : 2, NA = K.full ? 44 : 16, pos = [], idx = [], r = 0.24;
+        const w = Math.hypot(c[1][0] - c[0][0], c[1][1] - c[0][1]), h = Math.hypot(c[3][0] - c[0][0], c[3][1] - c[0][1]), gu = grow / w, gv = grow / h, ru = Math.min(0.5, r * Math.min(w, h) / w), rv = Math.min(0.5, r * Math.min(w, h) / h);
+        const rim = []; for (let i = 0; i < NA; i++) { const n = NA / 4, k = Math.floor(i / n), t = (i % n) / (n - 1) * Math.PI / 2 + k * Math.PI / 2, su = k === 0 || k === 3 ? 1 : 0, sv = k < 2 ? 1 : 0; rim.push([su ? 1 - ru + Math.cos(t) * ru : ru + Math.cos(t) * ru, sv ? 1 - rv + Math.sin(t) * rv : rv + Math.sin(t) * rv]); }
+        const pt = (u, v) => { u = 0.5 + (u - 0.5) * (1 + 2 * gu); v = 0.5 + (v - 0.5) * (1 + 2 * gv); const f = (k) => (c[0][k] * (1 - u) + c[1][k] * u) * (1 - v) + (c[3][k] * (1 - u) + c[2][k] * u) * v, x = f(0), y = f(1), z = onHull(x, y), e = 0.03, nx = (onHull(x + e, y) - onHull(x - e, y)) / (2 * e), ny = (onHull(x, y + e) - onHull(x, y - e)) / (2 * e), l = lift / Math.hypot(nx, ny, 1); pos.push(side * (x + nx * l), y + ny * l, z - l); };
+        pt(0.5, 0.5); for (let j = 1; j <= NR; j++) rim.forEach((q) => pt(0.5 + (q[0] - 0.5) * j / NR, 0.5 + (q[1] - 0.5) * j / NR));
+        const V = (j, i) => 1 + (j - 1) * NA + i % NA, tri = (a, b2, d) => (side > 0 ? idx.push(a, d, b2) : idx.push(a, b2, d)); for (let i = 0; i < NA; i++) { tri(0, V(1, i), V(1, i + 1)); for (let j = 1; j < NR; j++) { tri(V(j, i), V(j + 1, i), V(j + 1, i + 1)); tri(V(j, i), V(j + 1, i + 1), V(j, i + 1)); } }
+        const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.setIndex(idx); g.computeVertexNormals(); const ms = new T.Mesh(g, mat); ms.userData.fpHide = true; core.add(ms); };
+      [[[0.06, 2.62], [1.02, 2.6], [0.86, 3.24], [0.06, 3.28]], [[1.13, 2.59], [1.52, 2.56], [1.29, 3.14], [0.97, 3.22]], [[1.63, 2.54], [1.96, 2.5], [1.68, 3.0], [1.4, 3.1]]].forEach((c) => [1, -1].forEach((sd) => { pane(c, sd, 0.045, 0.032, rubber); pane(c, sd, 0, 0.046, glass); }));
+      if (K.full) [1, -1].forEach((sd) => { const P = (x, y, l) => new THREE.Vector3(sd * x, y + l * 0.6, onHull(x, y) - l * 0.8), w1 = limb(P(0.95, 2.5, 0.04), P(0.42, 2.86, 0.09), 0.014, M.strut), w2 = limb(P(0.2, 2.72, 0.085), P(0.62, 3.02, 0.085), 0.012, M.strut); [w1, w2].forEach((w) => { w.userData.fpHide = true; core.add(w); }); });   // wipers
       // the seam of the nose door, which swings up in front of the flight deck, the edge of the radome, and the crew door
       [0, 1].forEach((side) => { const A = (a) => (side ? 180 - a : a), seam = (z, zb, a0, a1, w) => m.add(patch(hull, z, z + w, A(a0), A(a1), frame, { lift: 0.008, z0b: zb, z1b: zb + w, na: 30, nz: 1 })); if (!K.full) return;
         seam(-39.5, -39.3, 90, 62, 0.05); seam(-39.3, -36.6, 62, 20, 0.05); seam(-36.6, -33.9, 20, -50, 0.05); seam(-33.9, -33.6, -50, -90, 0.05); seam(-40.7, -41.75, 90, 12, 0.03); });
