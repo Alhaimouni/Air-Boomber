@@ -1227,7 +1227,6 @@
     if (cutTo) { dark += dt / 0.4; if (dark > 1.15) { const fn = cutTo; cutTo = null; dark = 1.15; fn(); } } else dark = Math.max(0, dark - dt / 0.6); // black for a frame or two before the change
     $('fade').style.opacity = clamp(dark, 0, 1);
   }
-  let outside = false;
   function frame(now) {
     requestAnimationFrame(frame);
     if (gfx.fpsCap > 0 && now - last < 1000 / gfx.fpsCap - 1.5) return; // frame limiter
@@ -1249,7 +1248,6 @@
     } else if (g.state === 'cine') { updateCine(dt); renderWorld(); }
     else if (g.state === 'walk') { updateWalk(dt); renderWorld(); }
     else if (g.state === 'fly' || g.state === 'dead') { update(dt); renderWorld(); G.Story.afterRender(); }
-    if (g.state !== 'pause') { const out = g.state === 'fly' && g.view !== 1; if (out !== outside) { outside = out; document.body.classList.toggle('outside', out); } } // makes room for the speed and altitude boxes
     else if (now - pauseR > 250) { pauseR = now; renderWorld(); } // nothing moves while paused: redraw four times a second, not sixty
   }
 
