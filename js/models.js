@@ -5,7 +5,7 @@
   const T = THREE, clamp = G.clamp, V3 = T.Vector3, YA = new V3(0, 1, 0), sstep = G.smoothstep;
   const K = G.AF, M = K.M, { std, box, cyl, blob, fus, at, both, limb } = K, builders = K.builders;
 
-  // ---------- paint: colours, camouflage patterns, finishes and canopy tints
+  // ---------- paint: colours, camouflage patterns and canopy tints
   G.PAINTS = [
     { id: 'factory', name: 'Factory finish' },
     { id: 'ghost', name: 'Air-superiority grey', pat: 'blotch', cols: ['#8c959e', '#6c7680', '#a7b0b8'] },
@@ -23,14 +23,13 @@
     { id: 'custom', name: 'Custom colours…' }
   ];
   G.PATTERNS = [['solid', 'Solid colour'], ['blotch', 'Blotches'], ['splinter', 'Splinter'], ['digital', 'Digital'], ['stripes', 'Tiger stripes']];
-  G.FINISHES = [['std', 'Standard', null], ['matte', 'Matte', [0.1, 0.9]], ['satin', 'Satin', [0.45, 0.45]], ['gloss', 'Gloss', [0.6, 0.18]], ['metal', 'Polished metal', [1.0, 0.22]]];
-  G.GLASSES = [['def', 'Standard for this aircraft'], ['smoke', 'Smoke', 0x1a2a33, 0.34, 0.75], ['gold', 'Gold', 0x7a5c1e, 0.42, 1.0], ['clear', 'Clear', 0xcfe4f0, 0.14, 0.2], ['blue', 'Blue', 0x1c3d6b, 0.5, 0.9], ['amber', 'Amber', 0x8a4a18, 0.5, 0.9], ['mirror', 'Mirror', 0xd5dde4, 0.9, 1.0]];
+  G.GLASSES = [['smoke', 0x1a2a33, 0.34, 0.75], ['gold', 0x7a5c1e, 0.42, 1.0]]; // canopy tints: id, colour, opacity, metalness
   G.LIVERIES = ['Blue', 'Red', 'Orange', 'Green', 'Purple'];
   const glassCache = {};
   function glassMat(id) {
     if (glassCache[id]) return glassCache[id];
-    const d = G.GLASSES.find((q) => q[0] === id) || G.GLASSES[1];
-    const mt = new T.MeshPhysicalMaterial({ color: d[2], metalness: d[4], roughness: 0.05, transparent: true, opacity: d[3], clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 1.7 });
+    const d = G.GLASSES.find((q) => q[0] === id);
+    const mt = new T.MeshPhysicalMaterial({ color: d[1], metalness: d[3], roughness: 0.05, transparent: true, opacity: d[2], clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 1.7 });
     mt.userData.noPaint = true;
     // glass turns mirror-like at glancing angles
     mt.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', 'diffuseColor.a = mix(diffuseColor.a, 0.97, pow(1.0 - saturate(dot(normalize(normal), normalize(vViewPosition))), 2.2));\n#include <opaque_fragment>'); };
@@ -42,9 +41,8 @@
     const sc = G.PAINTS.find((q) => q.id === p.scheme) || G.PAINTS[0];
     let pat = sc.pat, cols = sc.cols;
     if (sc.id === 'custom') { pat = p.pat || 'solid'; cols = [p.c1 || '#7c858e', p.c2 || '#3f4a55']; }
-    const fd = G.FINISHES.find((q) => q[0] === p.finish), fin = fd ? fd[2] : null;
-    if (!cols && !fin) return null;
-    return { pat, hex: cols, cols: cols && cols.map((q) => new T.Color(q)), fin, key: pat + (cols || []).join('') };
+    if (!cols) return null;
+    return { pat, hex: cols, cols: cols.map((q) => new T.Color(q)), key: pat + cols.join('') };
   }
   const skinTex = {};
   function skinMap(which, rep, kind) { // panel lines, bumps and polish: see skin.js
@@ -125,13 +123,12 @@
       if (!mat) {
         mat = bm.clone(); const skin = !bm.map && !bm.userData.noPaint; mat.userData = { noPaint: true };
         if (skin && !spec.rocket) {
-          if (paint && paint.fin) { mat.metalness = paint.fin[0]; mat.roughness = paint.fin[1]; }
           if (metric) { mat.map = skinMap('c', rep, kind); mat.bumpMap = skinMap('h', rep, kind); mat.bumpScale = smoothOnes ? 0.003 : stealth ? 0.004 : 0.007; if (detail) { mat.roughnessMap = skinMap('r', rep, kind); mat.roughness = Math.min(1, mat.roughness * 1.8); } }
           const r = clamp(lum(bm.color) / Lp, 0.5, 1.3), own = sch && !bm.userData.own;
           if (own) mat.color.setScalar(r > 0.99 ? 1 : 0.5 + r * 0.5);
           if (paint && paint.cols) { if (paint.pat === 'solid' || !metric) mat.color.copy(paint.cols[0]).multiplyScalar(r); else { mat.color.setScalar(Math.min(1, r)); mat.map = paintTex(paint, rep, kind); } }
           K.coat(mat, { kind: 'paint', metric, sch: own ? sch : null, dirt, ex: jets });
-        } else if (spec.rocket) { if (skin && paint && paint.fin) { mat.metalness = paint.fin[0]; mat.roughness = paint.fin[1]; } K.coat(mat, { kind: 'trim' }); }
+        } else if (spec.rocket) { K.coat(mat, { kind: 'trim' }); }
         else if (bm.userData.coat) K.coat(mat, Object.assign({ ex: jets, nz: ud.nz }, bm.userData.coat));
         else K.coat(mat, bm === M.nozzle ? { kind: 'heat', ex: jets, flat: spec.id === 'f22' || spec.id === 'b2' } : { kind: 'trim' });
         local.set(key, mat);
@@ -275,7 +272,7 @@
     opt = opt || {};
     const pt = opt.paint || {};
     K.full = !opt.noCockpit || !!opt.detail;
-    K.glass = glassMat(pt.glass && pt.glass !== 'def' && G.GLASSES.some((q) => q[0] === pt.glass) ? pt.glass : defGlass(spec));
+    K.glass = glassMat(defGlass(spec));
     if (spec.id === 'a320' && pt.livery != null && opt.livery == null) opt = Object.assign({}, opt, { livery: pt.livery });
     K.id = spec.id; K.wicks = STEALTH.indexOf(spec.id) >= 0 || spec.id === 'sr71' || spec.rocket ? 0 : clamp(spec.span / 11, 1, 3); const info = builders[spec.id](spec, opt), m = info.m, nav = Object.values(G.navMats), ud = m.userData;
     if (info.gear) K.gear(m, spec, info.gear); if (ud.gear) m.remove(ud.gear);
