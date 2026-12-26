@@ -2,11 +2,11 @@
 (function () {
   'use strict';
   const T = THREE, GB = G.GB, C = G.C, clamp = G.clamp;
-  let GLASS = [0x5c7f9c, 0x6f98a6, 0x3f5468, 0x7d9bb4, 0x5f8f84, 0x94826a, 0x4a5a66, 0x86a4bd, 0x56829c, 0x8d9aa4, 0xa3b4bd];
+  let GLASS = [0x5c7f9c, 0x6a7f86, 0x2e3a46, 0x8a9aa6, 0x4c6e64, 0x8a6e4e, 0x3a4248, 0x7f97a8, 0x3f6478, 0x9a9c98, 0xb4b8b8, 0x6e5a48, 0x50605a];
   let STONE = [0xc9b99a, 0xb5a88f, 0xd8d2c4, 0x9c948a, 0xa89f95, 0xcfc3ad, 0xb8a27e];
   let CONC = [0x9a9a96, 0x8a8c8e, 0xb0aeaa, 0x7d7f82, 0xa5a29b];
   let BRICK = [0x8a4b3a, 0x9c5a45, 0x7a4034, 0xa86a50, 0x6e3b30, 0xb07a5a, 0x93614c];
-  let ROOF = [0x7a3b2e, 0x4a4f55, 0x8c5a3c, 0x3c4a44, 0x5c3a32, 0x2f3438, 0x9a4a35];
+  let ROOF = [0x6c4238, 0x4a4f55, 0x745444, 0x3c4a44, 0x54403a, 0x2f3438, 0x78493c];
   let PAINT = [0xe8e2d2, 0xd9c9a8, 0xc9d6dc, 0xe6d5c3, 0xb8c7b0, 0xdcc0a6, 0xf0ede6, 0xd6b8a8, 0xbfc9d6];
   const sphere = new T.SphereGeometry(1, 20, 12), hemi = new T.SphereGeometry(1, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2),
     cone = new T.ConeGeometry(1, 1, 12), torus = new T.TorusGeometry(1, 0.022, 6, 48), halfCyl = new T.CylinderGeometry(1, 1, 1, 14, 1, false, 0, Math.PI),
@@ -371,22 +371,22 @@
   }
 
   // ---------- regional styles: palettes and which building types each city uses
-  const BASE = { GLASS, STONE, CONC, BRICK, ROOF, PAINT, low: lowKeys, mid: midKeys, tower: towerKeys, lawn: 0x587a3c, walk: 0x6b6c68, park: 0x47702f, trees: true };
+  const BASE = { GLASS, STONE, CONC, BRICK, ROOF, PAINT, low: lowKeys, mid: midKeys, tower: towerKeys, lawn: 0x5a6c40, walk: 0x73726c, park: 0x4a6236, trees: true };
   const STYLES = {
     temperate: {},
     london: { BRICK: [0x7a4a38, 0x8c5a44, 0x6a4034, 0x9a6a52, 0x5e3a30, 0xa07a5e], STONE: [0xcfc6b2, 0xb9b09c, 0xd8d2c4, 0xa69d8c], ROOF: [0x3c4046, 0x4a4f55, 0x5a4a44, 0x2f3438],
       low: ['rowhouse', 'rowhouse', 'rowhouse', 'houses', 'smallApt', 'school'], mid: ['apartment', 'apartment', 'lshape', 'ushape', 'office', 'curtainMid', 'brutalist', 'hotel'] },
     paris: { STONE: [0xe2d8c0, 0xd9cdb2, 0xe8e0cc, 0xd2c6aa], PAINT: [0xe8dfc8, 0xe2d8c0, 0xefe8d8], ROOF: [0x5a6670, 0x4f5a64, 0x66727c], lawn: 0x6f7a5c,
       low: ['haussmann', 'haussmann', 'haussmann', 'smallApt'], mid: ['haussmann', 'haussmann', 'haussmann', 'haussmann', 'hotel', 'ushape'], tower: ['glassBox', 'slantTop', 'tapered', 'ellipse', 'finSlab'] },
-    gulf: { road: 0x5a544a, GLASS: [0x5a8ba6, 0x6ba4b6, 0x3d5c6e, 0x82b0c8, 0x5a9692, 0xa08d62, 0xadc2cc, 0x7391aa, 0x4c808e], STONE: [0xe6dcc4, 0xd8ccb0, 0xf0e8d6], CONC: [0xd0c8b8, 0xc4bca8, 0xddd6c8],
-      BRICK: [0xe2d6ba, 0xd6c8a6, 0xeee4cc], PAINT: [0xf2ecdc, 0xe8dfc8, 0xf6f2e8, 0xe0d4b8], ROOF: [0xd8d0bc, 0xc8beaa], lawn: 0xc8b488, walk: 0x9a917c, park: 0x6f8a4a, trees: false,
+    gulf: { road: 0x544f48, GLASS: [0x5a8ba6, 0x7a949c, 0x34485a, 0x8aa6b4, 0x4c7a76, 0xa88a58, 0xb8bcb8, 0x5f7486, 0x3f6672, 0xc2ae88, 0x8a7a66], STONE: [0xe6dcc4, 0xd8ccb0, 0xf0e8d6], CONC: [0xd0c8b8, 0xc4bca8, 0xddd6c8],
+      BRICK: [0xe2d6ba, 0xd6c8a6, 0xeee4cc], PAINT: [0xf2ecdc, 0xe8dfc8, 0xf6f2e8, 0xe0d4b8], ROOF: [0xd8d0bc, 0xc8beaa], lawn: 0xc8b488, walk: 0x9a917c, park: 0x64744a, trees: false,
       low: ['flats', 'flats', 'villa', 'smallApt', 'flats'], mid: ['curtainMid', 'hotel', 'roundMid', 'mall', 'terrace', 'office', 'curtainMid'],
       tower: ['glassBox', 'twisted', 'twisted', 'tapered', 'cylinder', 'ellipse', 'slantTop', 'octagon', 'weddingCake', 'stacked', 'hexTower', 'notched', 'triangle'] },
-    cairo: { road: 0x5a544a, STONE: [0xcdb98e, 0xbfa97c, 0xd8c8a0], CONC: [0xb8a888, 0xa89878, 0xc4b494], BRICK: [0xa8764e, 0xb88a5e, 0x9a6a48, 0xc09a6c, 0xae8256], PAINT: [0xd8c8a0, 0xcdb98e, 0xe2d4b0, 0xc4ae84],
-      ROOF: [0xb8a888, 0xa89878], lawn: 0xb89c6c, walk: 0x8a7e68, park: 0x6f8a4a, trees: false,
+    cairo: { road: 0x544f48, STONE: [0xcdb98e, 0xbfa97c, 0xd8c8a0], CONC: [0xb8a888, 0xa89878, 0xc4b494], BRICK: [0xa8764e, 0xb88a5e, 0x9a6a48, 0xc09a6c, 0xae8256], PAINT: [0xd8c8a0, 0xcdb98e, 0xe2d4b0, 0xc4ae84],
+      ROOF: [0xb8a888, 0xa89878], lawn: 0xb89c6c, walk: 0x8a7e68, park: 0x64744a, trees: false,
       low: ['flats', 'flats', 'flats', 'smallApt', 'flats', 'masjid'], mid: ['flatsMid', 'flatsMid', 'apartment', 'apartment', 'brutalist', 'lshape', 'masjid'], tower: ['glassBox', 'setback', 'finSlab', 'cross', 'pyramidTop', 'cylinder'] },
-    levant: { road: 0x5a544a, GLASS: [0x5c7f9c, 0x6f98a6, 0x7d9bb4, 0x86a8c0, 0x56829c, 0x94826a], STONE: [0xf0e8d6, 0xe6dcc6, 0xf4eee0], CONC: [0xdcd2bc, 0xd0c6b0], BRICK: [0xece2cc, 0xe2d6bc, 0xf2ead8, 0xe6dcc6], PAINT: [0xf2ecdc, 0xeae2cf, 0xf6f1e4, 0xe4dac4, 0xefe6d2, 0xf8f4ea],
-      ROOF: [0xd8cdb6, 0xc8bca4], lawn: 0xc4b48e, walk: 0xa39a84, park: 0x6f8a4a, trees: false,
+    levant: { road: 0x544f48, GLASS: [0x5c7f9c, 0x6a8088, 0x8c9ca6, 0x3e5262, 0x56707c, 0x94826a, 0xb8b0a0], STONE: [0xf0e8d6, 0xe6dcc6, 0xf4eee0], CONC: [0xdcd2bc, 0xd0c6b0], BRICK: [0xdcd0b8, 0xcfc0a2, 0xe6dcc8, 0xd2c4ae, 0xc6b496, 0xd8c4b0], PAINT: [0xe2d8c4, 0xd2c6ae, 0xeae2d0, 0xc8b89c, 0xdcc8b0, 0xe8e4da, 0xbfb4a2],
+      ROOF: [0xd8cdb6, 0xc8bca4], lawn: 0xc4b48e, walk: 0xa39a84, park: 0x64744a, trees: false,
       low: ['ammanApt', 'ammanApt', 'ammanApt', 'ammanApt', 'flats', 'ammanVilla', 'ammanVilla', 'masjid'], mid: ['ammanBlock', 'ammanBlock', 'ammanBlock', 'flatsMid', 'flatsMid', 'hotel', 'masjid', 'mall'], tower: ['glassBox', 'tapered', 'slantTop', 'ellipse', 'notched'] }
   };
   let ST = BASE;
@@ -759,11 +759,18 @@
   const COL = { plaza: 0x8f8b80, yard: 0x5a5750 };
   // one mesh per residential block keeps the draw-call count down as the cities grow
   // the raised blocks between the streets; the world remembers where they are, for people on foot
-  const kerbed = () => { const gb = new GB(), box = gb.box; gb.box = function (x, y, z, w, h, d) { W.addKerb(x, z, w / 2, d / 2, y + h); return box.apply(this, arguments); }; return gb; };
+  // Each block also tells the shader (cityPatch in world.js) where its middle is, how wide it is and what is laid out on it:
+  // 1 and 2 gardens of houses in rows along x or z, 3 paving, 4 works yard, 5 park, 6 plaza.
+  const kerbed = () => {
+    const gb = new GB(), box = gb.box; let from = 0;
+    gb.box = function (x, y, z, w, h, d) { W.addKerb(x, z, w / 2, d / 2, y + h); from = this.f.length; box.apply(this, arguments); return this.lay(3, x, z, w / 2); };
+    gb.lay = function (kind, x, z, hw) { for (let i = from; i < this.f.length; i += 4) { this.f[i + 2] = -kind; if (hw) { this.f[i] = x; this.f[i + 1] = z; this.f[i + 3] = hw; } } return this; };
+    return gb;
+  };
   function resBlock(slabs, x, z) {
     slabs.box(x, 0, z, BL, 0.3, BL, C(ST.lawn));
     if (ST.trees) for (let i = 0; i < 5; i++) W.parkTrees.push([x + R.range(-64, 64), z + R.range(-8, 8) + (R.chance(0.5) ? 0 : R.range(-60, 60)), R.range(0.45, 0.8)]);
-    const vertical = R.chance(0.5), gb = new GB();
+    const vertical = R.chance(0.5), gb = new GB(); slabs.lay(vertical ? 2 : 1);
     [-1, 1].forEach((l) => {
       gb.ox = vertical ? l * BL / 4 : 0; gb.oz = vertical ? 0 : l * BL / 4;
       lows[R.pick(lowKeys)](gb, vertical ? 46 : 112, vertical ? 112 : 46, 0);
@@ -799,26 +806,28 @@
     }
   }
   function indBlock(slabs, x, z) {
-    slabs.box(x, 0, z, BL, 0.3, BL, C(COL.yard));
+    slabs.box(x, 0, z, BL, 0.3, BL, C(COL.yard)).lay(4);
     if (R.chance(0.5)) place(inds[R.pick(indKeys)], x, z, R.range(80, 120), R.range(60, 110), 0);
     else [[-1, 0], [1, 0]].forEach((l) => place(inds[R.pick(indKeys)], x + l[0] * BL / 4, z, 54, R.range(60, 110), 0));
   }
   function parkBlock(slabs, x, z) {
-    slabs.box(x, 0, z, BL, 0.3, BL, C(ST.park));
+    slabs.box(x, 0, z, BL, 0.3, BL, C(ST.park)).lay(5);
     for (let i = 0; i < 16; i++) W.parkTrees.push([x + R.range(-60, 60), z + R.range(-60, 60), R.range(0.6, 1.2)]);
   }
-  const baseMats = {};
-  // street-coloured ground following the city's irregular outline
-  function baseDisc(parent, city) {
-    const col = ST.road || 0x303236, baseMat = baseMats[col] || (baseMats[col] = new T.MeshStandardMaterial({ color: col, roughness: 0.95 }));
-    const sh = new T.Shape();
-    for (let i = 0; i < 96; i++) { const p = G.cityEdge(city, i / 96 * 6.2832, 130); if (i) sh.lineTo(p[0] - city.x, p[1] - city.z); else sh.moveTo(p[0] - city.x, p[1] - city.z); }
-    const geo = new T.ShapeGeometry(sh); geo.rotateX(Math.PI / 2);
-    const base = new T.Mesh(geo, G.sunShadow(G.lampLit(new T.MeshStandardMaterial({ color: col, roughness: 0.95, side: T.DoubleSide }))));
-    base.position.set(city.x, 0.04, city.z); base.receiveShadow = true; parent.add(base);
+  // the streets: 34 m wide, running between the blocks, laid only where a block stands beside them. The shader paints the lanes,
+  // crossings, parked cars and moving traffic, so a city's streets cost one flat mesh.
+  function streets(parent, city, has) {
+    const pos = [], idx = [], n = 40, H = BS / 2, K = BL / 2 - 0.5; let v = 0;
+    const quad = (x0, x1, z0, z1) => { pos.push(x0, 0, z0, x1, 0, z0, x1, 0, z1, x0, 0, z1); idx.push(v, v + 2, v + 1, v, v + 3, v + 2); v += 4; };
+    for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) {
+      const x = i * BS, z = j * BS, a = has(i, j), b = has(i + 1, j), c = has(i, j + 1), d = has(i + 1, j + 1);
+      if (a || b) quad(x + K, x + BS - K, z - K, z + K); if (a || c) quad(x - K, x + K, z + K, z + BS - K); if (a || b || c || d) quad(x + K, x + BS - K, z + K, z + BS - K);
+    }
+    const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+    const base = new T.Mesh(geo, G.streetMaterial(ST.road || 0x3e3e3f)); base.position.set(city.x, 0.06, city.z); base.receiveShadow = true; parent.add(base);
   }
   function landmarkAt(slabs, def, cx, cz, sz) {
-    if (slabs) slabs.box(cx, 0, cz, sz, 0.3, sz, C(COL.plaza));
+    if (slabs) slabs.box(cx, 0, cz, sz, 0.3, sz, C(COL.plaza)).lay(6);
     const gb = new GB(), info = landmarks[def.t](gb, def.size || 0) || {};
     info.landmark = true; info.mult = (info.mult || 1) * 2.5; if (def.name) info.name = def.name;
     const b = W.addBuilding(gb, cx, 0, cz, info);
@@ -857,10 +866,11 @@
     setStyle(c.style); R = G.rng(c.seed);
     const group = new T.Group(); world.addCityGroup(c, group); world.curGroup = group;
     const slabs = kerbed(), n = Math.ceil(c.r / BS), res = reserve(LANDMARKS[c.name] || []);
-    baseDisc(group, c);
+    const here = new Set(); // which blocks exist
     for (let gx = -n; gx <= n; gx++) for (let gz = -n; gz <= n; gz++) {
       const x = c.x + gx * BS, z = c.z + gz * BS, dn = G.cityDn(c, x, z);
       const rv = res.get(gx + ',' + gz);
+      if (rv || (dn <= 0.98 && world.rawHeight(x, z) >= -0.3)) here.add(gx + ',' + gz);
       if (rv === 'skip') continue;
       if (!rv && (dn > 0.98 || world.rawHeight(x, z) < -0.3)) continue;
       if (rv) { const s = rv.s || 1; landmarkAt(slabs, rv, x + (s - 1) * BS / 2, z + (s - 1) * BS / 2, BL + (s - 1) * BS); continue; }
@@ -871,7 +881,7 @@
       else resBlock(slabs, x, z);
     }
     (EXTRAS[c.name] || []).forEach((e) => landmarkAt(null, e, c.x + e.dx, c.z + e.dz, 0));
-    const sm = new T.Mesh(slabs.build(), world.cityMat); sm.receiveShadow = true; group.add(sm);
+    const sm = new T.Mesh(slabs.build(), world.cityMat); sm.receiveShadow = true; group.add(sm); streets(group, c, (i, j) => here.has(i + ',' + j));
     if (!c.town) for (let i = 0; i < 3; i++) { const a = c.seed + i * 2.094; const p = G.cityEdge(c, a, 380); samSite(world, p[0], p[1], c.name); }
     world.curGroup = null;
   }
@@ -899,8 +909,7 @@
     W = world; setStyle('temperate'); R = G.rng(2024);
     const main = G.CITY, CX = main.x, CZ = main.z, RX = main.rx, RZ = main.rz;
     const group = new T.Group(); world.addCityGroup(main, group); world.curGroup = group;
-    baseDisc(group, main);
-    const slabs = kerbed();
+    const slabs = kerbed(), here = new Set();
     world.parkTrees = [];
     const res = reserve([
       { gx: 0, gz: 0, t: 'empire' }, { gx: 2, gz: -1, t: 'twin' }, { gx: -2, gz: 1, t: 'shard', name: 'Glass Spire' }, { gx: -1, gz: -3, t: 'tvtower' },
@@ -912,6 +921,7 @@
     for (let gx = -36; gx <= 36; gx++) for (let gz = -31; gz <= 31; gz++) {
       const x = CX + gx * BS, z = CZ + gz * BS, dn = G.cityDn(main, x, z);
       const rv = res.get(gx + ',' + gz);
+      if (rv || (dn <= 0.98 && world.rawHeight(x, z) >= -0.3)) here.add(gx + ',' + gz);
       if (rv === 'skip') continue;
       if (!rv && (dn > 0.98 || world.rawHeight(x, z) < -0.3)) continue;
       if (rv) { const s = rv.s || 1; landmarkAt(slabs, rv, x + (s - 1) * BS / 2, z + (s - 1) * BS / 2, BL + (s - 1) * BS); continue; }
@@ -922,7 +932,7 @@
       else if (dn < 0.6) midBlock(slabs, x, z, G.lerp(125, 30, (dn - 0.27) / 0.33), G.lerp(0.4, 0.1, (dn - 0.27) / 0.33));
       else resBlock(slabs, x, z);
     }
-    const sm = new T.Mesh(slabs.build(), world.cityMat); sm.receiveShadow = true; group.add(sm);
+    const sm = new T.Mesh(slabs.build(), world.cityMat); sm.receiveShadow = true; group.add(sm); streets(group, main, (i, j) => here.has(i + ',' + j));
     for (let i = 0; i < 6; i++) { const p = G.cityEdge(main, 0.4 + i * 1.047, 420); if (world.rawHeight(p[0], p[1]) > -0.3) samSite(world, p[0], p[1], main.name); }
     world.curGroup = null;
     G.CITIES.slice(1).forEach((c) => buildCityGeneric(world, c));

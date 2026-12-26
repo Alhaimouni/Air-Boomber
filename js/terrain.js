@@ -149,82 +149,127 @@
   // ---------- trees
   // pictures: four clumps and four single trees from the side (top half), the same from above (bottom half)
   function treeAtlas() {
-    const S = 128, c = document.createElement('canvas'); c.width = S * 8; c.height = S * 2; const x = c.getContext('2d'), r = G.rng(2024);
-    const leaf = (cx, cy, R, l, hue) => { x.fillStyle = `hsl(${hue + r() * 16 - 8},${20 + r() * 14}%,${l}%)`; x.beginPath(); x.ellipse(cx, cy, R, R * 0.8, r() * 3, 0, 7); x.fill(); };
-    const broad = (cx, base, w, h) => { x.fillStyle = '#4a3c2c'; x.fillRect(cx - w * 0.04, base - h * 0.4, w * 0.08, h * 0.4); const lobes = []; for (let i = 0; i < 9; i++) { const a = r() * 6.28, d = Math.sqrt(r()); lobes.push([cx + Math.cos(a) * d * w * 0.3, base - h * 0.6 + Math.sin(a) * d * h * 0.24, w * (0.15 + r() * 0.08)]); }
-      for (let p = 0; p < 3; p++) lobes.forEach((q) => { for (let i = 0; i < 26; i++) { const a = r() * 6.28, d = Math.sqrt(r()) * q[2], ly = Math.sin(a) * d; leaf(q[0] + Math.cos(a) * d - p * 0.8, q[1] + ly - p * 1.2, 1.6 + r() * 2.2, 9 + p * 5.5 + r() * 7 - ly / q[2] * 5, 84); } }); };
-    const fir = (cx, base, w, h) => { x.fillStyle = '#3c3024'; x.fillRect(cx - 1.2, base - h * 0.2, 2.4, h * 0.2); for (let k = 0; k < 13; k++) { const t = k / 12, y = base - h * (0.1 + 0.9 * t), ww = w * 0.5 * (1 - t) * (0.85 + r() * 0.3) + 0.8; for (let i = 0; i < 34 * (1 - t) + 4; i++) { const u = r() * 2 - 1; leaf(cx + u * ww, y + Math.abs(u) * h * 0.05 + r() * 3, 1.3 + r() * 1.5, 12 + r() * 9 + (1 - Math.abs(u)) * 5 - u * 3, 128); } } };
-    const top = (cx, cy, R, hue) => { for (let p = 0; p < 3; p++) for (let i = 0; i < R * 6; i++) { const a = r() * 6.28, d = Math.sqrt(r()) * R * (1 - p * 0.24); leaf(cx + Math.cos(a) * d - p * R * 0.12, cy + Math.sin(a) * d - p * R * 0.12, 1.6 + r() * 2, 8 + p * 6 + r() * 6, hue); } };
-    for (let k = 0; k < 8; k++) { const con = k % 2 === 0, X = k * S, clump = k < 4; x.save(); x.beginPath(); x.rect(X + 1, 0, S - 2, S - 1); x.clip();
-      const n = clump ? 6 : 1; for (let i = 0; i < n; i++) { const u = clump ? 0.15 + 0.7 * ((i * 2 + 1) % n) / (n - 1) + (r() - 0.5) * 0.08 : 0.5, hh = clump ? 62 + r() * 34 : 112, ww = con ? hh * 0.42 : hh * 0.74; (con ? fir : broad)(X + clamp(u * S, ww * 0.5, S - ww * 0.5), S - 2, ww, hh); } x.restore();
-      x.save(); x.beginPath(); x.rect(X + 1, S + 1, S - 2, S - 2); x.clip(); if (clump) for (let i = 0; i < 8; i++) { const a = i * 2.4, d = i ? 14 + i * 4 : 0; top(X + 64 + Math.cos(a) * d, S + 64 + Math.sin(a) * d, con ? 10 + r() * 4 : 14 + r() * 5, con ? 128 : 84); } else top(X + 64, S + 64, con ? 26 : 44, con ? 128 : 84); x.restore(); }
-    // colour the empty pixels too, so that smaller mip levels do not pick up a dark rim
-    const im = x.getImageData(0, 0, c.width, c.height), d = im.data, o = new Uint8Array(d.length); for (let i = 0; i < d.length; i += 4) { const a = d[i + 3] > 0; o[i] = a ? d[i] : 48; o[i + 1] = a ? d[i + 1] : 64; o[i + 2] = a ? d[i + 2] : 34; o[i + 3] = d[i + 3]; }
-    const t = new T.DataTexture(o, c.width, c.height, T.RGBAFormat, T.UnsignedByteType); t.colorSpace = T.SRGBColorSpace; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
+    const S = 256, W = S * 8, H = S * 2, o = new Uint8Array(W * H * 4), r = G.rng(2024); let X0 = 0, Y0 = 0;
+    for (let i = 0; i < o.length; i += 4) { o[i] = 46; o[i + 1] = 56; o[i + 2] = 32; } // the empty pixels too, so that smaller mip levels do not pick up a dark rim
+    const px = (x, y, c, l) => { x = Math.round(x); y = Math.round(y); if (x < 2 || y < 2 || x > S - 3 || y > S - 2) return; const k = ((Y0 + y) * W + X0 + x) * 4; o[k] = clamp(c[0] * l, 0, 255); o[k + 1] = clamp(c[1] * l, 0, 255); o[k + 2] = clamp(c[2] * l, 0, 255); o[k + 3] = 255; };
+    const leaf = (x, y, c, l, n) => { const a = r() * 6.283, dx = Math.cos(a), dy = Math.sin(a) * 0.7; for (let i = 0; i < n; i++) { px(x + dx * i * 0.8, y + dy * i * 0.8, c, l); px(x + dx * i * 0.8 + 1, y + dy * i * 0.8, c, l * 0.94); } };
+    const limb = (x0, y0, x1, y1, w0, w1) => { const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0)); for (let i = 0; i <= n; i++) { const t = i / n, w = w0 + (w1 - w0) * t; for (let q = -w; q <= w; q++) px(x0 + (x1 - x0) * t + q, y0 + (y1 - y0) * t, [92, 78, 60], 0.55 + 0.35 * (0.5 - q / (2 * w + 0.1)) + r() * 0.15); } };
+    // a crown is a heap of leafy boughs, drawn from the back to the front, each lit from above and dark underneath
+    const boughs = (list, col, flat) => { list.sort((p, q) => p.z - q.z).forEach((b) => { const n = b.r * b.r * 0.95 | 0; for (let i = 0; i < n; i++) { const a = r() * 6.283, d = Math.pow(r(), 0.6), ux = Math.cos(a) * d, uy = Math.sin(a) * d, up = flat ? 0.5 + (1 - d) * 0.6 : 0.62 - uy * 0.62, l = (0.42 + 0.62 * up) * (0.72 + 0.28 * b.z) * b.l * (0.82 + r() * 0.36); if (d > 0.86 && r() < 0.45) continue; leaf(b.x + ux * b.r, b.y + uy * b.r * (flat ? 1 : 0.82), col, l, 2 + r() * 2 | 0); } }); };
+    const broad = (cx, base, w, h, col) => { limb(cx, base, cx + (r() - 0.5) * 5, base - h * 0.5, w * 0.03 + 1, w * 0.018 + 0.6); for (let i = 0; i < 5; i++) { const a = (i / 4 - 0.5) * 1.9; limb(cx, base - h * (0.26 + r() * 0.14), cx + Math.sin(a) * w * 0.34, base - h * (0.5 + r() * 0.2), 1.6, 0.7); }
+      const L = []; for (let i = 0; i < 34; i++) { const a = r() * 6.283, d = Math.sqrt(r()), y = Math.sin(a) * d, wide = 1 - 0.35 * Math.max(0, -y); L.push({ x: cx + Math.cos(a) * d * w * 0.37 * wide, y: base - h * 0.61 + y * h * 0.29, z: r(), r: w * (0.075 + r() * 0.06), l: 0.9 + r() * 0.25 }); } boughs(L, col); };
+    const fir = (cx, base, w, h, col) => { limb(cx, base, cx, base - h * 0.9, w * 0.025 + 1, 0.6); const n = 26; for (let k = 0; k < n; k++) { const t = k / (n - 1), y = base - h * (0.09 + 0.9 * t), ww = w * 0.5 * Math.pow(1 - t, 0.85) * (0.78 + r() * 0.36) + 1.2;
+      for (let q = 0; q < 9; q++) { const u = r() * 2 - 1, len = ww * (0.55 + 0.45 * r()), side = u < 0 ? -1 : 1, m = Math.ceil(len * 1.5); for (let i = 0; i < m; i++) { const e = i / m, x = cx + side * e * len, yy = y + e * e * h * 0.05 + (1 - Math.abs(u)) * 3 - 2; leaf(x, yy + r() * h * 0.018, col, (0.5 + 0.5 * e) * (0.75 + r() * 0.4) * (0.8 + 0.3 * t) * (side < 0 ? 1.08 : 0.9), 2); } } } };
+    const topB = (cx, cy, R, col) => { const L = []; for (let i = 0; i < 26; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * 0.74; L.push({ x: cx + Math.cos(a) * d * R, y: cy + Math.sin(a) * d * R, z: 1 - d * d + r() * 0.3, r: R * (0.24 + r() * 0.1), l: 0.85 + 0.35 * (1 - d) + r() * 0.12 }); } boughs(L, col, true); };
+    const topF = (cx, cy, R, col) => { for (let t = 0; t < 5; t++) for (let k = 0; k < 15; k++) { const a = k / 15 * 6.283 + t * 0.7 + r() * 0.2, len = R * (1 - t * 0.19) * (0.8 + r() * 0.25); for (let i = 0; i < len; i++) for (let q = 0; q < 2; q++) { const w = (r() - 0.5) * (2.5 + len * 0.16 * (1 - i / len)); leaf(cx + Math.cos(a) * i - Math.sin(a) * w, cy + Math.sin(a) * i + Math.cos(a) * w, col, (0.42 + 0.13 * t) * (0.8 + r() * 0.4), 2); } } };
+    const OAK = [[86, 104, 52], [76, 98, 50], [94, 104, 56], [82, 100, 48]], FIR = [[52, 70, 44], [58, 74, 46], [48, 66, 46], [60, 74, 42]];
+    for (let k = 0; k < 8; k++) { const con = k % 2 === 0, clump = k < 4, C = con ? FIR : OAK; X0 = k * S; Y0 = 0;
+      const n = clump ? 7 : 1; for (let i = 0; i < n; i++) { const u = clump ? 0.14 + 0.72 * ((i * 3 + 1) % n) / (n - 1) + (r() - 0.5) * 0.08 : 0.5, hh = clump ? 130 + r() * 78 : 232, ww = con ? hh * 0.40 : hh * 0.80; (con ? fir : broad)(clamp(u * S, ww * 0.46, S - ww * 0.46), S - 2, ww, hh, C[(r() * 4) | 0]); }
+      Y0 = S; if (clump) for (let i = 0; i < 9; i++) { const a = i * 2.4, d = i ? 26 + i * 7.6 : 0; (con ? topF : topB)(S / 2 + Math.cos(a) * d, S / 2 + Math.sin(a) * d, con ? 22 + r() * 9 : 30 + r() * 10, C[(r() * 4) | 0]); } else (con ? topF : topB)(S / 2, S / 2, con ? 56 : 96, C[0]); }
+    const t = new T.DataTexture(o, W, H, T.RGBAFormat, T.UnsignedByteType); t.colorSpace = T.SRGBColorSpace; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
   }
-  const VS = `attribute vec4 iPos; attribute vec2 iVar; uniform float uFar; varying vec2 vT; varying vec2 vQ; varying float vShade; varying vec3 vN; varying vec3 vW;
+  // Every tree stands still: two upright pictures crossed at right angles and one lying flat at the height of the crown, all fixed to
+  // the ground. Whichever of them is seen edge-on fades away, so nothing ever turns to follow the camera.
+  const VS = `attribute float iRow; uniform highp sampler2D tPos; uniform float uFar; varying vec2 vT; varying vec2 vQ; varying float vSeen; varying float vShade; varying vec3 vN; varying vec3 vW;
     #include <common>
     #include <fog_pars_vertex>
     #include <logdepthbuf_pars_vertex>
     void main(){
+      ivec2 at = ivec2(gl_VertexID / 12, int(iRow + 0.5)); vec4 iPos = texelFetch(tPos, at, 0); vec2 iVar = vec2(floor(iPos.w / 100.0), fract(dot(floor(iPos.xz * 2.0), vec2(0.6180339, 0.7548777)))); iPos.w = mod(iPos.w, 100.0);
       vec3 c = iPos.xyz, e = cameraPosition - c; float d = length(e), s = iPos.w * smoothstep(uFar, uFar * 0.82, d); e /= max(d, 0.01);
-      float over = step(0.62 + 0.12 * iVar.y, e.y); // seen from above: switch to the picture of the crowns
-      vec3 rt = normalize(vec3(e.z, 0.0, -e.x) + vec3(1e-4, 0.0, 0.0)), up = cross(e, rt); if (iVar.y > 0.5) vQ = vec2(-position.x, position.y); else vQ = position.xy;
-      vec3 p = c + rt * position.x * s + up * (position.y + mix(0.94, 0.0, over)) * s * 0.5 * mix(1.0, 2.0, over); p.y += over * s * 0.4;
-      vT = vec2((iVar.x + vQ.x * 0.98 + 0.5) / 8.0, over > 0.5 ? 0.75 - position.y * 0.245 : 0.25 - position.y * 0.245); vShade = 0.78 + 0.44 * fract(iVar.y * 7.3); vW = p;
-      vN = normalize(rt * position.x * 1.5 + up * position.y * 0.9 + e * 0.5 + vec3(0.0, 0.45, 0.0));
+      float yaw = iVar.y * 6.2832, cy = cos(yaw), sy = sin(yaw), flatP = step(1.5, position.z); vec3 rt = position.z < 0.5 ? vec3(cy, 0.0, sy) : vec3(-sy, 0.0, cy), p; vQ = position.xy;
+      float face = abs(dot(normalize(e.xz + vec2(1e-4)), vec2(-rt.z, rt.x)));
+      if (flatP > 0.5) { p = c + vec3(cy * position.x - sy * position.y * 0.5, 0.56 - 0.18 * dot(position.xy, position.xy), sy * position.x + cy * position.y * 0.5) * s; vSeen = smoothstep(0.36, 0.56, e.y); } // seen from above: the crowns
+      else { p = c + rt * position.x * s; p.y += (position.y + 0.985) * s * 0.5; vSeen = smoothstep(0.16, 0.46, face) * smoothstep(0.84, 0.64, e.y); }
+      vT = vec2((iVar.x + vQ.x * 0.98 + 0.5) / 8.0, (flatP > 0.5 ? 0.75 : 0.25) - position.y * 0.245); vShade = 0.78 + 0.44 * fract(iVar.y * 7.3); vW = p;
+      vN = normalize(vec3(p.x - c.x, (p.y - c.y - s * 0.42) * 0.9, p.z - c.z) / max(s, 0.01) * 2.0 + e * 0.35 + vec3(0.0, 0.35, 0.0)); if (vSeen < 0.3) s = 0.0;
       vec4 mvPosition = viewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mvPosition; if (s <= 0.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
       #include <logdepthbuf_vertex>
       #include <fog_vertex>
     }`;
-  const FS = `uniform sampler2D tTree; uniform sampler2D tDet; uniform float uCloudT; uniform vec3 uSun; varying vec2 vT; varying vec2 vQ; varying float vShade; varying vec3 vN; varying vec3 vW;
+  const FS = `uniform sampler2D tTree; uniform sampler2D tDet; uniform float uCloudT; uniform vec3 uSun; varying vec2 vT; varying float vSeen; varying float vShade; varying vec3 vN; varying vec3 vW;
     #include <common>
     #include <fog_pars_fragment>
     #include <logdepthbuf_pars_fragment>
     ${TR.CLOUDS}
     void main(){
-      vec4 t = texture2D(tTree, vT); vec2 px = fwidth(vT * vec2(1024.0, 256.0)); float a = t.a * (1.0 + 0.3 * max(0.0, log2(max(px.x, px.y)))); if (a < 0.42) discard;
+      vec4 t = texture2D(tTree, vT); vec2 px = fwidth(vT * vec2(2048.0, 512.0)); float a = t.a * (1.0 + 0.3 * max(0.0, log2(max(px.x, px.y)))); if (a * vSeen < 0.42) discard;
       #include <logdepthbuf_fragment>
       vec3 n = normalize(vN); float l = max(dot(n, uSun) * 0.75 + 0.25, 0.0) * cloudShade(vW.xz), ws = 1.0; if (uWx[0].x > 0.5) { gWv = wxGet(vFogW); gWd = true; ws = gWv.w; } l *= ws;
-      gl_FragColor = vec4(t.rgb * vShade * (uWx[${G.WX.S0 + 4}].rgb * vec3(1.02, 0.94, 0.82) * l * 1.25 + uWx[${G.WX.S0 + 3}].rgb * mix(vec3(0.2, 0.2, 0.16), vec3(0.36, 0.45, 0.6), n.y * 0.5 + 0.5) * (0.38 + 0.62 * ws)), 1.0);
+      gl_FragColor = vec4(t.rgb * vShade * 1.75 * (uWx[${G.WX.S0 + 4}].rgb * vec3(1.02, 0.94, 0.82) * l * 1.25 + uWx[${G.WX.S0 + 3}].rgb * mix(vec3(0.2, 0.2, 0.16), vec3(0.36, 0.45, 0.6), n.y * 0.5 + 0.5) * (0.38 + 0.62 * ws)), 1.0);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
       #include <fog_fragment>
     }`;
   const CELL = 500, GRID = 20, SIDE = 12, PER = SIDE * SIDE; // 20 x 20 squares of 500 m, each with room for 144 clumps
+  // Each square is a row of a small picture that holds its trees (x, y, z, size + 100 * picture). One vertex buffer holds the shape of
+  // a whole square and is drawn once for every square the camera can see, nearest first, so trees behind it cost nothing.
   class Trees {
     // plant(x, z, rnd) returns null or [size in metres, picture 0-7]
     constructor(scene, heightAt, plant, fixed) {
-      this.heightAt = heightAt; this.plant = plant; this.scene = scene; this.far = { value: 4600 }; this.has = new Float64Array(GRID * GRID).fill(NaN); this.hasZ = new Float64Array(GRID * GRID).fill(NaN); this.count = new Uint16Array(GRID * GRID); this.live = 0;
-      this.mat = new T.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, fog: true, uniforms: Object.assign(T.UniformsUtils.clone(T.UniformsLib.fog), { tTree: { value: treeAtlas() }, tDet: TR.U.tDet, uCloudT: TR.U.uCloudT, uSun: { value: G.SUN }, uFar: this.far }) });
-      this.roam = this._mesh(GRID * GRID * PER); 
-// park trees never move: one batch per city, drawn only when that city is near
-      const by = new Map(); fixed.forEach((p) => { let b = 0, bd = 1e12; G.CITIES.forEach((c, i) => { const q = (c.x - p[0]) * (c.x - p[0]) + (c.z - p[1]) * (c.z - p[1]); if (q < bd) { bd = q; b = i; } }); if (!by.has(b)) by.set(b, []); by.get(b).push(p); });
-      this.parks = []; by.forEach((list, b) => { const k = this._mesh(list.length), c = G.CITIES[b]; k.x = c.x; k.z = c.z; k.r = 0; list.forEach((p, i) => { k.r = Math.max(k.r, Math.hypot(p[0] - c.x, p[1] - c.z)); k.P.array.set([p[0], heightAt(p[0], p[1]) - 0.3, p[1], p[2] * 13], i * 4); k.V.array.set([5 + (i % 2) * 2, (i * 0.618) % 1], i * 2); }); this.parks.push(k); });
+      this.heightAt = heightAt; this.plant = plant; this.scene = scene; this.far = { value: 4600 }; this.fr = new T.Frustum(); this.pm = new T.Matrix4(); this.ball = new T.Sphere(); this.has = new Float64Array(GRID * GRID).fill(NaN); this.hasZ = new Float64Array(GRID * GRID).fill(NaN); this.live = 0; this.vis = [];
+      this.mat = new T.ShaderMaterial({ side: T.DoubleSide, vertexShader: VS, fragmentShader: FS, fog: true, uniforms: Object.assign(T.UniformsUtils.clone(T.UniformsLib.fog), { tTree: { value: treeAtlas() }, tDet: TR.U.tDet, uCloudT: TR.U.uCloudT, uSun: { value: G.SUN }, uFar: this.far }) });
+      // the shadow each tree throws: its own outline laid on the ground, away from the sun
+      this.shMat = new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.CustomBlending, blendSrc: T.ZeroFactor, blendDst: T.SrcColorFactor, uniforms: { tTree: this.mat.uniforms.tTree, uSun: { value: G.SUN } },
+        vertexShader: `attribute float iRow; uniform highp sampler2D tPos; uniform vec3 uSun; varying vec2 vT; varying float vK;
+          #include <common>
+          #include <logdepthbuf_pars_vertex>
+          void main(){ ivec2 at = ivec2(gl_VertexID / 4, int(iRow + 0.5)); vec4 iPos = texelFetch(tPos, at, 0); vec2 iVar = vec2(floor(iPos.w / 100.0), fract(dot(floor(iPos.xz * 2.0), vec2(0.6180339, 0.7548777)))); iPos.w = mod(iPos.w, 100.0); vec3 c = iPos.xyz; float d = distance(cameraPosition, c), s = iPos.w, k = smoothstep(1500.0, 900.0, d) * smoothstep(0.08, 0.2, uSun.y); vec2 l = normalize(uSun.xz + vec2(1e-4)); float len = min(length(uSun.xz) / max(uSun.y, 0.05), 3.5);
+            vec3 p = c + vec3(-l.y, 0.0, l.x) * position.x * s; p.xz -= l * position.y * s * max(len, 0.55); p.y += 0.6 + 0.004 * d + position.y * 0.3; vK = k; vT = vec2((iVar.x + position.x * 0.98 + 0.5) / 8.0, 0.5 - 0.004 - position.y * 0.49);
+            p += normalize(cameraPosition - p) * min(1.2, d * 0.01); vec4 mv = viewMatrix * vec4(p, 1.0); gl_Position = k <= 0.0 || s <= 0.0 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * mv;
+            #include <logdepthbuf_vertex>
+          }`,
+        fragmentShader: `uniform sampler2D tTree; varying vec2 vT; varying float vK;
+          #include <common>
+          #include <logdepthbuf_pars_fragment>
+          void main(){ float a = smoothstep(0.15, 0.6, texture2D(tTree, vT, 1.0).a) * vK * 0.55; if (a < 0.02) discard;
+            #include <logdepthbuf_fragment>
+            gl_FragColor = vec4(vec3(1.0 - a) + vec3(0.0, 0.01, 0.03) * a, 1.0); }` });
+      // park trees never move: they fill the rows after the roaming squares, each row a cluster of neighbours
+      const cell = new Map(), rows = []; fixed.forEach((p) => { const k = Math.floor(p[0] / 600) + ',' + Math.floor(p[1] / 600); let a = cell.get(k); if (!a) cell.set(k, a = []); a.push(p); });
+      cell.forEach((a) => { for (let i = 0; i < a.length; i += PER) rows.push(a.slice(i, i + PER)); });
+      const R0 = GRID * GRID, R = this.rows = R0 + rows.length, A = this.data = new Float32Array(R * PER * 4); this.count = new Uint16Array(R); this.at = new Float32Array(R * 4); // at: the ball round each row
+      rows.forEach((list, j) => { list.forEach((p, i) => A.set([p[0], heightAt(p[0], p[1]) - 0.3, p[1], p[2] * 13 + 100 * (5 + (i % 2) * 2)], ((R0 + j) * PER + i) * 4)); this.count[R0 + j] = list.length; this._ball(R0 + j); });
+      this.tex = new T.DataTexture(A, PER, R, T.RGBAFormat, T.FloatType); this.tex.needsUpdate = true; this.mat.uniforms.tPos = this.shMat.uniforms.tPos = { value: this.tex };
+      this.m = this._mesh(this.mat, [0, 1, 2].flatMap((k) => [-0.5, -1, k, 0.5, -1, k, 0.5, 1, k, -0.5, 1, k]), R); this.sh = this._mesh(this.shMat, [-0.5, 0, 0, 0.5, 0, 0, 0.5, 1, 0, -0.5, 1, 0], R); this.sh.renderOrder = 1;
     }
-    _mesh(n) {
-      const g = new T.InstancedBufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute([-0.5, -1, 0, 0.5, -1, 0, 0.5, 1, 0, -0.5, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
-      const P = new T.InstancedBufferAttribute(new Float32Array(n * 4), 4), V = new T.InstancedBufferAttribute(new Float32Array(n * 2), 2); g.setAttribute('iPos', P); g.setAttribute('iVar', V); g.instanceCount = n;
-      const m = new T.Mesh(g, this.mat); m.frustumCulled = false; m.matrixAutoUpdate = false; this.scene.add(m); return { m, P, V };
+    _mesh(mat, one, rows) {
+      const g = new T.InstancedBufferGeometry(), nv = one.length / 3, P = new Float32Array(one.length * PER), I = []; for (let i = 0; i < PER; i++) { P.set(one, i * one.length); for (let k = 0; k < nv; k += 4) { const v = i * nv + k; I.push(v, v + 1, v + 2, v, v + 2, v + 3); } }
+      g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setIndex(I); const row = new T.InstancedBufferAttribute(new Float32Array(rows), 1); row.setUsage(T.DynamicDrawUsage); g.setAttribute('iRow', row); g.instanceCount = 0;
+      const m = new T.Mesh(g, mat); m.frustumCulled = false; m.matrixAutoUpdate = false; m.visible = false; this.scene.add(m); return m;
+    }
+    _ball(s) {
+      const A = this.data, n = this.count[s], o = s * PER * 4; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, z0 = 1e9, z1 = -1e9; if (!n) return;
+      for (let i = o; i < o + n * 4; i += 4) { x0 = Math.min(x0, A[i]); x1 = Math.max(x1, A[i]); y0 = Math.min(y0, A[i + 1]); y1 = Math.max(y1, A[i + 1]); z0 = Math.min(z0, A[i + 2]); z1 = Math.max(z1, A[i + 2]); }
+      this.at.set([(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2 + 60], s * 4); // 60 m more, for the trees themselves and their shadows
+    }
+    // just before a frame is drawn: which squares does this camera see?
+    view(cam) {
+      const V = this.vis, at = this.at, far = this.far.value, p = cam.position; V.length = 0;
+      if (this.on) {
+        cam.updateMatrixWorld(); this.fr.setFromProjectionMatrix(this.pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+        for (let s = 0; s < this.rows; s++) { if (!this.count[s]) continue; const o = s * 4, d = Math.hypot(at[o] - p.x, at[o + 1] - p.y, at[o + 2] - p.z) - at[o + 3]; if (d > far) continue; this.ball.center.set(at[o], at[o + 1], at[o + 2]); this.ball.radius = at[o + 3]; if (this.fr.intersectsSphere(this.ball)) V.push([d, s]); }
+        V.sort((a, b) => a[0] - b[0]);
+      }
+      const put = (m, lim) => { const g = m.geometry, a = g.attributes.iRow; let n = 0; for (; n < V.length && V[n][0] < lim; n++) a.array[n] = V[n][1]; g.instanceCount = n; m.visible = n > 0; if (n) { a.clearUpdateRanges(); a.addUpdateRange(0, n); a.needsUpdate = true; } };
+      put(this.m, 1e9); put(this.sh, G.SUN.y > 0.08 ? 1500 : -1e9);
     }
     // squares that come into reach replace the ones left behind; a few a frame, or all at once after a jump
     update(cam) {
-      const on = cam.y - Math.max(0, this.heightAt(cam.x, cam.z)) < this.far.value; for (let i = 0; i < this.parks.length; i++) { const k = this.parks[i]; k.m.visible = on && Math.hypot(cam.x - k.x, cam.z - k.z) < k.r + this.far.value; } this.roam.m.visible = on && this.live > 0; if (!on) return;
+      this.on = cam.y - Math.max(0, this.heightAt(cam.x, cam.z)) < this.far.value; if (!this.on) return;
       const cx = Math.floor(cam.x / CELL - GRID / 2 + 0.5), cz = Math.floor(cam.z / CELL - GRID / 2 + 0.5); if (cx === this.cx && cz === this.cz && !this.todo) return;
-      let left = this.cx === undefined || Math.abs(cx - this.cx) > 3 || Math.abs(cz - this.cz) > 3 ? 1e9 : 12; this.cx = cx; this.cz = cz; this.todo = false; const { P, V } = this.roam;
-      P.clearUpdateRanges(); V.clearUpdateRanges(); let n = 0;
+      let left = this.cx === undefined || Math.abs(cx - this.cx) > 3 || Math.abs(cz - this.cz) > 3 ? 1e9 : 12, n = 0; this.cx = cx; this.cz = cz; this.todo = false;
       for (let j = cz; j < cz + GRID; j++) for (let i = cx; i < cx + GRID; i++) {
         const s = ((j % GRID) + GRID) % GRID * GRID + ((i % GRID) + GRID) % GRID; if (this.has[s] === i && this.hasZ[s] === j) continue;
         if (left-- <= 0) { this.todo = true; j = 1e9; break; }
-        this.has[s] = i; this.hasZ[s] = j; this._fill(s * PER, i, j); n++; if (n < 40) { P.addUpdateRange(s * PER * 4, PER * 4); V.addUpdateRange(s * PER * 2, PER * 2); }
+        this.has[s] = i; this.hasZ[s] = j; this._fill(s, i, j); n++;
       }
-      if (n >= 40) { P.clearUpdateRanges(); V.clearUpdateRanges(); } if (n) { P.needsUpdate = true; V.needsUpdate = true; this.roam.m.visible = this.live > 0; }
+      if (n) this.tex.needsUpdate = true;
     }
-    _fill(o, ci, cj) {
-      const rnd = G.rng((Math.imul(ci, 73856093) ^ Math.imul(cj, 19349663)) >>> 0 || 1), A = this.roam.P.array, B = this.roam.V.array, st = CELL / SIDE; let k = o; const end = o + PER;
-      for (let j = 0; j < SIDE; j++) for (let i = 0; i < SIDE; i++) { const x = ci * CELL + (i + rnd()) * st, z = cj * CELL + (j + rnd()) * st, q = this.plant(x, z, rnd); if (!q) continue; A[k * 4] = x; A[k * 4 + 1] = this.heightAt(x, z) - 0.6; A[k * 4 + 2] = z; A[k * 4 + 3] = q[0]; B[k * 2] = q[1]; B[k * 2 + 1] = rnd(); k++; }
-      const s = o / PER; this.live += k - o - this.count[s]; this.count[s] = k - o; // open desert has no trees at all: then nothing is drawn
-      for (; k < end; k++) A[k * 4 + 3] = 0;
+    _fill(s, ci, cj) {
+      const rnd = G.rng((Math.imul(ci, 73856093) ^ Math.imul(cj, 19349663)) >>> 0 || 1), A = this.data, st = CELL / SIDE, o = s * PER; let k = o;
+      for (let j = 0; j < SIDE; j++) for (let i = 0; i < SIDE; i++) { const x = ci * CELL + (i + rnd()) * st, z = cj * CELL + (j + rnd()) * st, q = this.plant(x, z, rnd); if (!q) continue; A[k * 4] = x; A[k * 4 + 1] = this.heightAt(x, z) - 0.6; A[k * 4 + 2] = z; A[k * 4 + 3] = q[0] + 100 * q[1]; rnd(); k++; }
+      this.live += k - o - this.count[s]; this.count[s] = k - o; for (; k < o + PER; k++) A[k * 4 + 3] = 0; this._ball(s);
     }
   }
   TR.Trees = Trees;
