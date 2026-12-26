@@ -252,6 +252,7 @@
         void main(){ vec3 p = position, c = col; float lit = uWx[${G.WX.S0}].y, on = mix(info.y, 1.0, lit); if (on <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
           if (info.z >= 0.0) { p = mix(position, to, fract(time * 0.25 + info.z)); if (dot(to - position, cameraPosition - p) < 0.0) c = vec3(1.0, 0.05, 0.03) * 0.5; } // headlamps coming, tail lamps going
           vec4 mv = viewMatrix * vec4(p, 1.0); float d = length(mv.xyz), s = foc * 0.9 / d, w = max(s, 1.7 * px); w = min(w, 26.0 * px); float f = min(1.0, pow(s / w, 0.62) * 2.2); // smaller than a pixel: drawn at one pixel, but fainter
+          if (info.z >= 0.0) f *= smoothstep(600.0, 1300.0, d); // nearer, the cars themselves are drawn
           float x = dens * d; f *= exp(-x * x); if (uWx[0].x > 0.5) f *= 1.0 - wxGet(p - cameraPosition).y;
           vC = c * info.x * on * f * mix(0.5, 4.2, lit); gl_PointSize = w; gl_Position = projectionMatrix * mv; if (f * on < 0.004) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
           #include <logdepthbuf_vertex>

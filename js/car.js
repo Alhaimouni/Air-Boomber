@@ -22,8 +22,10 @@
   // The highways are drawn as a deck above the land (World._roads). Their surface, with a slope down to the land at the sides
   function deckMap() {
     decks = new Map(); const CT = G.CITIES, AP = G.AIRPORTS, blocked = (p) => CT.some((c) => Math.abs(p.x - c.x) < c.r + 300 && Math.abs(p.z - c.z) < c.r + 300 && G.cityPaved(c, p.x, p.z)) || AP.some((a) => Math.abs(p.x - a.x) < 820 && Math.abs(p.z - a.z) < 2000);
+    const add = (was, q) => { const s = [was, q]; for (let i = Math.floor((Math.min(was.x, q.x) - 20) / 200); i <= Math.floor((Math.max(was.x, q.x) + 20) / 200); i++) for (let j = Math.floor((Math.min(was.z, q.z) - 20) / 200); j <= Math.floor((Math.max(was.z, q.z) + 20) / 200); j++) { const k = i + ',' + j; if (!decks.has(k)) decks.set(k, []); decks.get(k).push(s); } };
+    (world.roadLinks || []).forEach((L) => add(L[0], L[1]));
     (world.roadPaths || []).forEach((P) => { let was = null; P.forEach((p) => { const q = blocked(p) ? null : { x: p.x, z: p.z, y: Math.max(p.y, G.SEA + 5) + (Math.abs(p.y) < 0.02 ? 0.45 : 1.6) };
-      if (q && was) { const s = [was, q]; for (let i = Math.floor((Math.min(was.x, q.x) - 20) / 200); i <= Math.floor((Math.max(was.x, q.x) + 20) / 200); i++) for (let j = Math.floor((Math.min(was.z, q.z) - 20) / 200); j <= Math.floor((Math.max(was.z, q.z) + 20) / 200); j++) { const k = i + ',' + j; if (!decks.has(k)) decks.set(k, []); decks.get(k).push(s); } } was = q; }); });
+      if (q && was) add(was, q); was = q; }); });
   }
   let onDeck = 0; // how far the last point asked about was up on a highway: 1 on the road, 0 off it
   // y: how high the one asking stands; a deck well above that is a bridge to pass under
@@ -32,6 +34,7 @@
     const h = world.groundHeight(x, z) + (world.kerbAt(x, z) || 0.07); onDeck = 0; if (!decks) deckMap();
     const L = decks.get(Math.floor(x / 200) + ',' + Math.floor(z / 200)); let y = h;
     if (L) for (let i = 0; i < L.length; i++) { const a = L[i][0], b = L[i][1], dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz), u = ((x - a.x) * dx + (z - a.z) * dz) / l, w = Math.abs((x - a.x) * dz - (z - a.z) * dx) / l, k = clamp(1 - Math.max(w - 13, -u, u - l, 0) / 6, 0, 1); if (k <= 0) continue; const r = h + (a.y + (b.y - a.y) * clamp(u / l, 0, 1) - h) * k; if (r > top) continue; if (r > y || !onDeck) { y = Math.max(y, r); onDeck = Math.max(onDeck, k); } }
+    (world.roadEnds || []).forEach((e) => { const d = Math.hypot(x - e.x, z - e.z); if (d > 36) return; const k = clamp((36 - d) / 6, 0, 1), r = h + (e.y + (d < 9 ? 0.25 : 0.03) - h) * k; if (r > top) return; if (r > y) y = r; onDeck = Math.max(onDeck, k); });
     return y;
   }
   function floor(x, z, y) { if (house) { _l.set(x, house.y0, z); house.local(_l, _l); if (_l.x * _l.x + _l.z * _l.z < 2500) { const f = house.floor(_l); if (f > 0) return house.y0 + f; } } return ground(x, z, y === undefined ? pos.y : y); }
@@ -196,7 +199,7 @@
     init(game, a) { g = game; api = a; },
     cull(cam, lod) { if (!M) return; const lim = 900 * clamp(lod, 0.5, 4); M.car.visible = mode !== '' || pos.distanceToSquared(cam) < lim * lim; },
     // keep someone of radius r on foot out of the bodywork
-    push(p, r, y) { if (!M || mode || Math.abs(y - pos.y) > 1.3) return; const l = local(p), cx = clamp(l[0], -0.88, 0.88), cz = clamp(l[1], -2.25, 2.25); let dx = l[0] - cx, dz = l[1] - cz, d = Math.hypot(dx, dz); if (d >= r) return; if (d < 1e-5) { l[0] = Math.sign(l[0] || 1) * (0.88 + r); } else { l[0] = cx + dx / d * r; l[1] = cz + dz / d * r; } at(l[0], l[1], _c); p.x = _c.x; p.z = _c.z; },
+    push(p, r, y) { if (world && world.street) world.street.push(p, r, y); if (!M || mode || Math.abs(y - pos.y) > 1.3) return; const l = local(p), cx = clamp(l[0], -0.88, 0.88), cz = clamp(l[1], -2.25, 2.25); let dx = l[0] - cx, dz = l[1] - cz, d = Math.hypot(dx, dz); if (d >= r) return; if (d < 1e-5) { l[0] = Math.sign(l[0] || 1) * (0.88 + r); } else { l[0] = cx + dx / d * r; l[1] = cz + dz / d * r; } at(l[0], l[1], _c); p.x = _c.x; p.z = _c.z; },
     silence() { sound(0, false); },
     // stand the car somewhere else, facing `y`
     put(x, z, y) { yaw = y; pos.set(x, floor(x, z, 1e9), z); rest(); slope = 0; if (!mode) solidBox(true); },
