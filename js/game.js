@@ -648,7 +648,7 @@
     m.position.set(ap.x + t.xoff, t.alt + sp.gearH, ap.z + 1750 + t.s);
     _e.set(t.pitch, t.yaw, 0, 'YXZ'); m.quaternion.setFromEuler(_e);
     if (m.userData.gear) m.userData.gear.visible = t.alt < 350;
-    (m.userData.flames || []).forEach((fl) => { fl.visible = (t.phase === 'roll' || t.phase === 'climb') && !sp.civil; fl.scale.set(1, 1, 0.8 + Math.random() * 0.3); });
+    (m.userData.flames || []).forEach((fl) => { fl.visible = (t.phase === 'roll' || t.phase === 'climb') && !sp.civil; fl.scale.set(1, 1, 1); });
   }
   function updateTraffic(dt) {
     const f = g.flight;
@@ -899,7 +899,7 @@
     m.position.copy(f.pos); m.quaternion.copy(f.q);
     if (ud.legs) { m.position.y += A.dy; if (A.dip) { _q.setFromAxisAngle(X, -A.dip); m.quaternion.multiply(_q); } } // strut travel and brake dive
     if (ud.stores && g.ammo && g.ammo.length) { const a = g.ammo[0], left = Math.ceil(a.count / a.max * ud.stores.length); ud.stores.forEach((b, i) => { b.visible = i < left; }); }
-    (ud.flames || []).forEach((fl) => { fl.visible = f.ab > 0.03; const k = f.ab * (0.85 + Math.random() * 0.3); fl.scale.set(1, 1, Math.max(0.05, k)); });
+    (ud.flames || []).forEach((fl) => { fl.visible = f.ab > 0.03; const k = f.ab * (1 + 0.025 * Math.sin(g.time * 23)); fl.scale.set(1, 1, Math.max(0.05, k)); });
     fx.cone.visible = false; if (g.state !== 'fly') return;
     if (s_rocket(g) && f.ab > 0.05) {
       const rho = G.atmosphere(f.pos.y).rho;

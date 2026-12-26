@@ -12,6 +12,7 @@
     f16: { n: 12, bulge: 1.7, band: 0.1, col: 0x8b8c8e, heat: 0.75, in: 0xa39c8e },
     f35: { n: 15, bulge: 1.5, band: 0.16, col: 0x9ca1a5, metal: 0.25, rough: 0.62, heat: 0.25, saw: 0.2, tile: true, in: 0xdcd8cc, holes: true },
     su27: { n: 16, bulge: 1.35, band: 0.2, col: 0xa8a6a2, heat: 1, rods: 16, in: 0x8a8274 },
+    su47: { n: 15, bulge: 1.45, band: 0.2, col: 0x8f8d8a, heat: 0.9, rods: 15, in: 0x958c7e },
     su57: { n: 16, bulge: 1.35, band: 0.22, col: 0x9c9c9c, heat: 0.8, saw: 0.09, rods: 16, in: 0x9a9284 },
     mig29: { n: 18, bulge: 1.5, band: 0.16, col: 0x8a8886, heat: 0.9, rods: 9, in: 0x9f9786 },
     j20: { n: 15, bulge: 1.45, band: 0.14, col: 0x8e9194, heat: 0.5, saw: 0.14, in: 0xb9b3a5 },
@@ -167,11 +168,10 @@
       #include <logdepthbuf_fragment>
       vec3 d = normalize(vP - vC); float A = dot(d.xy, d.xy), B = dot(vP.xy, d.xy), C = dot(vP.xy, vP.xy) - 1.0;
       float L = A > 1e-7 ? (-B + sqrt(max(0.0, B * B - A * C))) / A : 1e3; if (d.z > 1e-5) L = min(L, (1.0 - vP.z) / d.z); if (d.z < -1e-5) L = min(L, -vP.z / d.z); L = max(L, 0.0);
-      const float N = 16.0; float dt = L / N, w = dt * length(vec3(d.xy, d.z * asp)); vec3 sum = vec3(0.0); float j = h(gl_FragCoord.xy + fract(t) * 37.0);
-      float a = atan(vP.y, vP.x);
+      const float N = 16.0; float dt = L / N, w = dt * length(vec3(d.xy, d.z * asp)); vec3 sum = vec3(0.0); float j = h(gl_FragCoord.xy);
       for (float i = 0.0; i < N; i++) {
         vec3 p = vP + d * dt * (i + j); float z = p.z, r = length(p.xy) * 1.5, s = z * asp * 1.5; // r and s in nozzle radii
-        float fl = ns(vec2(s * 1.1 - t * 34.0, r * 2.4 + a * 1.3)) * 0.65 + ns(vec2(s * 3.1 - t * 61.0, r * 5.0 - a * 2.0)) * 0.35;
+        float fl = mix(ns(vec2(s * 0.8 - t * 16.0, r * 1.6)), 0.5, smoothstep(0.1, 0.6, z)); // the tail burns steady: nothing flickers or glints there
         float R = 0.86 * (1.0 + fire * 0.35 * smoothstep(0.0, 0.3, z)) * (1.0 + 0.10 * sin(min(s, 3.14))) * (1.0 - 0.55 * z) * (0.90 + 0.2 * fl), sheath = exp(-pow(r / R, 4.0) * 1.6) * pow(1.0 - z, 1.5);
         float rc = 0.56 * (1.0 - 0.5 * z);
         float core = exp(-pow(r / (rc * 0.95), 2.0) * 1.8) * pow(1.0 - z, 1.6);
