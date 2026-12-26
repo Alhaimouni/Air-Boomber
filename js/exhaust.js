@@ -44,6 +44,8 @@
     if (ud.abMat) return ud.abMat; const t = bottomTex(), m = ud.abMat = new T.MeshStandardMaterial({ color: 0xffffff, map: t[0], roughness: 0.7, metalness: 0.3, emissive: 0xffffff, emissiveMap: t[1], emissiveIntensity: 0, side: T.DoubleSide }); m.userData.noPaint = true;
     ud.nz = { value: new T.Vector4(0, 1, 0, 0) }; return m; // z of the hinges and of the lip, how far the petals have moved, afterburner
   }
+  // what sits inside the pipe throws no shadow of its own: it lies in the shadow of the pipe already
+  function quiet(g, but) { g.traverse((o) => { if (o.isMesh && o.material !== but) o.userData.noCast = true; }); }
   const mats = {};
   function matOf(key, col, metal, rough, coat) { return mats[key] || (mats[key] = (() => { const m = std(col, metal, rough); m.userData.noPaint = true; m.userData.coat = coat; return m; })()); }
 
@@ -84,7 +86,7 @@
       // the ring the petals hang on, with the actuators that move them
       const band = matOf('band', 0xa9a49c, 0.85, 0.34, { kind: 'band' }), bw = S.band * len; nz.add(fus([[z0 - bw, rp], [z0 - bw, r1 * 0.985], [z0 - bw * 0.95, r1 * 1.012], [z0 - bw * 0.1, r1 * 1.026], [z0 + bw * 0.35, r1 * 1.034], [z0 + bw * 0.4, r1 * 0.99]], 1, 1, band, 48));
       for (let i = 0; i < (S.rods || 0); i++) { const a = (i + (S.rods === n ? 0 : 0.5)) / S.rods * PI2, r = r1 * 1.035, l = bw + len * 0.16, b = at(K.box(0.05 * r1, 0.075 * r1, l, band), Math.cos(a) * r, Math.sin(a) * r, z0 - bw * 0.6 + l / 2); b.rotation.z = a; nz.add(b); }
-      (ud.nozzles || (ud.nozzles = [])).push(nz);
+      quiet(nz, petal); (ud.nozzles || (ud.nozzles = [])).push(nz);
     });
   };
   // closes the cut-off end of a lofted body round its engines. holes: [x, y, r]
@@ -116,6 +118,33 @@
     });
   };
 
+  // ---------- the back of a turbofan without afterburner. All z along the engine, r = radius
+  // fan: [z, r, zl, rl] the guide vanes deep in the fan duct and the lip of the nacelle; cowl: the bare core cowl [[z, r]...], last one its lip; plug: the cone
+  let vaneM = null;
+  function vanes() {
+    if (vaneM) return vaneM; const N = 256, c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d'); x.fillStyle = '#15171a'; x.fillRect(0, 0, N, N); x.translate(N / 2, N / 2);
+    for (let i = 0; i < 40; i++) { x.save(); x.rotate(i / 40 * PI2); const g = x.createLinearGradient(-4, 0, 7, 0); g.addColorStop(0, '#2a2d30'); g.addColorStop(0.5, '#a4a8ab'); g.addColorStop(1, '#34383c'); x.fillStyle = g; x.fillRect(-4, -N / 2, 9, N / 2); x.restore(); }
+    const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; vaneM = new T.MeshStandardMaterial({ map: t, metalness: 0.3, roughness: 0.6, side: T.DoubleSide }); vaneM.userData.noPaint = true; return vaneM;
+  }
+  const bare = (k, c, me, ro) => matOf(k, c, me, ro, undefined);
+  K.hotEnd = function (g, x, y, z, fan, cowl, plug) {
+    const h = new T.Group(); h.position.set(x, y, z); g.add(h); const sg = K.full ? 36 : 14, e = cowl[cowl.length - 1], th = 0.035 * e[1] + 0.008, wall = bare('fanwall', 0x9a9ea1, 0.25, 0.55), metal = bare('cowl', 0x9a9793, 0.72, 0.36), inside = bare('tailin', 0x6b6864, 0.4, 0.6), cone = bare('plug', 0x85807a, 0.65, 0.42);
+    const disc = (r, q, mat) => { const d = new T.Mesh(new T.CircleGeometry(r, sg), mat); d.position.z = q; h.add(d); };
+    if (fan) { disc(fan[1], fan[0], K.full ? vanes() : M.duct); h.add(fus([[fan[0], fan[1]], [(fan[0] + fan[2]) / 2, (fan[1] + fan[3]) / 2 * 1.01], [fan[2] - 0.004, fan[3] - 0.03], [fan[2], fan[3]]], 1, 1, wall, sg)); }
+    const zd = e[0] - e[1] * 1.5, sect = (q) => { for (let i = 1; i < cowl.length; i++) if (q <= cowl[i][0]) { const a = cowl[i - 1], b = cowl[i]; return a[1] + (b[1] - a[1]) * clamp((q - a[0]) / (b[0] - a[0]), 0, 1); } return e[1]; };
+    h.add(fus(cowl, 1, 1, metal, sg)); h.add(fus([[e[0], e[1]], [e[0], e[1] - th], [(e[0] + zd) / 2, sect((e[0] + zd) / 2) - th * 1.3], [zd, sect(zd) - th * 1.5]], 1, 1, inside, sg));
+    let turb = M.hole; if (K.full) { turb = mats.turb || (mats.turb = new T.MeshStandardMaterial({ map: bottomTex()[0], metalness: 0.4, roughness: 0.55, side: T.DoubleSide })); turb.userData.noPaint = true; }
+    disc(sect(zd), zd + 0.01, turb); h.add(fus([[zd, plug[0][1] * 0.95]].concat(plug), 1, 1, cone, sg));
+    if (K.full) for (let i = 0; i < 6; i++) { const a = (i + 0.5) / 6 * PI2, r = (e[1] + plug[0][1]) / 2, b = at(K.box(e[1] - plug[0][1] + 0.02, 0.03 * e[1], e[1] * 0.5, inside), Math.cos(a) * r, Math.sin(a) * r, zd + e[1] * 0.45); b.rotation.z = a; h.add(b); } // struts that hold the cone
+    quiet(h, metal); return h;
+  };
+  // the deck of bare metal that the exhaust of a B-2 runs over, laid on the wing behind the slot
+  K.exhaustDeck = function (m, x, z0, w0, z1At, w1) {
+    m.updateMatrixWorld(true); const NZ = K.full ? 7 : 2, NX = K.full ? 8 : 2, s = new Sheet(), t = new Sheet(), rows = [];
+    for (let i = 0; i <= NZ; i++) rows.push(Array.from({ length: NX + 1 }, (_, j) => { const f = i / NZ, u = j / NX * 2 - 1, X = x + u * (w0 + (w1 - w0) * f), z = z0 + (z1At(X) - z0) * f, y = K.over(m, X, z); return [X, (y == null ? 0.1 : y) + 0.012, z]; }));
+    s.grid(rows); t.grid(rows.map((r) => r.map((q) => [-q[0], q[1], q[2]]).reverse())); const mat = bare('deck', 0x565557, 0.45, 0.5); m.add(s.mesh(mat), t.mesh(mat));
+  };
+
   // ---------- the afterburner plume. A slim cylinder is drawn round it and the light is added up along the line of sight through the gas, so it is
   // right from every side, also from straight behind: a violet root, a hot core with standing shock diamonds, and an orange sheath that frays out
   const FV = `#include <common>
@@ -126,7 +155,7 @@
     }`;
   const FF = `#include <common>
     #include <logdepthbuf_pars_fragment>
-    uniform float t; uniform float asp; varying vec3 vP; varying vec3 vC;
+    uniform float t; uniform float asp; uniform float fire; varying vec3 vP; varying vec3 vC;
     float h(vec2 n){ return fract(sin(dot(n, vec2(12.99, 78.23))) * 43758.5453); } float ns(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1.0, 0.0)), f.x), mix(h(i + vec2(0.0, 1.0)), h(i + 1.0), f.x), f.y); }
     void main(){
       #include <logdepthbuf_fragment>
@@ -137,17 +166,17 @@
       for (float i = 0.0; i < N; i++) {
         vec3 p = vP + d * dt * (i + j); float z = p.z, r = length(p.xy) * 1.5, s = z * asp * 1.5; // r and s in nozzle radii
         float fl = ns(vec2(s * 1.1 - t * 34.0, r * 2.4 + a * 1.3)) * 0.65 + ns(vec2(s * 3.1 - t * 61.0, r * 5.0 - a * 2.0)) * 0.35;
-        float R = 0.86 * (1.0 + 0.10 * sin(min(s, 3.14))) * (1.0 - 0.55 * z) * (0.90 + 0.2 * fl), sheath = exp(-pow(r / R, 4.0) * 1.6) * pow(1.0 - z, 1.5);
+        float R = 0.86 * (1.0 + fire * 0.35 * smoothstep(0.0, 0.3, z)) * (1.0 + 0.10 * sin(min(s, 3.14))) * (1.0 - 0.55 * z) * (0.90 + 0.2 * fl), sheath = exp(-pow(r / R, 4.0) * 1.6) * pow(1.0 - z, 1.5);
         float ph = fract(s / 1.75 + 0.12) - 0.5, rc = 0.56 * (1.0 - 0.5 * z), dia = max(0.0, 1.0 - r / rc * 1.15 - abs(ph) * 1.25), keep = 1.0 - smoothstep(0.25, 0.85, z);
         float core = exp(-pow(r / (rc * 0.95), 2.0) * 1.8) * pow(1.0 - z, 1.6);
         sum += (mix(vec3(0.30, 0.26, 0.95), vec3(1.0, 0.36, 0.09), smoothstep(0.0, 0.42, z)) * sheath * (0.35 + 0.85 * fl) * 0.42
           + mix(vec3(0.75, 0.55, 1.1), vec3(1.25, 0.55, 0.2), smoothstep(0.0, 0.35, z)) * core * 0.8 + vec3(1.5, 0.95, 0.6) * dia * dia * keep * 1.25) * w; }
-      gl_FragColor = vec4(sum, 1.0); }`;
+      sum = mix(sum, vec3(1.9, 1.15, 0.5) * dot(sum, vec3(0.9)), fire); gl_FragColor = vec4(sum, 1.0); }`;
   K.flameT = { value: 0 }; let cyl = null;
-  // wide, high: for a plume that is not round
-  K.flames = function (model, engines, r, len, wide, high) {
+  // wide, high: for a plume that is not round; fire: the yellow-white fire of a rocket instead of an afterburner
+  K.flames = function (model, engines, r, len, wide, high, fire) {
     if (!cyl) { cyl = new T.CylinderGeometry(1, 1, 1, 20, 1); cyl.rotateX(Math.PI / 2); cyl.translate(0, 0, 0.5); cyl.computeBoundingSphere(); }
-    const mat = new T.ShaderMaterial({ uniforms: { t: K.flameT, asp: { value: len / (r * 1.5) } }, vertexShader: FV, fragmentShader: FF, transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.FrontSide, toneMapped: false });
+    const mat = new T.ShaderMaterial({ uniforms: { t: K.flameT, asp: { value: len / (r * 1.5) }, fire: { value: fire ? 1 : 0 } }, vertexShader: FV, fragmentShader: FF, transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.FrontSide, toneMapped: false });
     model.userData.flames = engines.map((e) => { const grp = new T.Group(); grp.position.set(e[0], e[1], e[2] - 0.12 * r); const a = new T.Mesh(cyl, mat); a.scale.set(r * 1.5 * (wide || 1), r * 1.5 * (high || 1), len); a.renderOrder = 3; grp.add(a); grp.visible = false; model.add(grp); return grp; });
   };
 })();
