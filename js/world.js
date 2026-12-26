@@ -64,6 +64,12 @@
     return d / (cityS(c, Math.atan2(dz, dx)) * (0.93 + 0.14 * fbm(x / 520 + (c.seed || 5), z / 520, 2)));
   };
   // point on the outline in direction a, pushed out by `out` metres
+  // where a city's streets reach: beside any of its 170 m blocks. Highways stop here
+  G.cityPaved = function (c, x, z) {
+    const u = (x - c.x) / 170, v = (z - c.z) / 170, i = Math.floor(u), j = Math.floor(v);
+    for (let a = i; a < i + 2; a++) for (let b = j; b < j + 2; b++) if (Math.abs(u - a) < 0.59 && Math.abs(v - b) < 0.59 && G.cityDn(c, c.x + a * 170, c.z + b * 170) <= 0.98) return true;
+    return false;
+  };
   G.cityEdge = function (c, a, out) {
     const s = cityS(c, a), rx = (c.rx || c.r) * s + (out || 0), rz = (c.rz || c.r) * s + (out || 0);
     return [c.x + Math.cos(a) * rx, c.z + Math.sin(a) * rz];
@@ -241,6 +247,11 @@
       this._t = keep;
       return this;
     }
+    // open shapes (stadium bowls, arches, dishes) can be seen from inside: give every wall a second face looking the other way
+    twoSided() {
+      [this, this.F, this.M].forEach((t) => { const nv = t.p.length / 3; for (let i = 0; i < nv; i += 3) for (let k = 0; k < 3; k++) { const v = i + (k ? 3 - k : 0); for (let q = 0; q < 3; q++) { t.p.push(t.p[v * 3 + q]); t.n.push(-t.n[v * 3 + q]); t.c.push(t.c[v * 3 + q]); } t.u.push(t.u[v * 2], t.u[v * 2 + 1]); for (let q = 0; q < 4; q++) t.f.push(t.f[v * 4 + q]); } });
+      return this;
+    }
     build() {
       const g = new T.BufferGeometry(), all = (a, k) => a.concat(this.F[k], this.M[k]);
       g.setAttribute('position', new T.Float32BufferAttribute(all(this.p, 'p'), 3));
@@ -259,6 +270,11 @@
   // smoke, and the wall itself is torn open in the middle. A building that is coming down has a material of its own (uMv = 1)
   // so that its wounds travel with it and its remaining windows give way (uLv).
   const HITS = 16, HU = { uHit: { value: Array.from({ length: HITS }, () => new T.Vector4()) }, uHitT: { value: Array.from({ length: HITS }, () => new T.Vector4()) }, uHitN: { value: 0 }, uNow: { value: 0 } };
+  // A car seen from above: q = metres from its middle (x across, y towards its nose), w = size of a pixel in metres. Returns colour and cover.
+  const CARS = `vec4 carTop(vec2 q, float h, float w){
+      float b = aab(q.x, -0.92, 0.92, w) * aab(q.y, -2.25, 2.25, w); if (b <= 0.0) return vec4(0.0);
+      float k = fract(h * 7.31); vec3 c = k < 0.34 ? vec3(0.62, 0.63, 0.63) : k < 0.52 ? vec3(0.27, 0.28, 0.3) : k < 0.72 ? vec3(0.025, 0.027, 0.03) : k < 0.8 ? vec3(0.32, 0.03, 0.025) : k < 0.9 ? vec3(0.03, 0.08, 0.2) : vec3(0.34, 0.27, 0.17);
+      float gl = aab(q.x, -0.74, 0.74, w) * (aab(q.y, 0.35, 1.05, w) + aab(q.y, -1.75, -1.2, w)); return vec4(mix(c * (0.8 + 0.25 * step(q.y, 0.3) * step(-1.2, q.y)), vec3(0.02, 0.025, 0.03), min(gl, 1.0) * 0.85), b); }`;
   const cityPatch = function (sh) {
     Object.assign(sh.uniforms, HU, this.userData.own || (this.userData.own = { uOrg: { value: new T.Vector3() }, uMv: { value: 0 }, uLv: { value: 0 }, uCr: { value: 0 } }));
     sh.vertexShader = sh.vertexShader
@@ -271,6 +287,7 @@
         float fhash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
         float fnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(fhash(i), fhash(i+vec2(1,0)), f.x), mix(fhash(i+vec2(0,1)), fhash(i+vec2(1,1)), f.x), f.y); }
         float aab(float x, float a, float b, float w){ w = max(w, 1e-4); return clamp((x - a) / w + 0.5, 0.0, 1.0) * clamp((b - x) / w + 0.5, 0.0, 1.0); }
+        ${CARS}
         // look through the window into a box-shaped room: p = place on the pane, d = view ray in room units
         ${G.Sky.POOL} vec3 gWin = vec3(0.0);
         vec3 room(vec2 p, vec3 d, float h, float far){
@@ -327,6 +344,31 @@
               vec4 sk = uWx[${G.WX.S0}]; if (sk.z > 0.0) { float who = curtain || st > 2.5 ? fhash(floor(vec2(id.x / 5.0 + h3 * 0.7, id.y)) + vFacade.w * 2.3) * 0.75 + hsh * 0.25 : hsh; float grp = fhash(floor(id / vec2(7.0, 3.0)) + vFacade.w * 3.1), far2 = 1.0 - smoothstep(0.12, 0.3, max(fw.x / 7.0, fw.y / 3.0)); float lit = mix(sk.z * mix(0.45, 0.25 + 1.1 * grp * grp, far2), step(who, sk.z), lod); vec3 lamp = mix(vec3(1.0, 0.62, 0.30), curtain ? vec3(0.86, 0.94, 1.0) : vec3(1.0, 0.80, 0.55), curtain ? step(0.35, h2) : h2);
                 gWin = lamp * lit * glassA * (1.0 - span) * (1.0 - min(1.0, dmg * 1.6)) * step(uLv, 0.01) * mix(0.34 + inside * 2.6, vec3(0.62), near) * (curtain ? 0.5 : 0.95) * (0.65 + 0.7 * fhash(id.yx + 5.5)); } } gSpec = refl * (1.0 - 0.35 * span) ; gRough = mix(0.17, 0.07, lod) + crack * 0.2;
             gTilt = ((vec2(hsh, h2) - 0.5) * 0.011 + (wf - 0.5) * vec2(0.004, 0.006) + crack * (vec2(fhash(id + floor(wf * 3.0)), pr) - 0.5) * 0.16) * lod;
+          } else if (st < -0.5) { // the ground of a city block: see kerbed() in city.js
+            float kind = floor(0.5 - st), hw = vFacade.w; vec2 q = vWo.xz - vFacade.xy, aq = abs(q), f2 = fwidth(q); float w = max(f2.x, f2.y), rim = hw - max(aq.x, aq.y), fine = clamp(1.3 - w, 0.0, 1.0), blk = fhash(floor(vFacade.xy / 10.0 + 0.5)); // rounded, because a value handed across a triangle is never quite constant
+
+            vec3 base = diffuseColor.rgb, pave = mix(vec3(0.27, 0.265, 0.25), base, 0.25), c = base; float alley = 0.0;
+            vec2 fl = abs(fract(q / 2.0) - 0.5) * 2.0; float seam = clamp(aab(1.0 - fl.x, -0.05, 0.04, w) + aab(1.0 - fl.y, -0.05, 0.04, w), 0.0, 1.0);
+            if (kind < 2.5) { // gardens: two rows of plots back to back, each with a drive, a fence and its own way of keeping the grass
+              vec2 g = kind < 1.5 ? q : q.yx, ag = abs(g); float bk = floor(blk * 97.0), lot = floor((g.x + hw) / 22.67), lx = (fract((g.x + hw) / 22.67) - 0.5) * 22.67, h = fhash(vec2(lot + step(0.0, g.y) * 7.0, bk)), h2 = fract(h * 13.7);
+              bool dry = base.r > base.g * 1.02; vec3 grass = mix(base * vec3(0.8, 0.82, 0.8), base * vec3(1.15, 1.0, 0.75), h) * (0.62 + 0.3 * big + 0.35 * fnoise(q * 0.35) + 0.3 * (fnoise(q * 2.7) - 0.5) * fine + 0.3 * (fnoise(q * 11.0) - 0.5) * clamp(1.0 - w * 8.0, 0.0, 1.0));
+              if (h2 > 0.72) grass = mix(grass, vec3(0.2, 0.17, 0.13), 0.6 * fnoise(q * 0.12 + 5.0)); if (dry && h2 < 0.4) grass = mix(grass, vec3(0.1, 0.15, 0.05), 0.75 * smoothstep(0.45, 0.6, fnoise(q * 0.11)));
+              c = grass; c = mix(c, vec3(0.3, 0.29, 0.27), aab(lx, 5.0, 8.4, w) * step(38.0, ag.y));                                    // drives
+              c = mix(c, vec3(0.28, 0.25, 0.22), aab(lx, -9.0 + 5.0 * h, -2.0 + 5.0 * h, w) * aab(ag.y, 20.0, 27.0, w) * 0.8);         // terraces
+              if (h2 > 0.8) { float pl = aab(lx, -5.0, 3.0, w) * aab(ag.y, 9.0, 13.5, w); c = mix(c, vec3(0.42, 0.4, 0.37), aab(lx, -6.2, 4.2, w) * aab(ag.y, 7.8, 14.7, w)); c = mix(c, vec3(0.06, 0.32, 0.4), pl); }
+              float fence = max(aab(abs(lx), 10.95, 11.5, w) * step(ag.y, 58.0), aab(ag.y, -0.3, 0.3, w)); c = mix(c, dry ? vec3(0.42, 0.36, 0.27) : vec3(0.05, 0.085, 0.03), fence * 0.85); alley = 0.0;
+            } else if (kind < 3.5) { // paving between the big buildings, with a service lane and planting along the kerb
+              c = base * (0.8 + 0.28 * fnoise(q * 0.09 + blk * 40.0)); c *= 1.0 - 0.22 * seam * fine; vec2 lane = vec2(aab(aq.x, -1.0, 4.0, w), aab(aq.y, -1.0, 4.0, w)); alley = max(lane.x, lane.y); c = mix(c, vec3(0.045, 0.047, 0.05) * (0.85 + 0.4 * tex), alley);
+              float al = aq.x > aq.y ? q.y : q.x, pl = aab(rim, 5.6, 8.4, w) * aab(abs(fract(al / 17.0) - 0.5) * 17.0, -1.0, 5.2, w) * step(8.0, min(aq.x, aq.y) + 0.0); c = mix(c, vec3(0.07, 0.115, 0.04) * (0.7 + 0.7 * tex), pl);
+            } else if (kind < 4.5) { // a works yard: slabs, oil, bays full of cars and stacked goods
+              c = base * (0.75 + 0.35 * fnoise(q * 0.06)) ; vec2 jt = abs(fract(q / 6.0) - 0.5) * 6.0; c *= 1.0 - 0.3 * clamp(aab(3.0 - jt.x, -0.08, 0.06, w) + aab(3.0 - jt.y, -0.08, 0.06, w), 0.0, 1.0); c *= 1.0 - 0.45 * smoothstep(0.62, 0.85, fnoise(q * 0.16 + 7.0));
+              float pk = q.x / 2.7, hc = fhash(vec2(floor(pk), step(0.0, q.y) + blk * 50.0)); if (rim > 5.0 && aq.y > hw - 11.5) { c = mix(c, vec3(0.5), aab(abs(fract(pk) - 0.5) * 2.7, 1.28, 1.35, w) * 0.7); if (hc > 0.4 && w < 3.0) { vec4 k = carTop(vec2((fract(pk) - 0.5) * 2.7, aq.y - hw + 8.2), hc, w); c = mix(c, k.rgb, k.a); } }
+            } else if (kind < 5.5) { // a park: paths, a pond, worn grass
+              c = base * (0.55 + 0.35 * big + 0.4 * fnoise(q * 0.3) + 0.3 * (fnoise(q * 2.7) - 0.5) * fine + 0.3 * (fnoise(q * 11.0) - 0.5) * clamp(1.0 - w * 8.0, 0.0, 1.0)); c = mix(c, c * vec3(1.35, 1.12, 0.8), 0.7 * smoothstep(0.5, 0.75, fnoise(q * 0.045 + blk * 30.0)));
+              float r1 = length(q), wob = 5.0 * (fnoise(q * 0.05 + blk * 9.0) - 0.5), path = max(aab(abs(r1 - 40.0 + wob), -1.0, 1.7, w), max(aab(abs(q.x - q.y + wob * 2.0), -1.0, 2.2, w), aab(abs(q.x + q.y + wob * 2.0), -1.0, 2.2, w)) * step(15.0, r1)); c = mix(c, vec3(0.36, 0.31, 0.23) * (0.85 + 0.3 * tex), path);
+              float pond = r1 - 14.0 - 5.0 * fnoise(q * 0.09 + blk * 20.0); c = mix(c, vec3(0.24, 0.21, 0.15), smoothstep(1.8, 0.8, pond)); c = mix(c, vec3(0.03, 0.075, 0.09), smoothstep(w * 0.5 + 0.2, -w * 0.5 - 0.2, pond)); }
+            else { vec2 t6 = floor(q / 6.0); c = base * (0.82 + 0.13 * mod(t6.x + t6.y, 2.0) * fine + 0.2 * (big - 0.5)); c *= 1.0 - 0.16 * seam * fine; float ring = aab(abs(max(aq.x, aq.y) - hw + 14.0), -1.0, 1.2, w); c = mix(c, vec3(0.2, 0.17, 0.14), ring * 0.7); }
+            float side = kind > 3.5 && kind < 4.5 ? 3.0 : 4.6; vec3 pv = pave * (0.86 + 0.2 * tex) * (1.0 - 0.2 * seam * fine); c = mix(c, pv, aab(rim, -1.0, side, w) * (1.0 - alley)); c = mix(c, vec3(0.38, 0.37, 0.35), aab(rim, -1.0, 0.35, w) * (1.0 - alley)); diffuseColor.rgb = c;
           } else { diffuseColor.rgb *= 0.86 + 0.16 * big + 0.16 * (tex - 0.5) * clamp(1.0 - dist / 900.0, 0.0, 1.0); }
           soot = clamp(soot, 0.0, 1.0); float sk = smoothstep(0.0, 0.75, soot * (0.75 + 0.6 * tex)); diffuseColor.rgb *= mix(1.0, 0.13, sk); gGlass *= 1.0 - sk * 0.7;
           if (hole > 0.0) { // torn open: broken concrete round the edge, dark floors inside, slabs sagging across the gap
@@ -345,6 +387,50 @@
     m.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLp;').replace('#include <project_vertex>', '#include <project_vertex>\nvLp = (modelMatrix * vec4(transformed, 1.0)).xyz;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vLp;\n' + G.Sky.POOL).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif (uWx[' + G.WX.S0 + '].y > 0.0) totalEmissiveRadiance += diffuseColor.rgb * lampPool(vLp.xz) * 0.8;'); }; return m;
   };
+  const NOISE = `float fhash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
+        float fnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(fhash(i), fhash(i+vec2(1,0)), f.x), mix(fhash(i+vec2(0,1)), fhash(i+vec2(1,1)), f.x), f.y); }
+        float aab(float x, float a, float b, float w){ w = max(w, 1e-4); return clamp((x - a) / w + 0.5, 0.0, 1.0) * clamp((b - x) / w + 0.5, 0.0, 1.0) * min(1.0, (b - a) / w); }`;
+  // paved ground with something painted on it: body runs with p (metres), w (pixel size), c (colour, to change) and glow
+  function paintGround(m, name, pars, body, attr) {
+    G.lampLit(m); const lamp = m.onBeforeCompile;
+    m.onBeforeCompile = (sh) => { lamp(sh); sh.uniforms.uNow = HU.uNow;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSt;' + (attr ? ' attribute vec3 lay;' : '')).replace('#include <begin_vertex>', '#include <begin_vertex>\nvSt = ' + (attr ? 'lay' : 'vec3(position.xz, 0.0)') + ';');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vSt; uniform float uNow; vec3 gGlow = vec3(0.0);\n' + NOISE + CARS + pars)
+        .replace('#include <color_fragment>', '#include <color_fragment>\n{ vec2 p = vSt.xy; vec2 fw2 = fwidth(p); float w = max(fw2.x, fw2.y), dist = length(vLp - cameraPosition); vec3 c = diffuseColor.rgb;\n' + body + '\ndiffuseColor.rgb = c; }')
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += gGlow;'); };
+    G.sunShadow(m); m.customProgramCacheKey = () => 'ground|' + name; return m;
+  }
+  G.streetMaterial = (hex) => paintGround(new T.MeshStandardMaterial({ color: hex, roughness: 0.93 }), 'street', '', `
+      vec2 r = mod(p, 170.0) - 85.0, s = abs(r), id = floor(p / 170.0); float n1 = fnoise(p * 0.07), n2 = fnoise(p * 0.9);
+      c *= 0.82 + 0.3 * n1 + 0.16 * (n2 - 0.5) * clamp(1.0 - w, 0.0, 1.0);
+      bool ns = s.x < 17.2 && s.y >= 17.2, ew = s.y < 17.2 && s.x >= 17.2;
+      if (ns || ew) {
+        float a = ns ? r.x : r.y, l = ns ? p.y : p.x, dI = ns ? s.y : s.x, aa = abs(a), open = smoothstep(24.0, 25.0, dI), wl = w; vec2 sid = id + (ns ? 0.0 : 57.0); vec3 paint = vec3(0.55), yel = vec3(0.5, 0.34, 0.05);
+        c *= 1.0 - 0.13 * (aab(aa, 2.2, 4.4, 0.8) + aab(aa, 8.8, 11.0, 0.8));                                        // tyre-polished lanes
+        c = mix(c, yel, (aab(aa, 0.14, 0.3, w)) * open * 0.85);
+        c = mix(c, paint, aab(aa, 6.52, 6.68, w) * aab(fract(l / 9.0), 0.0, 0.4, w / 9.0) * open * 0.8);
+        c = mix(c, paint, aab(aa, 13.2, 13.34, w) * open * 0.6);
+        c = mix(c, paint, aab(dI, 18.6, 22.4, w) * mix(0.5, step(fract(a / 1.5), 0.5), clamp(1.6 - w * 2.0, 0.0, 1.0)) * step(aa, 15.5) * 0.72);  // crossings
+        c = mix(c, paint, aab(dI, 24.0, 24.5, w) * step(aa, 13.0) * step(0.0, a * (ns ? r.y : -r.x)) * 0.7);
+        c = mix(c, vec3(0.3, 0.29, 0.27), aab(aa, 16.6, 17.5, w) * 0.8);                                                // gutter and kerb
+        float up = smoothstep(26.0, 60.0, dist);                                                                        // painted cars only from a distance: they are flat
+        if (up > 0.0 && w < 3.0) {
+          float pk = l / 6.4, pi = floor(pk), h = fhash(vec2(pi, sid.x * 3.1 + sid.y * 17.7 + step(0.0, a) * 5.0));
+          if (dI > 29.0 && h > 0.42) { vec4 k = carTop(vec2(aa - 14.95, (fract(pk) - 0.5) * 6.4 + (h - 0.7) * 1.2), h, w); c = mix(c * (1.0 - 0.45 * up * aab(aa, 13.7, 16.3, 0.6) * aab(abs(fract(pk) - 0.5) * 6.4, -1.0, 2.6, 0.6)), k.rgb, k.a * up); }
+          float out2 = step(6.6, aa), dir = (ns ? -1.0 : 1.0) * sign(a), sp = 10.0 + 4.0 * (1.0 - out2), L = l * dir - sp * uNow, cl = floor(L / 42.0), hh = fhash(vec2(cl, sid.y * (ns ? 0.0 : 7.7) + sid.x * (ns ? 5.3 : 0.0) + out2 * 3.0 + dir * 11.0 + (ns ? 0.0 : 91.0)));
+          if (aa < 13.0 && hh > 0.5) { vec2 q = vec2(aa - 3.3 - out2 * 6.6, L - (cl + 0.5) * 42.0 - (hh - 0.75) * 60.0); vec4 k = carTop(q, hh, w); c = mix(c, k.rgb, k.a * up);
+            float nl = uWx[S0].y; if (nl > 0.0) gGlow = nl * up * (vec3(1.0, 0.9, 0.7) * (0.9 * aab(q.y, 2.0, 2.7, w) * aab(abs(q.x), 0.4, 1.0, w) + 0.10 * aab(abs(q.x), -1.0, 1.7, 1.5) * smoothstep(17.0, 3.0, q.y) * step(2.2, q.y)) + vec3(0.9, 0.03, 0.01) * aab(q.y, -2.6, -2.0, w) * aab(abs(q.x), 0.45, 1.0, w)); }
+        }
+      } else { c *= 0.94; c = mix(c, vec3(0.3, 0.29, 0.27), smoothstep(17.6, 16.8, length(17.2 - s)) * 0.0); }`.replace(/S0/g, G.WX.S0));
+  // airport stands and taxiways: poured concrete in slabs, joints, tyre and oil stains, yellow guide lines. lay = metres from the middle, z = half width
+  G.apronMaterial = () => paintGround(new T.MeshStandardMaterial({ color: 0x6b6b67, roughness: 0.93 }), 'apron', '', `
+      float hw = vSt.z, n1 = fnoise(p * 0.03 + hw), n2 = fnoise(p * 0.55), tone = fhash(floor(p / 7.5) + hw); bool taxi = hw < 16.0;
+      c *= (taxi ? 0.62 : 0.86) * (0.86 + 0.2 * n1 + (0.12 * (tone - 0.5) + 0.12 * (n2 - 0.5)) * clamp(1.3 - w, 0.0, 1.0));
+      vec2 j = abs(fract(p / 7.5) - 0.5) * 7.5; c *= 1.0 - 0.42 * clamp(aab(3.75 - j.x, -0.1, 0.07, w) + aab(3.75 - j.y, -0.1, 0.07, w), 0.0, 1.0);
+      float oil = smoothstep(0.66, 0.9, fnoise(p * 0.12 + 9.0) * 0.7 + n2 * 0.3); c *= 1.0 - 0.4 * oil;
+      vec3 yel = vec3(0.62, 0.4, 0.03);
+      if (taxi) { float a = abs(p.x); c *= 1.0 - 0.2 * aab(a, 1.5, 4.0, 1.2); c = mix(c, yel, aab(a, -0.18, 0.18, w) * 0.9); c = mix(c, yel, (aab(a, hw - 1.3, hw - 1.1, w) + aab(a, hw - 0.8, hw - 0.6, w)) * 0.8); }
+      else if (hw > 90.0) { float q = mod(p.y + 40.0, 80.0) - 40.0; c = mix(c, yel, aab(abs(q), -0.17, 0.17, w) * step(-hw * 0.72, p.x) * 0.85); c = mix(c, yel, aab(abs(p.x + hw * 0.72), -0.17, 0.17, w) * 0.85); c = mix(c, vec3(0.55), aab(abs(abs(q) - 34.0), -0.12, 0.12, w) * step(0.0, p.x) * 0.6); }`);
   function makeCityMaterial(env) {
     const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0.0, side: T.DoubleSide });
     m.onBeforeCompile = cityPatch; G.sunShadow(m); if (env) { m.envMap = env; m.envMapIntensity = 1; } return m;
@@ -402,7 +488,9 @@
       this.scene = scene;
       this.buildings = []; this.grid = new Map(); this.collapsing = []; this.sams = []; this.cityGroups = []; this.curGroup = null;
       this.paved = []; this.lamps = [];
-      this.cityMat = makeCityMaterial(cityEnv); this.hits = []; this.hitT = 0; this.now = 0; this.farDirty = true;
+      this.cityMat = makeCityMaterial(cityEnv); this.cityMat.side = T.FrontSide; this.cityMat.shadowSide = T.DoubleSide; // the insides of closed buildings are never seen: not drawing them saves a quarter of a frame downtown
+      { const own = new T.Mesh(new T.BufferGeometry(), makeCityMaterial(cityEnv)); own.visible = false; this.scene.add(own); } // a building that is hit is drawn from both sides; this gets that shader built while loading
+ this.hits = []; this.hitT = 0; this.now = 0; this.farDirty = true;
       this.destroyedCount = 0; this.targetCount = 0;
       this._terrain(); AIRPORTS.forEach((a, i) => this._airport(a, i)); this._carrier(); this._spaceCenter();
       G.buildCity(this); this._roads();
@@ -481,7 +569,7 @@
         const fx = Math.min(N - 1, (x + HALF) / CELL) | 0, fz = Math.min(N - 1, (z + HALF) / CELL) | 0, q = fz * (N + 1) + fx, hh = hs[q]; if (hh < -2) { cim[k + 2] = hh > -40 ? desertF(x, z) * 255 : 0; continue; }
         let fo = 0, fa = 0; const slope = Math.hypot(hs[q + 1] - hh, hs[q + N + 1] - hh) / CELL;
         if (hh < 1500) { fo = forestF(x, z); if (hh > 25) fo = Math.max(fo, smoothstep(0.4, 0.52, fbm(x / 1500 + 2, z / 1500 + 8, 2)) * smoothstep(25, 160, hh) * (1 - desertF(x, z))); fo *= (1 - smoothstep(1000, 1350, hh)) * (1 - smoothstep(0.55, 0.85, slope)); if (hh < 40) fa = farmF(x, z, fo) * (1 - smoothstep(0.06, 0.16, slope)); }
-        if (this._nearField(x, z)) fo = fa = 0;
+        if (this._nearField(x, z)) fo = fa = 0; else if (this._keepOff(x, z)) fo = 0;
         const sx = Math.round((x + HALF) / SIZE * (fw - 1)), sz = Math.round((z + HALF) / SIZE * (fw - 1));
         cim[k] = fo * 255; cim[k + 1] = fa * 255; cim[k + 2] = desertF(x, z) * 255; cim[k + 3] = hh > 2 ? clamp(Math.log2(this.flow[sz * fw + sx]) * 24, 0, 255) : 0;
       }
@@ -533,13 +621,13 @@
               float des = cov.b;
               // grass: lush in hollows, dry on ridges and exposed ground
               float dry = clamp(dA.r * 0.9 + dB.r * 0.55 - 0.42 - (geo.b - 0.59) * -0.6, 0.0, 1.0);
-              vec3 c = mix(vec3(0.085, 0.135, 0.040), vec3(0.215, 0.205, 0.085), dry); c = mix(c, vec3(0.16, 0.145, 0.085), smoothstep(450.0, 1100.0, h + dB.r * 300.0 + cold * 900.0) * 0.8);
+              vec3 c = mix(vec3(0.092, 0.126, 0.048), vec3(0.215, 0.198, 0.098), dry); c = mix(c, vec3(0.16, 0.145, 0.085), smoothstep(450.0, 1100.0, h + dB.r * 300.0 + cold * 900.0) * 0.8);
               // farmland: a patchwork of fields, some split in two, with hedges between them and rows along them
               if (cov.g > 0.03) {
                 vec2 fp = (p + 130.0 * sin(p.yx * 0.00135 + 1.3) + 60.0 * sin(p.yx * vec2(0.0031, 0.0037))) / vec2(330.0, 250.0); vec2 fid = floor(fp), ff = fract(fp); float s1 = thash(fid + 3.1);
                 vec2 fw2 = vec2(1.0); if (s1 < 0.35) { fid.x += step(0.5, ff.x) * 0.37; ff.x = fract(ff.x * 2.0); fw2.x = 2.0; } else if (s1 < 0.7) { fid.y += step(0.5, ff.y) * 0.37; ff.y = fract(ff.y * 2.0); fw2.y = 2.0; }
                 float fh = thash(fid), fh2 = thash(fid + 17.3);
-                vec3 field = fh < 0.42 ? mix(vec3(0.075, 0.135, 0.030), vec3(0.150, 0.200, 0.055), fh2) : fh < 0.62 ? mix(vec3(0.33, 0.265, 0.110), vec3(0.42, 0.345, 0.165), fh2) : fh < 0.8 ? mix(vec3(0.165, 0.110, 0.066), vec3(0.235, 0.165, 0.100), fh2) : mix(vec3(0.17, 0.185, 0.075), vec3(0.24, 0.225, 0.10), fh2);
+                vec3 field = fh < 0.42 ? mix(vec3(0.088, 0.125, 0.043), vec3(0.158, 0.186, 0.076), fh2) : fh < 0.62 ? mix(vec3(0.33, 0.265, 0.110), vec3(0.42, 0.345, 0.165), fh2) : fh < 0.8 ? mix(vec3(0.165, 0.110, 0.066), vec3(0.235, 0.165, 0.100), fh2) : mix(vec3(0.17, 0.185, 0.075), vec3(0.24, 0.225, 0.10), fh2);
                 float rows = sin((fh2 > 0.5 ? p.x : p.y) * 0.55); field *= (0.80 + 0.40 * dB.r) * (0.88 + 0.24 * dC.r) * (1.0 + rows * 0.09 * clamp(1.0 - dst / 2600.0, 0.0, 1.0));
                 vec2 eg = min(ff, 1.0 - ff) / fw2 * vec2(330.0, 250.0); float e = min(eg.x, eg.y), pw = dst * 0.0012; float hedge = (1.0 - smoothstep(3.5, 5.0 + pw, e + (dC.g - 0.5) * 5.0)) * clamp(12.0 / (pw + 6.0), 0.0, 1.0) * step(0.25, thash(fid.yx + 8.0) + 0.1);
                 field = mix(field, vec3(0.040, 0.066, 0.024), hedge * 0.9); c = mix(c, field, smoothstep(0.25, 0.45, cov.g + (dB.r - 0.5) * 0.3));
@@ -558,6 +646,9 @@
                 c = mix(c, sd, des);
               }
               c *= 0.72 + 0.32 * dC.r + 0.24 * mix(0.5, dD.g, nearK);
+              if (dst < 340.0) { // tufts, bare patches and stones under a low aircraft or a walker: the picture is bent by the larger ones, so its repeats do not show
+                float k1 = smoothstep(340.0, 70.0, dst), k2 = smoothstep(45.0, 8.0, dst); vec4 dE = texture2D(tDet, R1 * p * 0.27 + dD.rg * 0.9 + dC.rg * 1.7), dF = texture2D(tDet, R2 * p * 1.3 + dE.rg * 0.6); c *= 1.0 + (dE.r - 0.5) * 0.75 * k1 + (dF.r - 0.5) * 0.7 * k2;
+                c = mix(c, mix(vec3(0.20, 0.165, 0.11), vec3(0.42, 0.32, 0.20), des), smoothstep(0.62, 0.8, dE.g * 0.6 + dD.r * 0.45) * 0.4 * k1); bump += ((dE.ba - 0.5) * 0.35 * k1 + (dF.ba - 0.5) * 0.3 * k2); }
               // stream beds: greener ground where water gathers
               float wet = smoothstep(0.42, 0.85, cov.a); c = mix(c, mix(vec3(0.05, 0.085, 0.028), vec3(0.42, 0.34, 0.23), des), wet * 0.5);
               // woods
@@ -638,7 +729,7 @@
       if (onDeck(x, z)) return 'paved';
       if (this.rawHeight(x, z) < SEA + 0.4) return 'water';
       for (let i = 0; i < this.paved.length; i++) { const p = this.paved[i]; if (x > p[0] && x < p[1] && z > p[2] && z < p[3]) return 'paved'; }
-      for (let i = 0; i < CITIES.length; i++) { const t = CITIES[i]; if (Math.abs(x - t.x) < t.r + 200 && Math.abs(z - t.z) < t.r + 200 && G.cityDn(t, x, z) < 1.04) return 'paved'; }
+      for (let i = 0; i < CITIES.length; i++) { const t = CITIES[i]; if (Math.abs(x - t.x) < t.r + 200 && Math.abs(z - t.z) < t.r + 200 && G.cityPaved(t, x, z)) return 'paved'; }
       return 'grass';
     }
 
@@ -646,14 +737,15 @@
       const sc = this.scene, ox = ap.x, oz = ap.z, main = idx === 0;
       if (!this.rwMat) {
         this.rwMat = new T.MeshStandardMaterial({ map: runwayTexture(), roughness: 0.9 }); G.sunShadow(this.rwMat);
-        this.apMat = new T.MeshStandardMaterial({ color: 0x3b3e42, roughness: 0.95 }); G.lampLit(this.apMat); G.sunShadow(this.apMat);
+        this.apMat = G.apronMaterial();
         this.shoulderMat = new T.MeshStandardMaterial({ color: 0x55585a, roughness: 0.95 });
         this.roadMat = new T.MeshStandardMaterial({ color: 0x2f3134, roughness: 0.95 });
       }
       const rw = new T.Mesh(new T.PlaneGeometry(60, 3600), this.rwMat);
       rw.rotation.x = -Math.PI / 2; rw.position.set(ox, 0.08, oz); rw.receiveShadow = true; sc.add(rw);
       const slab = (x0, x1, z0, z1, mat, y) => {
-        const m = new T.Mesh(new T.PlaneGeometry(x1 - x0, z1 - z0), mat || this.apMat);
+        const pg = new T.PlaneGeometry(x1 - x0, z1 - z0), wx = x1 - x0, wz = z1 - z0, m = new T.Mesh(pg, mat || this.apMat);
+        if (!mat) { const u = pg.attributes.uv, la = new Float32Array(12); for (let i = 0; i < 4; i++) { const a = (u.getX(i) - 0.5) * wx, b = (u.getY(i) - 0.5) * wz; la.set(wx > wz && wz < 40 ? [b, a, wz / 2] : [a, b, wx / 2], i * 3); } pg.setAttribute('lay', new T.BufferAttribute(la, 3)); }
         m.rotation.x = -Math.PI / 2; m.position.set((x0 + x1) / 2 + ox, y || 0.05, (z0 + z1) / 2 + oz); m.receiveShadow = true; sc.add(m);
         this.paved.push([x0 + ox, x1 + ox, z0 + oz, z1 + oz]);
       };
@@ -663,7 +755,7 @@
       [-1700, -600, 600, 1700].forEach((z) => slab(30, 130, z - 15, z + 15));
       slab(160, 560, -480, 480);
       if (main) { slab(-410, -390, -4200, 1200, this.roadMat); slab(-390, 130, 1185, 1200, this.roadMat); }
-      else if (!ap.noLink) { const t = CITIES.find((c) => c.name === ap.city), tx = t.x - ox; if (tx > 0) slab(560, tx - t.r, -410, -395, this.roadMat); else slab(tx + t.r, -42, -210, -195, this.roadMat); }
+      else if (!ap.noLink) { const t = CITIES.find((c) => c.name === ap.city), tx = t.x - ox, reach = (z, s) => { let x = tx - s * t.r; for (let i = 0; i < 40 && !G.cityPaved(t, x + ox, z + oz); i++) x += s * 25; return x; }; if (tx > 0) slab(560, reach(-402, 1), -410, -395, this.roadMat); else slab(reach(-202, -1), -42, -210, -195, this.roadMat); }
       // lights
       const L = (x, z, r, g, b) => { this.lamps.push([x + ox, 0.6, z + oz, r, g, b, 1.5, 0.45]); };
       for (let z = -1800; z <= 1800; z += 60) { L(-31, z, 1, 0.95, 0.8); L(31, z, 1, 0.95, 0.8); }
@@ -761,7 +853,7 @@
 
     // register a building built in local coordinates
     addBuilding(gb, x, y, z, o) {
-      o = o || {};
+      o = o || {}; if (o.landmark || o.airport || o.kind === 'sam') gb.twoSided();
       const mesh = null, par = o.group || this.curGroup || this.scene; // drawn as part of a batch until it is hit (see _batch)
       const hw = (gb.maxx - gb.minx) / 2, hd = (gb.maxz - gb.minz) / 2, cx = x + (gb.maxx + gb.minx) / 2, cz = z + (gb.maxz + gb.minz) / 2;
       const h = o.ch || gb.maxy, vol = hw * 2 * hd * 2 * h * (o.fill || 0.6);
@@ -1076,7 +1168,7 @@
           const p = pts[i], q = pts[Math.min(i + 1, pts.length - 1)], o = pts[Math.max(i - 1, 0)];
           let dx = q.x - o.x, dz = q.z - o.z; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
           const y = Math.max(p.y, SEA + 5) + (Math.abs(p.y) < 0.02 ? 0.45 : 1.6);
-          const blocked = CITIES.some((c) => Math.abs(p.x - c.x) < c.r + 300 && Math.abs(p.z - c.z) < c.r + 300 && G.cityDn(c, p.x, p.z) < 1.03) || AIRPORTS.some((a) => Math.abs(p.x - a.x) < 820 && Math.abs(p.z - a.z) < 2000);
+          const blocked = CITIES.some((c) => Math.abs(p.x - c.x) < c.r + 300 && Math.abs(p.z - c.z) < c.r + 300 && G.cityPaved(c, p.x, p.z)) || AIRPORTS.some((a) => Math.abs(p.x - a.x) < 820 && Math.abs(p.z - a.z) < 2000);
           if (i) run += Math.hypot(p.x - pts[i - 1].x, p.z - pts[i - 1].z);
           pos.push(p.x - dz * 13, y, p.z + dx * 13, p.x + dz * 13, y, p.z - dx * 13); uv.push(0, run / 40, 1, run / 40);
           if (i && !blocked && prevOK) idx.push(vi - 2, vi - 1, vi, vi - 1, vi + 1, vi);
@@ -1093,7 +1185,7 @@
       const r = G.rng(77), Q = this.lamps;
       CITIES.forEach((c) => { const R = Math.max(c.r, c.rz || 0) + 200, st = c.r > 2500 ? 105 : 84; for (let x = c.x - R; x < c.x + R; x += st) for (let z = c.z - R; z < c.z + R; z += st) { if (G.cityDn(c, x, z) > 1) continue; const w = r(), cool = w > 0.7; Q.push([x + r.range(-9, 9), 8.5, z + r.range(-9, 9), 1, cool ? 0.86 : 0.6, cool ? 0.7 : 0.26, 0.75 + 0.5 * r(), 0]); } });
       this.buildings.forEach((b) => { if (b.top > 110 && b.hw < 90) Q.push([b.x, b.top + 1.5, b.z, 1, 0.06, 0.03, 1.1, 0]); }); // warning lights for aircraft
-      const blocked = (p) => CITIES.some((c) => Math.abs(p.x - c.x) < c.r + 300 && Math.abs(p.z - c.z) < c.r + 300 && G.cityDn(c, p.x, p.z) < 1.03) || AIRPORTS.some((a) => Math.abs(p.x - a.x) < 820 && Math.abs(p.z - a.z) < 2000);
+      const blocked = (p) => CITIES.some((c) => Math.abs(p.x - c.x) < c.r + 300 && Math.abs(p.z - c.z) < c.r + 300 && G.cityPaved(c, p.x, p.z)) || AIRPORTS.some((a) => Math.abs(p.x - a.x) < 820 && Math.abs(p.z - a.z) < 2000);
       const y = (p) => Math.max(p.y, SEA + 5) + 2.6;
       (this.roadPaths || []).forEach((pts) => { const ph = [r(), r()]; for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1]; if (blocked(a) || blocked(b)) continue; const l = Math.hypot(b.x - a.x, b.z - a.z) || 1, nx = -(b.z - a.z) / l * 6, nz = (b.x - a.x) / l * 6;
         if (i % 3 < 2) Q.push([a.x + nx, y(a), a.z + nz, 1, 0.95, 0.82, 1, 0, [b.x + nx, y(b), b.z + nz], ph[0]]); if (i % 4) Q.push([b.x - nx, y(b), b.z - nz, 1, 0.95, 0.82, 1, 0, [a.x - nx, y(a), a.z - nz], ph[1]]); } });
@@ -1180,7 +1272,7 @@
       const geos = {
         flatHouse: merge([[B, 0, 3, 0, 11, 6, 9, 0xffffff], [B, 0, 6.4, -4.3, 11, 0.8, 0.4, 0xffffff], [B, 0, 6.4, 4.3, 11, 0.8, 0.4, 0xffffff], [B, 2.5, 7.2, -1, 3, 2.4, 3.4, 0xf2ecdc], [CY, -3, 7, 2, 0.8, 1.6, 0.8, 0xe8e8e4], [B, 0, 1.6, 4.6, 2, 3.2, 0.2, 0x4a3a2c], [B, 7.5, 1.5, 1, 4, 3, 5, 0xeee6d2]]),
         flatHouse2: merge([[B, 0, 4.8, 0, 12, 9.6, 12, 0xffffff], [B, 0, 10, 0, 12.4, 0.8, 12.4, 0xe2d8c2], [B, -3, 10.9, -3, 3.2, 2.5, 3.6, 0xf2ecdc], [CY, 3, 11.2, 3, 0.85, 1.6, 0.85, 0xe8e8e4], [CY, 1, 11.2, 3, 0.85, 1.6, 0.85, 0x2c2c2c], [B, 0, 5, 6.5, 6, 1, 1.2, 0xd8ceb8]]),
-        gableHouse: merge([[B, 0, 2.6, 0, 9, 5.2, 12, 0xffffff], [CN4, 0, 6.9, 0, 7.4, 3.4, 9.8, 0x8a4434, Math.PI / 4], [B, 3, 7, 3, 0.9, 3, 0.9, 0x6e3b30], [B, 7, 1.6, -2, 5, 3.2, 6, 0xd8d2c4]]),
+        gableHouse: merge([[B, 0, 2.6, 0, 9, 5.2, 12, 0xffffff], [CN4, 0, 6.9, 0, 7.4, 3.4, 9.8, 0x7a4c40, Math.PI / 4], [B, 3, 7, 3, 0.9, 3, 0.9, 0x6e3b30], [B, 7, 1.6, -2, 5, 3.2, 6, 0xd8d2c4]]),
         minaret: merge([[B, 0, 3.5, 0, 9, 7, 9, 0xf2ecdc], [SPH, 0, 7, 0, 3.2, 3, 3.2, 0x4f8f6a], [B, 6.5, 3, -3, 3, 6, 3, 0xf2ecdc], [CY, 6.5, 14, -3, 1.1, 16, 1.1, 0xf2ecdc], [CY, 6.5, 19, -3, 1.9, 0.7, 1.9, 0xe6dcc6], [CN, 6.5, 24.5, -3, 1.3, 5, 1.3, 0x4f8f6a]]),
         steeple: merge([[B, 0, 4, 0, 9, 8, 16, 0xd8d2c4], [CN4, 0, 10.5, 0, 7.5, 5, 12.5, 0x5c3a32, Math.PI / 4], [B, 0, 9, -10, 5, 18, 5, 0xd8d2c4], [CN4, 0, 23, -10, 4, 10, 4, 0x3c4a44, Math.PI / 4]]),
         waterTower: merge([[CY, 0, 9, 0, 0.9, 18, 0.9, 0xb8b8b4], [CY, 0, 20, 0, 4.2, 5, 4.2, 0xe8e8e4], [CN, 0, 23.6, 0, 4.4, 2.2, 4.4, 0xcfcfc8]]),
@@ -1264,7 +1356,7 @@
       CITIES.forEach((c) => { if (desertF(c.x, c.z) < 0.5) return; for (let i = 0; i < 34; i++) { const p = G.cityEdge(c, r() * 6.283, r.range(250, 3000)); grove(p[0], p[1], 'palm', r.int(3, 6), r.int(3, 6), 11, [0xffffff, 0xe8f0e0, 0xd8e8d0]); } });
       [[-55600, 36000], [-55700, 39500], [-55900, 42300], [-56000, 34500]].forEach((p) => { for (let i = 0; i < 6; i++) grove(p[0] + r.range(-500, 500), p[1] + r.range(-800, 800), 'palm', 5, 5, 11, [0xffffff, 0xe0ecd8]); });
       // irrigated circles and field strips on the flat desert plains, plus plastic greenhouses
-      const GREENS = [0x4f7a34, 0x5f8a3a, 0x3f6a2c, 0x7a9a48, 0x9a8a50, 0x6a5a3a];
+      const GREENS = [0x4c6434, 0x5a6e3c, 0x43592f, 0x74824a, 0x94875a, 0x6a5a40];
       const flats = CITIES.filter((c) => desertF(c.x, c.z) > 0.5 && c.name !== 'Sandrith').map((c) => [c.x, c.z, c.r + 3100]).concat(AIRPORTS.filter((a) => desertF(a.x, a.z) > 0.5).map((a) => [a.x, a.z, 5600]));
       // every flat piece claims its rectangle, so no two ever overlap (overlapping coplanar pieces flicker) and none covers a highway
       const claims = new Map(), CL = 500, roadCells = new Set();
@@ -1331,7 +1423,7 @@
     }
 
     // last thing before a frame is drawn: choose the ground patches this camera needs
-    view(camera, dens) { const y = Math.max(camera.position.y, 1), far = 3.3 / dens / G.airK(y, 0); this.land.update(camera, far); this.abroad.update(camera, far); }
+    view(camera, dens) { const y = Math.max(camera.position.y, 1), far = 3.3 / dens / G.airK(y, 0); this.land.update(camera, far); this.abroad.update(camera, far); this.trees.view(camera); }
     // how far the finest ground and the trees reach, from the graphics settings
     setDetail(viewKm, fx) { this.land.range = this.abroad.range = clamp(viewKm / 46, 0.6, 1.4) * 8000; this.trees.far.value = clamp(2200 + 2400 * fx, 2800, 4700); }
 
