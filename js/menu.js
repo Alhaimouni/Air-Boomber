@@ -5,7 +5,7 @@
   const $ = (id) => document.getElementById(id), BACK = { modes: 'home', plane: 'modes', story: 'home' };
   const TITLES = { modes: 'Choose a mode', plane: 'Choose your aircraft', story: 'The Lantern War' };
   const KEYS = { home: '↑ ↓ and Enter to choose · drag to look around', modes: '← → and Enter to choose · Esc back', plane: 'Arrows change the aircraft · Enter starts · Esc back · drag to look around · L lights', story: '↑ ↓ chapter · Enter starts · Esc back' };
-  const SHORT = { f16: 'F-16', a320: 'A320', su27: 'Su-27', a10: 'A-10', f35: 'F-35', f22: 'F-22', su57: 'Su-57', mig29: 'MiG-29', rafale: 'Rafale', typhoon: 'Typhoon', j20: 'J-20', b52: 'B-52', b1: 'B-1B', tu160: 'Tu-160', b2: 'B-2', sr71: 'SR-71', an225: 'An-225', rocket: 'Moon rocket', beluga: 'BelugaXL' };
+  const SHORT = { f16: 'F-16', a320: 'A320', su27: 'Su-27', a10: 'A-10', f35: 'F-35', f22: 'F-22', su47: 'Su-47', su57: 'Su-57', mig29: 'MiG-29', rafale: 'Rafale', typhoon: 'Typhoon', j20: 'J-20', b52: 'B-52', b1: 'B-1B', tu160: 'Tu-160', b2: 'B-2', sr71: 'SR-71', an225: 'An-225', rocket: 'Moon rocket', beluga: 'BelugaXL' };
   const COLS = 3;
   let api = null, tiles = [];
   const show = (id, on) => $(id).classList.toggle('hidden', !on);

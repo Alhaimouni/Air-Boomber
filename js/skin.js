@@ -55,6 +55,7 @@
     a10: { how: 'cloud', c: [0x929a9d, 0x6c7578], k: 0.05, soft: 0.05, at: 0.53, under: 0x9aa2a5, line: -0.45 },
     su27: { how: 'cloud3', c: [0x9db9cc, 0x6f93b1, 0x8298a8], k: 0.05, soft: 0.012, at: 0.52, under: 0xaec6d4, line: -0.3 },
     mig29: { how: 'cloud', c: [0xa3ada4, 0x76857b], k: 0.055, soft: 0.015, at: 0.5, under: 0xb4bfc2, line: -0.3 },
+    su47: { how: 'cloud', c: [0x34383e, 0x2c3035], k: 0.03, soft: 0.1, at: 0.5, under: 0x363a40, line: -0.4 },
     su57: { how: 'pixel', c: [0x8297a8, 0x4e5f70], k: 0.06, soft: 0.01, at: 0.47, under: 0xa9bccb, line: -0.2 },
     f22: { how: 'cloud', c: [0x8b939a, 0x6d757d], k: 0.045, soft: 0.09, at: 0.5, under: 0x8d959c, line: -0.3 },
     j20: { how: 'cloud', c: [0x5d656d, 0x4d555d], k: 0.05, soft: 0.05, at: 0.5, under: 0x6a727a, line: -0.35 },

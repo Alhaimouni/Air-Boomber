@@ -12,6 +12,7 @@
     f16: { n: 12, bulge: 1.7, band: 0.1, col: 0x8b8c8e, heat: 0.75, in: 0xa39c8e },
     f35: { n: 15, bulge: 1.5, band: 0.16, col: 0x9ca1a5, metal: 0.25, rough: 0.62, heat: 0.25, saw: 0.2, tile: true, in: 0xdcd8cc, holes: true },
     su27: { n: 16, bulge: 1.35, band: 0.2, col: 0xa8a6a2, heat: 1, rods: 16, in: 0x8a8274 },
+    su47: { n: 15, bulge: 1.45, band: 0.2, col: 0x8f8d8a, heat: 0.9, rods: 15, in: 0x958c7e },
     su57: { n: 16, bulge: 1.35, band: 0.22, col: 0x9c9c9c, heat: 0.8, saw: 0.09, rods: 16, in: 0x9a9284 },
     mig29: { n: 18, bulge: 1.5, band: 0.16, col: 0x8a8886, heat: 0.9, rods: 9, in: 0x9f9786 },
     j20: { n: 15, bulge: 1.45, band: 0.14, col: 0x8e9194, heat: 0.5, saw: 0.14, in: 0xb9b3a5 },
