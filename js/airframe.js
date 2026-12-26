@@ -26,6 +26,7 @@
   const both = K.both = (parent, obj) => { parent.add(obj); const f = new T.Group(); f.scale.x = -1; f.add(obj.clone()); parent.add(f); return obj; };
   const limb = K.limb = (a, b, r, mat, r2, seg) => { const d = new V3().subVectors(b, a), L = d.length(), ms = new T.Mesh(new T.CylinderGeometry(r2 || r, r, L, seg || 10), mat); ms.position.copy(a).addScaledVector(d, 0.5); ms.quaternion.setFromUnitVectors(YA, d.normalize()); return ms; };
   K.PL = (x, y, z, rz) => (o) => { o.position.set(x, y, z); if (rz) o.rotation.z = rz; };
+  const PI2 = Math.PI * 2;
   const quads = (pos, uv, idx, k) => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); g.userData.k = k || 'm'; return g; };
 
   // ---------- lofted bodies
@@ -93,6 +94,43 @@
       pos.push(p[0] + Math.cos(a) * lf, p[1] + Math.sin(a) * lf, z - (o.lz || 0)); if (o.unit) uv.push(o.fu ? 1 - f : f, o.fv ? 1 - g : g); else uv.push(a * q[1], z); } }
     for (let i = 0; i < NZ; i++) for (let j = 0; j < NA; j++) { const a = i * (NA + 1) + j, b = a + 1, c = a + NA + 1, d = c + 1; idx.push(a, b, c, b, d, c); }
     return new T.Mesh(quads(pos, uv, idx, o.unit ? 'u' : 'm'), mat);
+  };
+  // ---------- the rear end of a jet, shaped by the engines inside it
+  const smin = (a, b, k) => { const h = clamp(0.5 + 0.5 * (b - a) / k, 0, 1); return b + (a - b) * h - k * h * (1 - h); }, ease = (t) => t * t * (3 - 2 * t);
+  // Two engines side by side: from station o.from the body closes smoothly from its own cross-section onto the outline of the two pipes at o.to,
+  // two rounded humps with a valley between them. eng: [x, y, r] or [x, y, halfWidth, halfHeight, corner] for flat nozzles; o.k: how softly the
+  // humps run together; o.hole: radius of the opening for each pipe
+  K.twinTail = function (body, eng, o, mat) {
+    const L = body.userData.loft, D = L.rows, NZ = K.full ? 18 : 6, H = K.full ? 36 : 12, NA = 2 * H, cx = (eng[0][0] + eng[1][0]) / 2, cy = eng[0][1], z0 = o.from, z1 = o.to;
+    const one = (e, x, y) => { const dx = Math.abs(x - e[0]), dy = Math.abs(y - e[1]); if (e.length < 4) return Math.hypot(dx, dy) - e[2]; const c = e[4], a = dx - e[2] + c, b = dy - e[3] + c; return Math.hypot(Math.max(a, 0), Math.max(b, 0)) + Math.min(Math.max(a, b), 0) - c; };
+    const reach = (f) => { let a = 0.02, b = 6; for (let i = 0; i < 26; i++) { const m = (a + b) / 2; if (f(m) < 0) a = m; else b = m; } return a; }; // both outlines can be seen whole from the middle
+    const dir = Array.from({ length: NA }, (_, j) => [Math.cos(j / NA * PI2), Math.sin(j / NA * PI2)]), end = dir.map((d) => reach((r) => smin(one(eng[0], cx + d[0] * r, cy + d[1] * r), one(eng[1], cx + d[0] * r, cy + d[1] * r), o.k)));
+    const own = (q, d) => reach((r) => { const x = cx + d[0] * r - q[7], y = cy + d[1] * r - q[4], up = y >= 0, n = up ? q[5] : q[6]; return Math.pow(Math.abs(x) / q[1], n) + Math.pow(Math.abs(y) / Math.max(0.01, up ? q[2] - q[4] : q[4] - q[3]), n) - 1; });
+    const rows = []; for (let i = -1; i <= NZ; i++) { const t = i / NZ, z = z0 + (z1 - z0) * t, q = sec(D, z), k = ease(clamp(t, 0, 1)); rows.push(dir.map((d, j) => { const r = own(q, d) * (1 - k) + end[j] * k; return [cx + d[0] * r, cy + d[1] * r, z]; })); }
+    const P0 = [], I0 = []; rows.forEach((r) => r.forEach((p) => P0.push(p[0], p[1], p[2]))); for (let i = 0; i < NZ + 1; i++) for (let j = 0; j < NA; j++) { const a = i * NA + j, b = i * NA + (j + 1) % NA, c = a + NA, d = b + NA; I0.push(a, b, c, b, d, c); }
+    const g0 = new T.BufferGeometry(); g0.setAttribute('position', new T.Float32BufferAttribute(P0, 3)); g0.setIndex(I0); g0.computeVertexNormals(); const n0 = g0.attributes.normal, P = [], N = [], U = [], I = [], W = H + 1;
+    for (let h = 0; h < 2; h++) { const base = P.length / 3; for (let i = 1; i < NZ + 2; i++) { let l = 0; const s = [0]; for (let j = 1; j <= H; j++) { const a = rows[i][(h * H + j - 1) % NA], b = rows[i][(h * H + j) % NA]; l += Math.hypot(a[0] - b[0], a[1] - b[1]); s.push(l); }
+      for (let j = 0; j <= H; j++) { const v = i * NA + (h * H + j) % NA; P.push(P0[v * 3], P0[v * 3 + 1], P0[v * 3 + 2]); N.push(n0.getX(v), n0.getY(v), n0.getZ(v)); U.push(s[j] - l / 2, P0[v * 3 + 2]); } }
+      for (let i = 0; i < NZ; i++) for (let j = 0; j < H; j++) { const a = base + i * W + j, b = a + 1, c = a + W, d = c + 1; I.push(a, b, c, b, d, c); } }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(U, 2)); g.setIndex(I); g.userData.k = 'm';
+    const out = new T.Group(); out.add(new T.Mesh(g, body.material));
+    // the web between the pipes
+    const sh = new T.Shape(); rows[NZ + 1].forEach((p, j) => (j ? sh.lineTo(p[0], p[1]) : sh.moveTo(p[0], p[1]))); sh.closePath();
+    if (o.hole) eng.forEach((e) => { const c = new T.Path(); c.absarc(e[0], e[1], o.hole, 0, PI2, true); sh.holes.push(c); }); const web = new T.ShapeGeometry(sh, 24); web.userData.k = 'e'; const wb = new T.Mesh(web, mat || body.material); wb.position.z = z1 - 0.004; out.add(wb);
+    const keep = D.filter((q) => q[0] < z0 - 0.01); keep.push(sec(D, z0 + 0.01)); body.geometry = skinGeo(keep, Object.assign({}, L.o, { dense: true, open: (L.o.open || '').replace('a', '') + 'a' })); return out;
+  };
+  // Two engines far apart under a flat body: the deck behind the body sinks into a valley and the engine pipes stand out of it as long round humps,
+  // joined to it by soft fillets. body ends where this starts; pipe: the lofted pipe on the right-hand side; o: { to, floor, half, k }
+  K.saddle = function (body, pipe, o, mat) {
+    const D = body.userData.loft.rows, E = pipe.userData.loft.rows, q0 = D[D.length - 1], z0 = q0[0] - 0.02, z1 = o.to, NZ = K.full ? 18 : 6, NX = K.full ? 72 : 24, top = [], bot = [];
+    const lid = (q, x, s) => { const u = Math.min(1, Math.abs(x - q[7]) / q[1]), n = s > 0 ? q[5] : q[6]; return q[4] + (s > 0 ? q[2] - q[4] : q[3] - q[4]) * Math.pow(1 - Math.pow(u, n), 1 / n); };
+    for (let i = 0; i <= NZ; i++) { const t = i / NZ, z = z0 + (z1 - z0) * t, k = ease(Math.min(1, t * 1.15)), e = sec(E, z), half = q0[1] + (o.half - q0[1]) * t, a = [], b = [];
+      for (let j = 0; j <= NX; j++) { const u = j / NX * 2 - 1, x = u * half, X = Math.abs(x), d = Math.abs(X - e[7]), x0 = u * q0[1] * 0.995, deck = lid(q0, x0, 1) * (1 - k) + o.floor * k, hump = d < e[1] ? lid(e, X, 1) + 0.014 : e[4] - (d - e[1]) * 5;
+        const y = -smin(-deck, -hump, 0.03 + (o.k || 0.22) * k), solid = clamp((d - e[1] * 0.8) / 0.12, 0, 1), th = Math.max(0.03, ((lid(q0, x0, 1) - lid(q0, x0, -1)) * (1 - k) + 0.05 * k) * solid); a.push([x, y, z]); b.push([x, y - th, z]); }
+      top.push(a); bot.push(b); }
+    const mk = (R, flip, k) => { const P = [], U = [], I = [], w = R[0].length; R.forEach((r) => { let l = 0; const s = r.map((p, j) => (l += j ? Math.hypot(p[0] - r[j - 1][0], p[1] - r[j - 1][1]) : 0)); r.forEach((p, j) => { P.push(p[0], p[1], p[2]); U.push(l / 2 - s[j], p[2]); }); });
+      for (let i = 0; i < R.length - 1; i++) for (let j = 0; j < w - 1; j++) { const a = i * w + j, b = a + 1, c = a + w, d = c + 1; if (flip) I.push(a, b, c, b, d, c); else I.push(a, c, b, b, c, d); } return new T.Mesh(quads(P, U, I, k), mat); };
+    const g = new T.Group(); g.add(mk(top, false, 'm'), mk(bot, true, 'm'), mk([top[NZ], bot[NZ]], false, 'e')); return g;
   };
   // where the skin of section q lies at height y: the angle, and the half-width there
   const angAt = (q, y) => { const up = y >= q[4], h = up ? q[2] - q[4] : q[4] - q[3], s = clamp(Math.abs(y - q[4]) / Math.max(1e-6, h), 0, 1), a = Math.asin(Math.min(1, Math.pow(s, (up ? q[5] : q[6]) / 2))); return up ? a : -a; };
