@@ -145,6 +145,30 @@
   const steps = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n);
   // a stripe round both sides of a body between the heights lohi(z) = [low, high]; it closes over the crown wherever the skin is lower than `high`
   K.band = (body, z0, z1, lohi, mat, o) => { o = o || {}; const g = skinGrid(body.userData.loft.rows, steps(z0, z1, o.nz || (K.full ? 110 : 30)), lohi, o.na || (K.full ? 18 : 6), o.lift || 0.02), grp = new T.Group(); both(grp, new T.Mesh(g, mat)); grp.traverse((q) => { q.userData.fpHide = true; }); return grp; };
+  // Flight-deck windows with rounded corners, set in rubber. Each pane has four corners: bottom front, bottom rear, top rear, top front, given as seen
+  // from ahead ({ f: [[x, y] ...] }, front panes) or from the side ({ s: [[z, y] ...] }, side panes; bow: how far the outer edge swells; mid: one pane across the centre line); every point is then carried onto the skin, so that the
+  // edges are straight in that view whatever the shape of the nose. Returns on(x, y): where the skin lies behind a point seen from ahead
+  K.panes = function (core, hull, zr, list, o) {
+    o = o || {}; const D = hull.userData.loft.rows, F = (x, y, z) => { const q = sec(D, z), up = y >= q[4], n = up ? q[5] : q[6]; return Math.pow(Math.abs(x) / q[1], n) + Math.pow(Math.abs(y - q[4]) / (up ? q[2] - q[4] : q[4] - q[3]), n) - 1; };
+    const on = (x, y) => { let a = zr[0], b = zr[1]; for (let i = 0; i < 22; i++) { const z = (a + b) / 2; if (F(x, y, z) > 0) a = z; else b = z; } return b; };
+    const across = (z, y) => { let a = 0, b = 8; for (let i = 0; i < 22; i++) { const x = (a + b) / 2; if (F(x, y, z) < 0) a = x; else b = x; } return a; };
+    const glass = o.glass || (K.paneGlass = K.paneGlass || Object.assign(new T.MeshPhysicalMaterial({ color: 0x1d2a33, metalness: 0.6, roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.5, side: T.DoubleSide }), { userData: { noPaint: true } }));
+    const rubber = K.paneSeal = K.paneSeal || Object.assign(new T.MeshStandardMaterial({ color: 0x34393e, metalness: 0.1, roughness: 0.7, side: T.DoubleSide }), { userData: { noPaint: true } });
+    const pane = (w, side, grow, lift, mat) => {
+      const c = w.f || w.s, NR = K.full ? 7 : 2, NA = K.full ? 44 : 16, pos = [], nor = [], idx = [], len = (a, b) => Math.hypot(c[a][0] - c[b][0], c[a][1] - c[b][1]), W = (len(0, 1) + len(2, 3)) / 2, H = (len(0, 3) + len(1, 2)) / 2, gu = grow / W, gv = grow / H, r = (w.r || 0.22) * Math.min(W, H), ru = r / W, rv = r / H, rim = [];
+      for (let i = 0; i < NA; i++) { const n = NA / 4, k = Math.floor(i / n), t = ((i % n) / (n - 1) + k) * Math.PI / 2; rim.push([(k === 0 || k === 3 ? 1 - ru : ru) + Math.cos(t) * ru, (k < 2 ? 1 - rv : rv) + Math.sin(t) * rv]); }
+      const pt = (u, v) => { u = 0.5 + (u - 0.5) * (1 + 2 * gu); v = 0.5 + (v - 0.5) * (1 + 2 * gv); const g = (k) => (c[0][k] * (1 - u) + c[1][k] * u) * (1 - v) + (c[3][k] * (1 - u) + c[2][k] * u) * v, y = g(1), x = w.f ? g(0) + (w.bow || 0) * 4 * u * v * (1 - v) : across(g(0), y), z = w.f ? on(x, y) : g(0), e = 0.02;
+        const nx = F(x + e, y, z) - F(x - e, y, z), ny = F(x, y + e, z) - F(x, y - e, z), nz = F(x, y, z + e) - F(x, y, z - e), l = 1 / Math.hypot(nx, ny, nz); pos.push(side * (x + nx * l * lift), y + ny * l * lift, z + nz * l * lift); nor.push(side * nx * l, ny * l, nz * l); };
+      pt(0.5, 0.5); for (let j = 1; j <= NR; j++) rim.forEach((q) => pt(0.5 + (q[0] - 0.5) * j / NR, 0.5 + (q[1] - 0.5) * j / NR));
+      const V = (j, i) => 1 + (j - 1) * NA + i % NA, turn = (side > 0) === !!w.f, tri = (a, b, d) => (turn ? idx.push(a, d, b) : idx.push(a, b, d)); for (let i = 0; i < NA; i++) { tri(0, V(1, i), V(1, i + 1)); for (let j = 1; j < NR; j++) { tri(V(j, i), V(j + 1, i), V(j + 1, i + 1)); tri(V(j, i), V(j + 1, i + 1), V(j, i + 1)); } }
+      const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.setIndex(idx);
+      const ms = new T.Mesh(g, mat); ms.userData.fpHide = true; core.add(ms);
+    };
+    const L = o.lift || 0.03; list.forEach((w) => (w.mid ? [1] : [1, -1]).forEach((sd) => { if (!o.bare) pane(w, sd, o.seal || 0.04, L, rubber); pane(w, sd, 0, L + 0.014, glass); }));
+    // wipers: [from x, y, to x, y] seen from ahead
+    if (K.full) (o.wipers || []).forEach((q) => [1, -1].forEach((sd) => { const P = (x, y, l) => new V3(sd * x, y + l * 0.6, on(x, y) - l * 0.8), a = limb(P(q[0], q[1], L + 0.02), P(q[2], q[3], L + 0.06), 0.014, M.strut); a.userData.fpHide = true; core.add(a); }));
+    return on;
+  };
   // artwork projected square-on to both sides, w long and h high; it reads left to right on each side, or with o.face points the same way as the nose
   K.side = (body, z, y, w, h, mat, o) => { o = o || {}; const z0 = z - w / 2, grp = new T.Group(), make = (rev) => { const ms = new T.Mesh(skinGrid(body.userData.loft.rows, steps(z0, z0 + w, 24), () => [y - h / 2, y + h / 2], 24, o.lift || 0.024, (q) => (rev ? 1 - (q - z0) / w : (q - z0) / w)), mat); ms.renderOrder = o.order || 1; ms.userData.noCast = ms.userData.fpHide = true; return ms; };
     grp.add(make(!o.face)); const f = new T.Group(); f.scale.x = -1; f.add(make(false)); grp.add(f); grp.userData.fpHide = true; return grp; };

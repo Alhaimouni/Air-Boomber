@@ -119,6 +119,8 @@
   // ---------- HDR frame, bloom, tone mapping, shock-wave refraction
   const QVS = 'varying vec2 vUv; void main(){ vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }';
   const tri = new T.BufferGeometry(); tri.setAttribute('position', new T.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
+  // an invalid pixel (not a number) fails every comparison: it becomes black instead of growing into a glowing dot
+  const VALID = 'vec3 valid(vec3 c){ return vec3(c.r > 0.0 ? c.r : 0.0, c.g > 0.0 ? c.g : 0.0, c.b > 0.0 ? c.b : 0.0); }';
   const qmat = (fs, u, add) => new T.ShaderMaterial({ uniforms: u, vertexShader: QVS, fragmentShader: fs, depthTest: false, depthWrite: false, toneMapped: false, blending: add ? T.AdditiveBlending : T.NoBlending, transparent: !!add });
   const LV = 5;
   class Post {
@@ -129,7 +131,7 @@
       this.rt = new T.WebGLRenderTarget(4, 4, Object.assign({}, o, { depthBuffer: true, samples })); this.mips = []; for (let i = 0; i < LV; i++) this.mips.push(new T.WebGLRenderTarget(4, 4, o));
       this.quad = new T.Mesh(tri, null); this.quad.frustumCulled = false; this.qs = new T.Scene(); this.qs.add(this.quad); this.qc = new T.Camera();
       this.first = qmat(`uniform sampler2D t; uniform vec2 px; varying vec2 vUv;
-        vec3 g(vec2 o){ vec3 c = min(texture2D(t, vUv + o * px).rgb, vec3(40.0)); float l = max(c.r, max(c.g, c.b)); c *= smoothstep(0.9, 2.6, l); return c / (1.0 + l * 0.25); }
+        ${VALID} vec3 g(vec2 o){ vec3 c = min(valid(texture2D(t, vUv + o * px).rgb), vec3(40.0)); float l = max(c.r, max(c.g, c.b)); c *= smoothstep(0.9, 2.6, l); return c / (1.0 + l * 0.25); }
         void main(){ vec3 c = (g(vec2(-1.0)) + g(vec2(1.0, -1.0)) + g(vec2(-1.0, 1.0)) + g(vec2(1.0))) * 0.25; if (!(c.r + c.g + c.b < 1e4)) c = vec3(0.0); gl_FragColor = vec4(c, 1.0); }`, { t: { value: null }, px: { value: new T.Vector2() } });
       this.down = qmat(`uniform sampler2D t; uniform vec2 px; varying vec2 vUv;
         void main(){ vec3 c = texture2D(t, vUv).rgb * 0.2; for (int i = 0; i < 4; i++) { vec2 d = vec2(i < 2 ? -1.0 : 1.0, (i == 0 || i == 2) ? -1.0 : 1.0); c += texture2D(t, vUv + d * px * 1.5).rgb * 0.2; } gl_FragColor = vec4(c, 1.0); }`, { t: { value: null }, px: { value: new T.Vector2() } });
@@ -137,9 +139,10 @@
         void main(){ vec3 c = texture2D(t, vUv).rgb * 4.0; c += (texture2D(t, vUv + vec2(px.x, 0.0)).rgb + texture2D(t, vUv - vec2(px.x, 0.0)).rgb + texture2D(t, vUv + vec2(0.0, px.y)).rgb + texture2D(t, vUv - vec2(0.0, px.y)).rgb) * 2.0;
           c += texture2D(t, vUv + px).rgb + texture2D(t, vUv - px).rgb + texture2D(t, vUv + vec2(px.x, -px.y)).rgb + texture2D(t, vUv + vec2(-px.x, px.y)).rgb; gl_FragColor = vec4(c / 16.0, 1.0); }`, { t: { value: null }, px: { value: new T.Vector2() } }, true);
       this.fin = qmat(`uniform sampler2D t; uniform sampler2D b; uniform vec4 shock[2]; uniform float asp; uniform float seed; varying vec2 vUv;
+        ${VALID}
         void main(){ vec2 uv = vUv;
           for (int i = 0; i < 2; i++) if (shock[i].w > 0.0) { vec2 d = (vUv - shock[i].xy) * vec2(asp, 1.0); float l = length(d), w = 0.018 + shock[i].z * 0.09, k = (l - shock[i].z) / w; if (abs(k) < 1.0) uv -= d / max(l, 1e-4) / vec2(asp, 1.0) * sin(k * 3.1416) * (1.0 - abs(k)) * 0.0085 * shock[i].w; }
-          vec3 c = texture2D(t, uv).rgb + texture2D(b, uv).rgb * 0.3;
+          vec3 c = valid(texture2D(t, uv).rgb) + texture2D(b, uv).rgb * 0.3;
           vec2 q = vUv - 0.5; c *= 1.0 - dot(q, q) * 0.34;
           gl_FragColor = vec4(c, 1.0);
           #include <tonemapping_fragment>

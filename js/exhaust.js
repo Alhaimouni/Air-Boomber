@@ -173,9 +173,9 @@
       for (float i = 0.0; i < N; i++) {
         vec3 p = vP + d * dt * (i + j); float z = p.z, r = length(p.xy) * 1.5, s = z * asp * 1.5; // r and s in nozzle radii
         float fl = mix(ns(vec2(s * 0.8 - t * 16.0, r * 1.6)), 0.5, smoothstep(0.1, 0.6, z)); // the tail burns steady: nothing flickers or glints there
-        float R = 0.86 * (1.0 + fire * 0.35 * smoothstep(0.0, 0.3, z)) * (1.0 + 0.10 * sin(min(s, 3.14))) * (1.0 - 0.55 * z) * (0.90 + 0.2 * fl), sheath = exp(-pow(r / R, 4.0) * 1.6) * pow(1.0 - z, 1.5);
+        float R = 0.86 * (1.0 + fire * 0.35 * smoothstep(0.0, 0.3, z)) * (1.0 + 0.10 * sin(min(s, 3.14))) * (1.0 - 0.55 * z) * (0.90 + 0.2 * fl), sheath = exp(-pow(r / R, 4.0) * 1.6) * pow(max(1.0 - z, 0.0), 1.5);
         float rc = 0.56 * (1.0 - 0.5 * z);
-        float core = exp(-pow(r / (rc * 0.95), 2.0) * 1.8) * pow(1.0 - z, 1.6);
+        float core = exp(-pow(r / (rc * 0.95), 2.0) * 1.8) * pow(max(1.0 - z, 0.0), 1.6);
         sum += (mix(vec3(0.30, 0.26, 0.95), vec3(1.0, 0.36, 0.09), smoothstep(0.0, 0.42, z)) * sheath * (0.35 + 0.85 * fl) * 0.42
           + mix(vec3(0.75, 0.55, 1.1), vec3(1.25, 0.55, 0.2), smoothstep(0.0, 0.35, z)) * core * 1.0) * w; }
       sum = mix(sum, vec3(1.9, 1.15, 0.5) * dot(sum, vec3(0.9)), fire); gl_FragColor = vec4(sum, 1.0); }`;
