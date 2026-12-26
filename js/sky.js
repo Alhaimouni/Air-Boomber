@@ -139,7 +139,7 @@
           if (uMoonL > 0.0) { float m = max(dot(d, uMoonD), 0.0); c += vec3(0.55,0.68,0.95) * (pow(m, 24.0) * 0.010 + pow(m, 700.0) * 0.045) * uMoonL; }
           if (d.y > 0.02) { vec2 q = d.xz / (d.y + 0.12); q += (vec2(ns(q * 1.7), ns(q * 1.7 + 9.0)) - 0.5) * 0.7;               // high thin cirrus
             float n = ns(q * vec2(1.1, 3.6)) * 0.5 + ns(q * vec2(2.6, 9.0) + 4.0) * 0.3 + ns(q * vec2(6.0, 21.0) + 8.0) * 0.2;
-            float m = smoothstep(0.5, 0.82, n) * smoothstep(0.35, 0.7, ns(q * 0.45 + 2.0)) * smoothstep(0.02, 0.2, d.y); c = mix(c, uCir * (vec3(0.86,0.9,0.96) + vec3(0.8,0.7,0.5) * pow(s, 12.0)), m * 0.3); }
+            float m = smoothstep(0.5, 0.82, n) * smoothstep(0.35, 0.7, ns(q * 0.45 + 2.0)) * smoothstep(0.02, 0.2, d.y); c = mix(c, uCir * (vec3(0.86,0.9,0.96) + vec3(0.8,0.7,0.5) * pow(s, 12.0)), m * 0.3 * (1.0 - smoothstep(0.050, 0.064, dip))); } // left below from about 10 km up
           c *= (1.0 - space); c += haze * mix(vec3(0.30, 0.55, 1.0), vec3(1.0), exp(-h * 90.0)) * exp(-h * 42.0) * space; vec3 dc = mix(uSunC / max(max(uSunC.r, uSunC.g), 1e-3), vec3(1.0), 0.15) * smoothstep(-0.03, 0.0, sun.y); // the disc stays bright to the end, only redder
           c += dc * vec3(1.0,0.93,0.8) * (smoothstep(0.999925, 0.999965, s) * mix(14.0, 45.0, uDay) + pow(s, 5000.0) * 3.0) * disc * uSee * uSee * step(-0.012, d.y);
           c = mix(c, uFogA, uIn);
