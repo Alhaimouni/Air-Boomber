@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Air Boomber by Haimouni — Flight Simulator</title>
-<link rel="stylesheet" href="css/style.css?v=64">
-<link rel="stylesheet" href="css/story.css?v=64">
+<link rel="stylesheet" href="css/style.css?v=66">
+<link rel="stylesheet" href="css/story.css?v=66">
 </head>
 <body>
 <canvas id="gl"></canvas>
@@ -21,56 +21,58 @@
 <div id="objective" class="hidden"></div>
 <div id="flightUI" class="hidden"><div id="msgs"></div></div>
 
-<div id="hangar" class="hidden">
-  <header><h1>AIR BOOMBER</h1><div class="by">BY HAIMOUNI</div><span>Pick a mode, pick an aircraft, press Start</span></header>
-  <section class="panel" id="modePanel">
-    <div class="step"><b>1</b> Game mode</div>
-    <div class="modes" id="modes" role="radiogroup" aria-label="Game mode">
-      <button class="mode story" data-mode="story" role="radio" title="Eight chapters with quests, films and saved progress"><i>5</i><b>Story: The Lantern War</b><span id="storyTag"></span></button>
-      <button class="mode" data-mode="free" role="radio" title="Fly anywhere with no objectives"><i>1</i><b>Free flight</b></button>
-      <button class="mode" data-mode="mission" role="radio" title="Destroy city defences against the clock, land to rearm"><i>2</i><b>Strike mission</b></button>
-      <button class="mode" data-mode="rush" role="radio" title="Do as much damage as you can before time runs out"><i>3</i><b>Demolition rush</b></button>
-      <button class="mode" data-mode="landing" role="radio" title="Fly the approach and get your touchdown graded"><i>4</i><b>Landing challenge</b></button>
+<div id="hangar" class="hidden" data-view="home">
+  <header class="v-home big"><h1>AIR BOOMBER</h1><div class="by">BY HAIMOUNI</div><div class="claude"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4.7144 15.9555 4.7174-2.6471.079-.2307-.079-.1275h-.2307l-.7893-.0486-2.6956-.0729-2.3375-.0971-2.2646-.1214-.5707-.1215-.5343-.7042.0546-.3522.4797-.3218.686.0608 1.5179.1032 2.2767.1578 1.6514.0972 2.4468.255h.3886l.0546-.1579-.1336-.0971-.1032-.0972L6.973 9.8356l-2.55-1.6879-1.3356-.9714-.7225-.4918-.3643-.4614-.1578-1.0078.6557-.7225.8803.0607.2246.0607.8925.686 1.9064 1.4754 2.4893 1.8336.3643.3035.1457-.1032.0182-.0728-.164-.2733-1.3539-2.4467-1.445-2.4893-.6435-1.032-.17-.6194c-.0607-.255-.1032-.4674-.1032-.7285L6.287.1335 6.6997 0l.9957.1336.419.3642.6192 1.4147 1.0018 2.2282 1.5543 3.0296.4553.8985.2429.8318.091.255h.1579v-.1457l.1275-1.706.2368-2.0947.2307-2.6957.0789-.7589.3764-.9107.7468-.4918.5828.2793.4797.686-.0668.4433-.2853 1.8517-.5586 2.9021-.3643 1.9429h.2125l.2429-.2429.9835-1.3053 1.6514-2.0643.7286-.8196.85-.9046.5464-.4311h1.0321l.759 1.1293-.34 1.1657-1.0625 1.3478-.8804 1.1414-1.2628 1.7-.7893 1.36.0729.1093.1882-.0183 2.8535-.607 1.5421-.2794 1.8396-.3157.8318.3886.091.3946-.3278.8075-1.967.4857-2.3072.4614-3.4364.8136-.0425.0304.0486.0607 1.5482.1457.6618.0364h1.621l3.0175.2247.7892.522.4736.6376-.079.4857-1.2142.6193-1.6393-.3886-3.825-.9107-1.3113-.3279h-.1822v.1093l1.0929 1.0686 2.0035 1.8092 2.5075 2.3314.1275.5768-.3218.4554-.34-.0486-2.2039-1.6575-.85-.7468-1.9246-1.621h-.1275v.17l.4432.6496 2.3436 3.5214.1214 1.0807-.17.3521-.6071.2125-.6679-.1214-1.3721-1.9246L14.38 17.959l-1.1414-1.9428-.1397.079-.674 7.2552-.3156.3703-.7286.2793-.6071-.4614-.3218-.7468.3218-1.4753.3886-1.9246.3157-1.53.2853-1.9004.17-.6314-.0121-.0425-.1397.0182-1.4328 1.9672-2.1796 2.9446-1.7243 1.8456-.4128.164-.7164-.3704.0667-.6618.4008-.5889 2.386-3.0357 1.4389-1.882.929-1.0868-.0062-.1579h-.0546l-6.3385 4.1164-1.1293.1457-.4857-.4554.0608-.7467.2307-.2429 1.9064-1.3114Z"/></svg>No code, only Claude</div></header>
+  <header class="v-modes v-plane v-story"><button id="btnBack" class="tool">&#8592; Back</button><button id="btnSettings" class="tool">Settings</button><h1 id="viewTitle"></h1></header>
+
+  <nav id="home" class="v-home" aria-label="Main menu">
+    <button id="goStory" class="item story"><b>Story mode</b><span>The Lantern War · <i id="storyTag"></i></span></button>
+    <button id="goModes" class="item"><b>Other modes</b><span>Free flight, strike mission, landing</span></button>
+    <button id="goSettings" class="item"><b>Settings</b><span>Units, graphics, controls</span></button>
+  </nav>
+
+  <div id="modes" class="v-modes" role="group" aria-label="Game mode">
+    <button class="mode item" data-mode="free"><b>Free flight</b><span>Fly anywhere. No objectives, no clock.</span></button>
+    <button class="mode item" data-mode="mission"><b>Strike mission</b><span>Destroy a city's defences, then land.</span></button>
+    <button class="mode item" data-mode="landing"><b>Landing challenge</b><span>Fly the approach. Your touchdown is graded.</span></button>
+  </div>
+
+  <section class="panel v-story" id="storyPanel">
+    <div id="storyList" role="group" aria-label="Chapter"></div>
+    <div class="brief" id="storyBrief"></div>
+    <label class="sand sel">Start from <select id="storyFrom"><option value="cp">Checkpoint</option><option value="new">Beginning</option></select></label>
+    <label class="sand"><input type="checkbox" id="storyMusic"> Music</label>
+    <button id="btnQuests" class="wide">Quest log</button>
+  </section>
+
+  <section class="panel v-plane" id="modePanel">
+    <div id="planesPane">
+      <label class="switch"><input type="checkbox" id="sandbox"><i></i><span><b>Sandbox</b> Every aircraft unlocked</span></label>
+      <div id="planes" role="group" aria-label="Aircraft"></div>
     </div>
-    <div class="step sub">Options</div>
-    <div class="opts" data-for="story">
-      <div id="storyList" role="group" aria-label="Chapter"></div>
-      <label class="sand sel">Start from <select id="storyFrom"><option value="cp">Checkpoint</option><option value="new">Beginning</option></select></label>
-      <label class="sand"><input type="checkbox" id="storyMusic"> Music</label>
-      <button id="btnQuests" class="wide">Quest log</button>
-    </div>
-    <div class="opts" data-for="free">
-      <label class="sand sel">Start <select id="freeStart"><option value="rw">On the runway</option><option value="air">In the air near a city</option></select></label>
-      <label class="sand sel" id="rowAp">Airport <select id="startAp"></select></label>
-      <label class="sand sel" id="rowCity">City <select id="startCity"></select></label>
-      <label class="sand"><input type="checkbox" id="defence"> City air defence fires at you</label>
-    </div>
-    <div class="opts" data-for="mission">
-      <label class="sand sel">Cities to attack <select id="mCities"></select></label>
-      <label class="sand sel">Level <select id="mLevel"></select></label>
-      <label class="sand sel">First target <select id="mTarget"></select></label>
-      <label class="sand sel">Help <select id="mAssist"><option value="0">None</option><option value="1">Cockpit target markers</option><option value="2">Markers + 2 wingmen</option></select></label>
-      <label class="sand"><input type="checkbox" id="mFlares"> Refill flares after each site destroyed</label>
-    </div>
-    <div class="opts" data-for="rush">
-      <label class="sand sel">Time limit <select id="rTime"><option value="120">2 minutes</option><option value="180">3 minutes</option><option value="300">5 minutes</option></select></label>
-      <label class="sand sel">City <select id="rCity"></select></label>
-      <label class="sand"><input type="checkbox" id="rDef"> City air defence fires at you</label>
-    </div>
-    <div class="opts" data-for="landing">
-      <label class="sand sel">Land at <select id="lWhere"></select></label>
-      <label class="sand sel">Approach <select id="lDist"><option value="9000">Long final — 9 km</option><option value="5000">Short final — 5 km</option></select></label>
-    </div>
-    <label class="sand sel" id="rowWx" title="Random can be clear, rain or storms, each over part of the map. Your choice is for the next flight and cannot be changed once you start">Weather <select id="weather"></select></label>
-    <label class="sand sel" id="rowTod" title="Chosen before the flight. The clock then runs by itself while you fly, from sunrise through sunset into night">Time of day <select id="tod"></select></label>
-    <label class="sand sel" id="rowDay" title="How long a full day and night takes">Day and night last <select id="dayLen"></select></label>
-    <div class="brief" id="mBrief"></div>
-    <div class="best" id="modeBest"></div>
-    <div class="go">
-      <div class="startNote" id="startNote"></div>
-      <button id="btnStart" class="start">Start</button>
+    <div id="optsPane" class="hidden">
+      <h2>More options</h2>
+      <div class="opts" data-for="free">
+        <label class="sand sel">Start <select id="freeStart"><option value="rw">On the runway</option><option value="air">In the air near a city</option></select></label>
+        <label class="sand sel" id="rowAp">Airport <select id="startAp"></select></label>
+        <label class="sand sel" id="rowCity">City <select id="startCity"></select></label>
+        <label class="sand"><input type="checkbox" id="defence"> City air defence fires at you</label>
+      </div>
+      <div class="opts" data-for="mission">
+        <label class="sand sel">Cities to attack <select id="mCities"></select></label>
+        <label class="sand sel">Level <select id="mLevel"></select></label>
+        <label class="sand sel">Help <select id="mAssist"><option value="0">None</option><option value="1">Cockpit target markers</option><option value="2">Markers + 2 wingmen</option></select></label>
+      </div>
+      <div class="opts" data-for="landing">
+        <label class="sand sel">Land at <select id="lWhere"></select></label>
+        <label class="sand sel">Approach <select id="lDist"><option value="9000">Long final — 9 km</option><option value="5000">Short final — 5 km</option></select></label>
+      </div>
+      <label class="sand sel" title="Chosen before the flight. The clock then runs by itself while you fly, from sunrise through sunset into night">Time of day <select id="tod"></select></label>
+      <div class="brief" id="mBrief"></div>
+      <button id="btnOptsDone" class="wide">Back to the aircraft</button>
     </div>
   </section>
+
   <section class="panel hidden" id="wingTest" aria-label="Wing test">
     <div class="step">Wing test</div>
     <div class="wtNote" id="wtNote" aria-live="polite"></div>
@@ -80,72 +82,52 @@
     <p class="wtKeys">W S elevators · A D ailerons · Q E rudder · F flaps · hold B air brakes. A joystick works too.</p>
     <button id="wtClose" class="wide">Done</button>
   </section>
-  <button id="btnPrev" class="nav" aria-label="Previous aircraft">&#9664;</button>
-  <button id="btnNext" class="nav" aria-label="Next aircraft">&#9654;</button>
-  <section class="card">
-    <div class="step"><b>2</b> Aircraft <span class="count" id="hCount"></span></div>
+  <button id="btnPrev" class="nav v-plane" aria-label="Previous aircraft">&#9664;</button>
+  <button id="btnNext" class="nav v-plane" aria-label="Next aircraft">&#9654;</button>
+  <section class="card v-plane" id="planeCard">
     <h2 id="hName"></h2>
     <div class="role" id="hRole"></div>
-    <div class="stats" id="hStats"></div>
-    <div class="price" id="hPrice"></div>
-    <button id="btnBuy" class="buy wideBuy"></button>
-    <button id="btnTest" class="wide">Test and move the wings</button>
     <div id="hBars"></div>
-    <h3>Loadout</h3>
-    <ul id="hWeapons"></ul>
-    <details id="paintBox">
-      <summary>Paint &amp; glass</summary>
-      <label class="sand sel">Paint scheme <select id="pScheme"></select></label>
-      <div id="pCustom" class="hidden">
-        <label class="sand sel">Pattern <select id="pPat"></select></label>
-        <label class="sand sel">Colours <span class="cols"><input type="color" id="pC1" aria-label="Main colour"><input type="color" id="pC2" aria-label="Second colour"></span></label>
-      </div>
-      <label class="sand sel" id="pFinishRow">Finish <select id="pFinish"></select></label>
-      <label class="sand sel" id="pGlassRow">Canopy tint <select id="pGlass"></select></label>
-      <div class="swatches" id="pSw"></div>
-    </details>
-    <div class="extras">
-      <label class="sand"><input type="checkbox" id="sandbox"> Sandbox: unlock every aircraft</label>
-      <button id="btnSettings" class="link">Graphics settings</button>
-      <button id="btnPad" class="link">Joystick setup</button>
-      <button id="btnResetCity" class="link">Rebuild the cities</button>
+    <div class="load" id="hWeapons"></div>
+    <div id="paintBox">
+      <h3>Colours <span id="pName"></span></h3>
+      <div class="swatches" id="pSw" role="group" aria-label="Colours"></div>
+      <label class="sand sel hidden" id="pCustom">Your colours <span class="cols"><select id="pPat" aria-label="Pattern"></select><input type="color" id="pC1" aria-label="Main colour"><input type="color" id="pC2" aria-label="Second colour"></span></label>
+    </div>
+    <button id="btnTest" class="wide">Test and move the wings</button>
+    <div class="go" id="go">
+      <div class="trip" id="tripRow"><span id="trip"></span><button id="btnTrip" class="link">More</button></div>
+      <div class="best" id="modeBest"></div>
+      <div class="startNote" id="startNote"></div>
+      <button id="btnBuy" class="buy"></button>
+      <button id="btnStart" class="start">Start</button>
     </div>
   </section>
   <div id="wtTip" class="hidden"></div>
-  <footer>1–5 mode · ◀ ▶ aircraft · drag to look around · wheel to zoom · L lights · Enter to start</footer>
+  <footer id="keysNote"></footer>
 </div>
 
 <div id="help" class="hidden">
-  <button id="btnHelpClose" aria-label="Close help">×</button>
-  <h3>Controls</h3>
-  <table>
-    <tr><td>W / S &nbsp;or&nbsp; ↑ / ↓</td><td>Pitch down / up</td></tr>
-    <tr><td>A / D &nbsp;or&nbsp; ← / →</td><td>Roll (steer on ground)</td></tr>
-    <tr><td>Q / E</td><td>Rudder</td></tr>
-    <tr><td>Shift / Z</td><td>Throttle up / down (full = afterburner)</td></tr>
-    <tr><td>G · F · B</td><td>Gear · flaps (up → half → full) · wheel brakes / air brake</td></tr>
-    <tr><td>Space · X</td><td>Release bomb · switch weapon</td></tr>
-    <tr><td>C</td><td>Flares</td></tr>
-    <tr><td>L</td><td>All aircraft lights on / off</td></tr>
-    <tr><td>1 · 2 · 3 · 4</td><td>Navigation · beacon and strobes · landing · formation or logo lights</td></tr>
-    <tr><td>Mouse</td><td>Look around (click to capture) · wheel zoom · right-click recentre</td></tr>
-    <tr><td>V</td><td>Cockpit view (markers and flight data) / outside view (speed, altitude, map, aircraft controls, bomb aim point, missile warnings)</td></tr>
-    <tr><td>J</td><td>Cockpit view: show or hide the map and flight data overlay</td></tr>
-    <tr><td>N · M · P · R · H</td><td>Map range (6 / 12 / 30 / 60 km) · mute · pause · restart · this help</td></tr>
-    <tr><td>Enter</td><td>Free flight, stopped on the ground: get out and walk</td></tr>
-    <tr><td>On foot</td><td>W A S D walk · Shift run · Space jump · mouse look · V eyes / over the shoulder · E get into an aircraft or the car</td></tr>
-    <tr><td>In the car</td><td>W / S drive, brake and reverse · A D steer · Space handbrake · V from the driver's seat · L headlights · F horn · E get out</td></tr>
-    <tr><td>Joystick</td><td>Stick fly · twist rudder · lever throttle · trigger bomb</td></tr>
-    <tr><td>Gamepad</td><td>Left stick fly · right stick look · RT / LT throttle · A bomb · the rest is in Joystick setup</td></tr>
-  </table>
-  <p>Take-off: flaps down, full throttle, pull back gently at rotation speed, then gear up (G) and flaps up (F). Landing: slow below the gear and flap limits, gear down, flaps full, hold B after touchdown.</p>
+  <table id="helpRows"></table>
+  <p id="helpTip"></p>
+  <div class="foot"><button id="btnHelpAll" class="link">All controls</button><span><kbd>H</kbd> hides this</span></div>
 </div>
 
-<div id="pause" class="overlay hidden"><div class="box"><h2>Paused</h2><div class="by">AIR BOOMBER BY HAIMOUNI</div><p id="pauseNote" class="hidden"></p><button id="btnResume" class="primary">Resume</button><button id="btnRestart">Restart</button><button id="btnQuests2">Quest log</button><button id="btnSettings2">Graphics settings</button><button id="btnPad2">Joystick setup</button><button id="btnHangar">Return to hangar</button></div></div>
+<div id="pause" class="overlay hidden"><div class="box"><h2>Paused</h2><p id="pauseNote" class="hidden"></p><button id="btnResume" class="primary">Resume</button><button id="btnRestart">Restart</button><button id="btnQuests2">Quest log</button><button id="btnSettings2">Settings</button><button id="btnHangar">Leave the flight</button></div></div>
 <div id="summary" class="overlay hidden"><div class="box"><h2 id="sumTitle"></h2><p id="sumText"></p><button id="btnAgain" class="primary">Fly again</button><button id="btnSumHangar">Hangar</button></div></div>
 
 <div id="settings" class="overlay hidden"><div class="box wide">
-  <h2>Graphics settings</h2>
+  <h2>Settings</h2>
+  <div class="tabs" id="setTabs" role="group" aria-label="Settings"><button data-tab="game">Game</button><button data-tab="graphics">Graphics</button><button data-tab="controls">Controls</button></div>
+  <div class="pane" data-pane="game">
+    <h3>Speed and altitude</h3>
+    <div class="choice" id="unitPick" role="group" aria-label="Speed and altitude units"><button data-u="aviation"><b>Knots and feet</b><span>250 kt · 1500 ft</span></button><button data-u="metric"><b>Kilometres and metres</b><span>463 km/h · 457 m</span></button></div>
+    <h3>Sound</h3>
+    <div class="row"><label><input type="checkbox" id="sSound"> Game sound</label></div>
+    <h3>World</h3>
+    <button id="btnResetCity">Rebuild the cities (reloads the game)</button>
+  </div>
+  <div class="pane" data-pane="graphics">
   <div class="row"><label for="gPreset">Quality preset</label><select id="gPreset"><option value="auto">Auto (recommended)</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="ultra">Ultra</option><option value="custom">Custom</option></select></div>
   <div class="row note" id="gAuto"></div>
   <div class="row"><label for="gScale">Resolution scale</label><input type="range" id="gScale" min="40" max="200" step="5"><span id="gScaleV"></span></div>
@@ -161,7 +143,21 @@
   <div class="row"><label for="gPower">GPU preference</label><select id="gPower"><option value="high-performance">High performance (dedicated GPU)</option><option value="default">Let the browser decide</option><option value="low-power">Power saving (integrated GPU)</option></select></div>
   <div class="row note">In use now: <b id="gGpu"></b></div>
   <button id="gReload" class="primary hidden">Reload to apply anti-aliasing / GPU change</button>
-  <button id="btnSettingsClose">Close</button>
+  </div>
+  <div class="pane" data-pane="controls">
+    <button id="btnPad">Joystick setup</button>
+    <div class="keysGrid">
+    <div class="keys"><h3>Flying</h3><table><tr><td>W / S, ↑ / ↓</td><td>Nose down / up</td></tr><tr><td>A / D, ← / →</td><td>Roll, or steer on the ground</td></tr><tr><td>Q / E</td><td>Rudder</td></tr><tr><td>Shift / Z</td><td>Throttle up / down</td></tr><tr><td>G</td><td>Landing gear</td></tr><tr><td>F</td><td>Flaps: up, half, full</td></tr><tr><td>B</td><td>Wheel brakes, air brake</td></tr></table></div>
+    <div class="keys"><h3>Weapons</h3><table><tr><td>Space</td><td>Drop a bomb</td></tr><tr><td>X</td><td>Switch weapon</td></tr><tr><td>C</td><td>Flares</td></tr></table></div>
+    <div class="keys"><h3>View</h3><table><tr><td>V</td><td>Cockpit or outside view</td></tr><tr><td>Mouse</td><td>Look around; wheel zooms</td></tr><tr><td>Right-click</td><td>Look ahead again</td></tr><tr><td>J</td><td>Cockpit: flight data overlay</td></tr><tr><td>N</td><td>Map range</td></tr></table></div>
+    <div class="keys"><h3>Lights</h3><table><tr><td>L</td><td>All on or off</td></tr><tr><td>1</td><td>Navigation</td></tr><tr><td>2</td><td>Beacon and strobes</td></tr><tr><td>3</td><td>Landing</td></tr><tr><td>4</td><td>Formation or logo</td></tr></table></div>
+    <div class="keys"><h3>Game</h3><table><tr><td>P, Esc</td><td>Pause</td></tr><tr><td>R</td><td>Restart</td></tr><tr><td>M</td><td>Sound</td></tr><tr><td>H</td><td>Short help</td></tr><tr><td>Enter</td><td>Stopped on the ground: get out</td></tr></table></div>
+    <div class="keys"><h3>On foot</h3><table><tr><td>W A S D</td><td>Walk</td></tr><tr><td>Shift / Space</td><td>Run / jump</td></tr><tr><td>V</td><td>Eyes or over the shoulder</td></tr><tr><td>E</td><td>Get into an aircraft or the car</td></tr></table></div>
+    <div class="keys"><h3>In the car</h3><table><tr><td>W / S</td><td>Drive / brake and reverse</td></tr><tr><td>A / D</td><td>Steer</td></tr><tr><td>Space</td><td>Handbrake</td></tr><tr><td>L / F</td><td>Headlights / horn</td></tr><tr><td>E</td><td>Get out</td></tr></table></div>
+    <div class="keys"><h3>Gamepad</h3><table><tr><td>Left stick</td><td>Fly</td></tr><tr><td>Right stick</td><td>Look</td></tr><tr><td>RT / LT</td><td>Throttle</td></tr><tr><td>A</td><td>Drop a bomb</td></tr></table></div>
+    </div>
+  </div>
+  <button id="btnSettingsClose" class="primary">Done</button>
 </div></div>
 
 <div id="padSetup" class="overlay hidden"><div class="box wide">
@@ -177,42 +173,43 @@
   <button id="padClose" class="primary">Done</button>
 </div></div>
 
-<script src="lib/three.min.js?v=64"></script>
-<script src="js/data.js?v=64"></script>
-<script src="js/physics.js?v=64"></script>
-<script src="js/weather.js?v=64"></script>
-<script src="js/sky.js?v=64"></script>
-<script src="js/airframe.js?v=64"></script>
-<script src="js/exhaust.js?v=64"></script>
-<script src="js/fleet.js?v=64"></script>
-<script src="js/skin.js?v=64"></script>
-<script src="js/pilot.js?v=64"></script>
-<script src="js/cockpit.js?v=64"></script>
-<script src="js/lights.js?v=64"></script>
-<script src="js/models.js?v=64"></script>
-<script src="js/render.js?v=64"></script>
-<script src="js/hangar.js?v=64"></script>
-<script src="js/terrain.js?v=64"></script>
-<script src="js/world.js?v=64"></script>
-<script src="js/lands.js?v=64"></script>
-<script src="js/city.js?v=64"></script>
-<script src="js/devhouse.js?v=64"></script>
-<script src="js/home.js?v=64"></script>
-<script src="js/peopledata.js?v=64"></script>
-<script src="js/people.js?v=64"></script>
-<script src="js/laguna.js?v=64"></script>
-<script src="js/car.js?v=64"></script>
-<script src="js/laptop.js?v=64"></script>
-<script src="js/family.js?v=64"></script>
-<script src="js/walk.js?v=64"></script>
-<script src="js/shatter.js?v=64"></script>
-<script src="js/effects.js?v=64"></script>
-<script src="js/audio.js?v=64"></script>
-<script src="js/hud.js?v=64"></script>
-<script src="js/joystick.js?v=64"></script>
-<script src="js/cinema.js?v=64"></script>
-<script src="js/storydata.js?v=64"></script>
-<script src="js/story.js?v=64"></script>
-<script src="js/game.js?v=64"></script>
+<script src="lib/three.min.js?v=66"></script>
+<script src="js/data.js?v=66"></script>
+<script src="js/physics.js?v=66"></script>
+<script src="js/weather.js?v=66"></script>
+<script src="js/sky.js?v=66"></script>
+<script src="js/airframe.js?v=66"></script>
+<script src="js/exhaust.js?v=66"></script>
+<script src="js/fleet.js?v=66"></script>
+<script src="js/skin.js?v=66"></script>
+<script src="js/pilot.js?v=66"></script>
+<script src="js/cockpit.js?v=66"></script>
+<script src="js/lights.js?v=66"></script>
+<script src="js/models.js?v=66"></script>
+<script src="js/render.js?v=66"></script>
+<script src="js/hangar.js?v=66"></script>
+<script src="js/terrain.js?v=66"></script>
+<script src="js/world.js?v=66"></script>
+<script src="js/lands.js?v=66"></script>
+<script src="js/city.js?v=66"></script>
+<script src="js/devhouse.js?v=66"></script>
+<script src="js/home.js?v=66"></script>
+<script src="js/peopledata.js?v=66"></script>
+<script src="js/people.js?v=66"></script>
+<script src="js/laguna.js?v=66"></script>
+<script src="js/car.js?v=66"></script>
+<script src="js/laptop.js?v=66"></script>
+<script src="js/family.js?v=66"></script>
+<script src="js/walk.js?v=66"></script>
+<script src="js/shatter.js?v=66"></script>
+<script src="js/effects.js?v=66"></script>
+<script src="js/audio.js?v=66"></script>
+<script src="js/hud.js?v=66"></script>
+<script src="js/joystick.js?v=66"></script>
+<script src="js/cinema.js?v=66"></script>
+<script src="js/storydata.js?v=66"></script>
+<script src="js/story.js?v=66"></script>
+<script src="js/menu.js?v=66"></script>
+<script src="js/game.js?v=66"></script>
 </body>
 </html>
