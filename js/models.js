@@ -369,9 +369,10 @@
 
   G.buildMissile = function () {
     const g = new T.Group();
-    const mat = std(0xdfe3e6, 0.5, 0.4);
-    g.add(fus([[-2.6, 0], [-2.0, 0.16], [2.4, 0.16], [2.6, 0.1]], 1, 1, mat, 10));
-    for (let i = 0; i < 2; i++) { const f = box(0.03, 1.0, 0.7, mat); f.position.z = 2.1; f.rotation.z = i * Math.PI / 2; g.add(f); }
+    // 48N6: 7.5 m long, half a metre thick, bare apart from four small fins at the tail
+    const mat = std(0xcfd2cf, 0.55, 0.25), dk = std(0x3a3d3c, 0.6, 0.4);
+    g.add(fus([[-3.75, 0], [-3.4, 0.07], [-2.7, 0.17], [-1.9, 0.25], [3.6, 0.25], [3.75, 0.2]], 1, 1, mat, 14)); g.add(fus([[-0.6, 0.253], [-0.45, 0.253]], 1, 1, dk, 14)); g.add(fus([[2.7, 0.254], [2.82, 0.254]], 1, 1, dk, 14));
+    for (let i = 0; i < 2; i++) { const f = box(0.035, 1.12, 0.5, mat); f.position.z = 3.35; f.rotation.z = i * Math.PI / 2 + 0.785; g.add(f); }
     return g;
   };
 })();
