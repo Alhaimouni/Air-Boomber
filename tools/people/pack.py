@@ -44,6 +44,8 @@ def skin(kind,f,o,head):
     if f['him']:
         im=im*np.array([.86,.80,.74]); 
     else: im=im*np.array([.985,.94,.90])
+    if head and f['him']: # the shaved scalp of the source picture is grey: give it the colour of the forehead
+        lum=im@np.array([.3,.59,.11]); hi=np.median(im.reshape(-1,3)[(lum.ravel()>np.percentile(lum[lum>5],55))],0); hi=hi/(hi@np.array([.3,.59,.11])); sat=(im.max(2)-im.min(2))/(im.max(2)+1); k=(1-ss(.18,.42,sat))[...,None]; im=im*(1-k)+(np.maximum(lum,95)[...,None]*hi)*k
     if head and f['him']: # stubble, where a beard grows
         q=N.copy(); pp=f['P'][F[:,:,0]]; pos=np.zeros((H,Wd,3))
         U2=np.stack([q[...,0],q[...,1]],-1); Smax=max(H,Wd); sc=np.array([Wd/Smax,H/Smax]); pr,mk=raster(U2*sc,F,Smax,pp); off=Smax-H; pos=pr[off:,:Wd]; mk=mk[off:,:Wd]

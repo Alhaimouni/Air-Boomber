@@ -3,7 +3,7 @@ OLIVE=0x5a6040
 def fig(kind):
     him=kind!='yoshi'
     if him:
-        P=morph(man(),{'macrodetails/caucasian-male-old':0,'chin/chin-width-incr':.25,'nose/nose-hump-incr':.3,'nose/nose-scale-depth-incr':.15,'cheek/l-cheek-bones-incr':.3,'cheek/r-cheek-bones-incr':.3,'head/head-fat-incr':.12,'mouth/mouth-angles-up':.35,'eyes/l-eye-height2-decr':.2,'eyes/r-eye-height2-decr':.2,'neck/neck-scale-horiz-incr':.3})
+        P=morph(man(),{'macrodetails/caucasian-male-old':0,'chin/chin-width-incr':.25,'nose/nose-hump-incr':.3,'nose/nose-scale-depth-incr':.15,'cheek/l-cheek-bones-incr':.3,'cheek/r-cheek-bones-incr':.3,'head/head-fat-incr':.12,'mouth/mouth-angles-up':.35,'eyes/l-eye-height2-decr':.2,'eyes/r-eye-height2-decr':.2,'neck/neck-scale-horiz-incr':.2,'torso/torso-scale-horiz-decr':.3,'armslegs/l-upperarm-shoulder-muscle-decr':1,'armslegs/r-upperarm-shoulder-muscle-decr':1})
     else:
         P=morph(woman(),{'mouth/mouth-angles-up':.55,'head/head-oval':.4,'eyes/l-eye-scale-incr':.35,'eyes/r-eye-scale-incr':.35,'eyebrows/eyebrows-angle-up':.35,'chin/chin-width-decr':.4,'nose/nose-scale-horiz-decr':.3,'nose/nose-hump-decr':.4,'mouth/mouth-lowerlip-volume-incr':.3,'mouth/mouth-upperlip-volume-incr':.3,'cheek/l-cheek-volume-incr':.25,'cheek/r-cheek-volume-incr':.25})
     E='expression/units/caucasian/'
