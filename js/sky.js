@@ -206,7 +206,7 @@
         vec3 E = normalize(cross(vec3(0.0, 1.0, 0.0), p) + vec3(1e-5, 0.0, 0.0)), N = cross(p, E); float h = hgt(p, m); vec2 g = vec2(hgt(normalize(p + E * e), m), hgt(normalize(p + N * e), m)) - h; a -= h * 1.3 * (1.0 - 0.5 * m);
         ${RAYS.map((q) => `{ vec3 c = ${vec(D(q[0], q[1]))}; float d = acos(clamp(dot(p, c), -1.0, 1.0)) * 57.29578, x = d / ${f(q[2])}; vec3 t = normalize(cross(vec3(0.0, 1.0, 0.0), c)), b = cross(c, t); float an = atan(dot(p, b), dot(p, t)); float ry = pow(max(0.0, vn(vec3(cos(an) * 7.0, sin(an) * 7.0, ${f(q[0])})) * 0.6 + vn(vec3(cos(an) * 19.0, sin(an) * 19.0, ${f(q[1])})) * 0.6 - 0.32), 1.5) * 2.2 * exp(-d / ${f(q[4])}) * (0.55 + 0.7 * vn(p * 38.0)); a += ${f(q[3])} * (ry * smoothstep(1.0, 2.0, x) * 0.42 + 0.26 * exp(-x * x * 0.32) + 0.16 * exp(-pow((x - 1.0) * 4.0, 2.0)) - 0.10 * exp(-pow((x - 0.55) * 4.5, 2.0))); }`).join('\n')}
         gl_FragColor = vec4(clamp(a, 0.05, 1.0), 0.5 - g / e * 0.55, 1.0); }` });
-    const geo = new T.SphereGeometry(R, 128, 96), mat = new T.ShaderMaterial({ transparent: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, depthTest: false, depthWrite: false, fog: false, uniforms: { map: { value: rt.texture }, L: { value: new V3(0, 0, 1) }, tint: { value: new V3(1, 1, 1) }, solid: { value: 0 }, near: { value: 0 }, uIn: U.uIn, uWx: G.WX.u, uWxT: G.WX.t },
+    const geo = new T.SphereGeometry(R, 128, 96), mat = new T.ShaderMaterial({ transparent: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, depthTest: false, depthWrite: false, fog: false, uniforms: { map: { value: rt.texture }, L: { value: new V3(0, 0, 1) }, tint: { value: new V3(1, 1, 1) }, solid: { value: 0 }, near: { value: 0 }, site: { value: new V3() }, hole: { value: 2 }, tTile: { value: null }, uIn: U.uIn, uWx: G.WX.u, uWxT: G.WX.t },
       vertexShader: `#include <common>
         #include <logdepthbuf_pars_vertex>
         varying vec3 vP; varying vec3 vW; varying vec3 vE; void main(){ vP = normalize(position); vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz - cameraPosition; vE = (vec4(-vW, 0.0) * modelMatrix).xyz; gl_Position = projectionMatrix * viewMatrix * w;
@@ -214,13 +214,13 @@
         }`,
       fragmentShader: `#include <common>
         #include <logdepthbuf_pars_fragment>
-        uniform sampler2D map; uniform vec3 L; uniform vec3 tint; uniform float solid; uniform float near; uniform float uIn; varying vec3 vP; varying vec3 vW; varying vec3 vE; ${CRATER}
+        uniform sampler2D map; uniform vec3 L; uniform vec3 tint; uniform float solid; uniform float near; uniform vec3 site; uniform float hole; uniform float uIn; varying vec3 vP; varying vec3 vW; varying vec3 vE; ${G.Moon.RELIEF}
         void main(){
           #include <logdepthbuf_fragment>
           vec3 p = normalize(vP); vec4 t = texture2D(map, vec2(atan(p.x, p.z) * 0.15915494 + 0.5, asin(clamp(p.y, -1.0, 1.0)) * 0.31830989 + 0.5));
           vec3 E = normalize(cross(vec3(0.0, 1.0, 0.0), p) + vec3(1e-5, 0.0, 0.0)), N = cross(p, E); vec2 g = (t.gb - 0.5) * 1.8; float al = t.r;
-          if (near > 0.0) { float e = 0.00006, h0 = pits(p * 160.0, 0.3) / 160.0 + pits(p * 620.0, 0.3) / 620.0 + pits(p * 2500.0, 0.35) / 2500.0 * near; vec3 a = p + E * e, b = p + N * e; g -= (vec2(pits(a * 160.0, 0.3) / 160.0 + pits(a * 620.0, 0.3) / 620.0 + pits(a * 2500.0, 0.35) / 2500.0 * near, pits(b * 160.0, 0.3) / 160.0 + pits(b * 620.0, 0.3) / 620.0 + pits(b * 2500.0, 0.35) / 2500.0 * near) - h0) / e * 0.35 * near; al *= 1.0 + (vn(p * 900.0) - 0.5) * 0.25 * near; }
-          vec3 n = normalize(p + E * g.x + N * g.y); float m0 = max(dot(n, L), 0.0), g0 = dot(p, L), mu = max(dot(p, normalize(vE)), 0.03);
+          vec3 rl = vec3(0.0); if (near > 0.0) { if (dot(p, site) > hole) discard; vec4 q = relief(p * ${R.toFixed(1)}, p, max(length(vE), 9000.0)) * near; rl = q.xyz - p * dot(q.xyz, p); al *= 1.0 + q.w; } // the landing site has a ground of its own: js/moon.js
+          vec3 n = normalize(p + E * g.x + N * g.y - rl); float m0 = max(dot(n, L), 0.0), g0 = dot(p, L), mu = max(dot(p, normalize(vE)), 0.03);
           float s = m0 / (m0 + mu) * 1.75 * smoothstep(-0.03, 0.10, g0); // dust reflects like this: a full moon is as bright at its edge as in the middle
           vec3 c = pow(al, 1.35) * mix(vec3(0.90, 0.95, 1.04), vec3(1.03, 0.99, 0.92), smoothstep(0.35, 0.75, al)) * (s + 0.006) * tint * (1.0 - uIn); if (uWx[0].x > 0.5) c *= 1.0 - wxGet(vW * (160000.0 / length(vW))).y;
           gl_FragColor = vec4(c, solid);
@@ -233,7 +233,7 @@
     m.set = (cam, rocket, space, sunDir) => {
       const d = Sky.moon, u = mat.uniforms, big = rocket ? smoothstep(15000, 160000, cam.y) : 0; if (rocket) m.position.copy(G.MOON.pos); else m.position.copy(cam).addScaledVector(d, 3e5);
       const D0 = m.position.distanceTo(cam), k = mix(m.ang * D0 / R, 1, big * big); Z.copy(rocket ? G.MOON.pos : d).normalize().negate(); X.crossVectors(POLE, Z).normalize(); Y.crossVectors(Z, X); look.makeBasis(X, Y, Z);
-      if (rocket) l.copy(Z).multiplyScalar(0.72).addScaledVector(X, 0.6).addScaledVector(Y, 0.25).normalize(); else l.copy(sunDir); u.L.value.set(l.dot(X), l.dot(Y), l.dot(Z));
+      l.copy(rocket ? G.MOON.sun : sunDir); u.L.value.set(l.dot(X), l.dot(Y), l.dot(Z));
       m.matrix.copy(look).scale(X.setScalar(k)).setPosition(m.position); m.matrixWorld.copy(m.matrix); mat.depthTest = mat.depthWrite = big > 0.02; u.solid.value = Math.max(space, big > 0 ? 1 : 0) * (space > 0.3 ? 1 : 0); u.near.value = rocket ? 1 - smoothstep(12000, 90000, D0 - R) : 0;
       const e = Math.asin(clamp(d.y, -1, 1)), t = trans(0.4, Math.sin(Math.max(e, -0.01)), []), t1 = trans(0.4, 0.7, []), b = mix(mix(0.36, 1.35, Sky.night), 0.95, space) * mix(0.25 + 0.75 * Sky.seeMoon, 1, space) * (rocket ? 1 : Sky.seeMoon); u.tint.value.set(b * mix(Math.pow(t[0] / t1[0], 0.7), 1, space), b * mix(Math.pow(t[1] / t1[1], 0.7), 1, space), b * mix(Math.pow(t[2] / t1[2], 0.7), 1, space)); m.visible = d.y > -0.03 || space > 0.1; return m;
     };

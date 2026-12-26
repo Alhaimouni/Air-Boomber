@@ -3,7 +3,7 @@
 // leading-edge root and running leading edge -> tip -> trailing edge.
 (function () {
   'use strict';
-  const T = THREE, K = G.AF, M = K.M, { at, box, cyl, blob, fus, both, PL, skin, patch, duct, ctl, allMove, plate, nozzle, canopy, mark, markBody, decal, paint, std, limb } = K;
+  const T = THREE, V3 = T.Vector3, K = G.AF, M = K.M, { at, box, cyl, blob, fus, both, PL, skin, patch, duct, ctl, allMove, plate, nozzle, canopy, mark, markBody, decal, paint, std, limb } = K;
   const TE = (c, segs, taper) => ({ e: 2, c, segs, taper: taper === undefined ? 0.3 : taper });
   const LE = (c, segs, taper) => ({ e: 0, le: true, c, segs, taper: taper === undefined ? 0.5 : taper });
   function begin() { const m = new T.Group(), core = new T.Group(); m.add(core); m.userData.core = core; return { m, core }; }
@@ -495,18 +495,47 @@
     const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return (linerC[col] = t);
   }
 
-  B.rocket = function (s) { // lies along -Z like the aircraft; the flight model stands it upright
+  // lies along -Z like the aircraft; the flight model stands it upright. part: what is left of it (js/rocket.js drops the rest on the way)
+  const stack = (part) => function (s) {
     const { m, core } = begin(), or = std(0xc8692a, 0.05, 0.75), wh = paint(0xeeeeea, 0.42), dk = std(0x2a2c30, 0.4, 0.5);
     const S = (r, mt, seg) => core.add(skin(r.map((q) => [q[0], q[1], q[1], -q[1], 0]), mt, { n: 2, seg: seg || 48, sub: 3 }));
-    S([[-8, 4.2], [-7, 4.2], [33, 4.2], [34, 4.2], [35, 3.4]], or); S([[-23, 2.6], [-20, 2.7], [-14, 4.2], [-8, 4.2]], wh); S([[-30.5, 0.6], [-29.5, 1.4], [-27, 2.4], [-23, 2.6]], wh, 32); S([[-37, 0.1], [-35, 0.5], [-30.4, 0.6]], dk, 18);
-    core.add(at(cyl(4.24, 4.24, 1.2, dk), 0, 0, -8)); core.add(at(cyl(4.24, 4.24, 0.8, dk), 0, 0, 20)); if (K.full) for (let i = 0; i < 4; i++) core.add(at(cyl(4.215, 4.215, 0.08, dk, true), 0, 0, -2 + i * 9));
-    [-6.2, 6.2].forEach((x) => {
+    const side = (x) => {
       core.add(at(skin([[-9, 0.05], [-7.6, 1.1], [-5, 1.9], [34, 1.9], [36, 2.3]].map((q) => [q[0], q[1], q[1], -q[1], 0]), wh, { n: 2, seg: 32 }), x, 0, 0)); [2, 12, 22, 31].forEach((z) => core.add(at(cyl(1.93, 1.93, 0.25, dk, true), x, 0, z)));
-      core.add(at(cyl(1.4, 2.0, 2.4, dk, true), x, 0, 37)); core.add(at(box(0.6, 0.6, 3, dk), x * 0.68, 0, 10)); core.add(at(box(0.6, 0.6, 3, dk), x * 0.68, 0, 28));
-    });
+      core.add(at(cyl(1.4, 2.0, 2.4, dk, true), x, 0, 37)); if (x) { core.add(at(box(0.6, 0.6, 3, dk), x * 0.68, 0, 10)); core.add(at(box(0.6, 0.6, 3, dk), x * 0.68, 0, 28)); }
+    };
+    if (part === 'booster') { side(0); m.userData.engines = [[0, 0, 38.5]]; return { m }; }
+    S([[-8, 4.2], [-7, 4.2], [33, 4.2], [34, 4.2], [35, 3.4]], or); core.add(at(cyl(4.24, 4.24, 1.2, dk), 0, 0, -8)); core.add(at(cyl(4.24, 4.24, 0.8, dk), 0, 0, 20)); if (K.full) for (let i = 0; i < 4; i++) core.add(at(cyl(4.215, 4.215, 0.08, dk, true), 0, 0, -2 + i * 9));
+    if (part !== 'empty') { S([[-23, 2.6], [-20, 2.7], [-14, 4.2], [-8, 4.2]], wh); S([[-30.5, 0.6], [-29.5, 1.4], [-27, 2.4], [-23, 2.6]], wh, 32); S([[-37, 0.1], [-35, 0.5], [-30.4, 0.6]], dk, 18); core.add(at(box(1.2, 0.5, 0.5, dk), 0, 2.6, -25)); }
+    if (!part) [-6.2, 6.2].forEach(side);
     [[2, 2], [-2, 2], [2, -2], [-2, -2]].forEach((p) => { core.add(at(fus([[-1.6, 0.5], [-0.8, 0.62], [0.2, 1.1], [1.4, 1.5]], 1, 1, M.nozzle, 26), p[0], p[1], 36.0)); });
-    core.add(at(box(0.3, 9, 5, or), 0, 0, 32)); core.add(at(box(1.2, 0.5, 0.5, dk), 0, 2.6, -25));
-    m.userData.engines = [[0, 0, 38], [6.2, 0, 38.5], [-6.2, 0, 38.5]]; K.flames(m, m.userData.engines, 2.3, 34, 1, 1, true);
+    core.add(at(box(0.3, 9, 5, or), 0, 0, 32));
+    m.userData.engines = part ? [[0, 0, 38]] : [[0, 0, 38], [6.2, 0, 38.5], [-6.2, 0, 38.5]]; K.flames(m, m.userData.engines, 2.3, 34, 1, 1, true);
+    return { m };
+  };
+  B.rocket = stack(); B.rocketCore = stack('core'); B.rocketEmpty = stack('empty'); B.rocketBooster = stack('booster');
+
+  // the Moon lander: gold tanks below, the white cabin on top, four legs that fold out. Its feet stand 4.6 m below the middle
+  B.lander = function (s) {
+    const { m, core } = begin(), gold = std(0xd39a35, 0.4, 0.38), gold2 = std(0xa86f22, 0.4, 0.45), wh = paint(0xe9eae6, 0.45), gr = std(0x9a9ea3, 0.35, 0.45), dk = std(0x26282c, 0.3, 0.55);
+    const foil = (r0, r1, len, seg, mat) => { let g = new T.CylinderGeometry(r0, r1, len, seg, 5); g.rotateX(Math.PI / 2); g.rotateZ(Math.PI / seg); const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const h = Math.sin(p.getX(i) * 9.1 + p.getY(i) * 7.3 + p.getZ(i) * 13.7) * 0.035; p.setXYZ(i, p.getX(i) * (1 + h), p.getY(i) * (1 + h), p.getZ(i)); } g = g.toNonIndexed(); g.computeVertexNormals(); return new T.Mesh(g, mat); };
+    core.add(at(foil(2.45, 2.45, 2.0, 8, gold), 0, 0, 1.75)); core.add(at(foil(2.0, 2.45, 0.35, 8, gold2), 0, 0, 0.55)); core.add(at(foil(2.45, 1.7, 0.35, 8, gold2), 0, 0, 2.93)); [0.95, 2.6].forEach((z) => core.add(at(cyl(2.62, 2.62, 0.1, dk), 0, 0, z)));
+    core.add(at(fus([[-0.5, 0.28], [-0.2, 0.34], [0.25, 0.62], [0.75, 0.86], [0.95, 0.9]], 1, 1, M.nozzle, 32), 0, 0, 3.05)); core.add(at(fus([[0.9, 0.86], [0.2, 0.55], [-0.3, 0.1]], 1, 1, M.hole, 32), 0, 0, 3.05));
+    // cabin
+    core.add(fus([[-3.75, 0.62], [-3.6, 0.95], [-3.2, 1.38], [-2.6, 1.66], [-1.8, 1.78], [-0.2, 1.78], [0.25, 1.6], [0.45, 1.3]], 1, 1, wh, 40)); core.add(at(cyl(0.62, 0.7, 0.3, gr), 0, 0, -3.85)); core.add(at(cyl(0.5, 0.5, 0.06, dk), 0, 0, -4.02));
+    [-2.62, -0.25].forEach((z) => core.add(at(cyl(1.8, 1.8, 0.09, gr), 0, 0, z)));
+    for (let i = 0; i < 4; i++) { const g = new T.Group(); g.rotation.z = i * Math.PI / 2; core.add(g);
+      g.add(at(box(0.09, 0.95, 0.72, M.window), 1.745, 0, -1.9)); [-0.52, 0.52].forEach((y) => g.add(at(box(0.12, 0.07, 0.86, gr), 1.75, y, -1.9))); [-2.3, -1.5].forEach((z) => g.add(at(box(0.12, 1.1, 0.07, gr), 1.75, 0, z)));
+      const q = new T.Group(); q.rotation.z = (i + 0.5) * Math.PI / 2; core.add(q); q.add(at(box(0.5, 0.34, 0.5, gr), 1.95, 0, -0.75)); [[0.2, 0, -0.42, 0], [0.2, 0, 0.42, 0]].forEach((c) => { const n = cyl(c[2] < 0 ? 0.13 : 0.06, c[2] < 0 ? 0.06 : 0.13, 0.24, dk); n.position.set(1.95 + c[0], 0, -0.75 + c[2] * 0.85); q.add(n); }); [-1, 1].forEach((sd) => { const n = cyl(0.06, 0.13, 0.24, dk); n.rotation.x = -sd * Math.PI / 2; n.position.set(2.1, sd * 0.27, -0.75); q.add(n); });
+      q.add(at(K.blob(0.62, 0.62, 0.75, i % 2 ? gold2 : gr), 2.55, 0, 1.75)); }
+    core.add(limb(new V3(0, 0.7, -3.4), new V3(0, 1.5, -4.7), 0.05, gr)); { const d = fus([[0, 0.02], [0.05, 0.4], [0.22, 0.75]], 1, 1, std(0xd9dbda, 0.1, 0.5), 28); d.material.side = T.DoubleSide; d.position.set(0, 1.5, -4.75); d.rotation.x = 2.5; core.add(d); }
+    core.add(limb(new V3(0.8, -0.5, -3.4), new V3(1.0, -0.6, -5.3), 0.022, gr));
+    // legs. Each turns about its hinge: js/spaceview.js folds them out
+    const gear = m.userData.gear = new T.Group(), legs = m.userData.fold = [];
+    for (let i = 0; i < 4; i++) { const a = new T.Group(), l = new T.Group(); a.rotation.z = (i + 0.5) * Math.PI / 2; l.position.set(2.2, 0, 1.0); a.add(l); gear.add(a); legs.push(l); const foot = new V3(3.0, 0, 3.32);
+      l.add(limb(new V3(0, 0, 0), new V3(1.7, 0, 1.9), 0.13, gr)); l.add(limb(new V3(1.6, 0, 1.78), foot, 0.085, wh)); [-1, 1].forEach((sd) => l.add(limb(new V3(0.15, sd * 0.75, 1.35), new V3(1.95, 0, 2.17), 0.055, dk))); l.add(at(K.blob(0.14, 0.14, 0.14, gr), 0, 0, 0));
+      l.add(at(cyl(0.34, 0.62, 0.2, gold), foot.x, 0, foot.z + 0.08)); l.add(at(cyl(0.62, 0.6, 0.08, gold2), foot.x, 0, foot.z + 0.22));
+      if (!i) for (let k = 0; k < 7; k++) l.add(at(box(0.07, 0.5, 0.05, gr), 0.3 + k * 0.33, 0, 0.2 + k * 0.36)); }
+    m.add(gear); m.userData.engines = [[0, 0, 4.0]]; K.flames(m, m.userData.engines, 0.62, 7.5, 1, 1, true);
     return { m };
   };
 })();
