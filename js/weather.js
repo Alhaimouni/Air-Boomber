@@ -91,10 +91,15 @@
         gl_FragColor = vec4(w.x * w.y, w.y, w.z * w.y * 0.001, wxShade(eye + d)); }` });
   const fillScene = new T.Scene(), fillCam = new T.Camera(), fillGeo = new T.BufferGeometry(); fillGeo.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
   { const m = new T.Mesh(fillGeo, fillMat); m.frustumCulled = false; fillScene.add(m); }
+  const _gx = new T.Vector3(), _gy = new T.Vector3(), _gz = new T.Vector3();
   function fillGrid(R, camera) {
     camera.updateMatrixWorld(); const e = camera.matrixWorld.elements, P = camera.projectionMatrix.elements, u = fillMat.uniforms, n = NU - 3;
-    u.eye.value.setFromMatrixPosition(camera.matrixWorld); u.vx.value.set(e[0], e[1], e[2]).multiplyScalar(1 / P[0]); u.vy.value.set(e[4], e[5], e[6]).multiplyScalar(1 / P[5]); u.vz.value.set(-e[8], -e[9], -e[10]);
-    U[n].set(e[0] * P[0], e[1] * P[0], e[2] * P[0], 0); U[n + 1].set(e[4] * P[5], e[5] * P[5], e[6] * P[5], 0); U[n + 2].set(-e[8], -e[9], -e[10], 0);
+    // the grid looks where the camera looks but stays level when it banks (and grows to cover the tilted picture): tilted rows of
+    // points would cut the edge of a rain layer into steps that crawl along it as the aircraft rolls
+    const r = _gx, v = _gy, f = _gz.set(-e[8], -e[9], -e[10]); r.set(-f.z, 0, f.x); if (r.lengthSq() < 0.003) r.set(e[0], e[1], e[2]); r.normalize(); v.crossVectors(r, f);
+    const c = Math.abs(r.x * e[0] + r.y * e[1] + r.z * e[2]), sn = Math.abs(v.x * e[0] + v.y * e[1] + v.z * e[2]), ax = 1 / P[0], ay = 1 / P[5], tx = c * ax + sn * ay, ty = sn * ax + c * ay;
+    u.eye.value.setFromMatrixPosition(camera.matrixWorld); u.vx.value.copy(r).multiplyScalar(tx); u.vy.value.copy(v).multiplyScalar(ty); u.vz.value.copy(f);
+    U[n].set(r.x / tx, r.y / tx, r.z / tx, 0); U[n + 1].set(v.x / ty, v.y / ty, v.z / ty, 0); U[n + 2].set(f.x, f.y, f.z, 0);
     const t = R.getRenderTarget(); R.setRenderTarget(grid); R.render(fillScene, fillCam); R.setRenderTarget(t);
   }
 

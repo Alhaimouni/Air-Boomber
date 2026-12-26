@@ -26,23 +26,26 @@
   const _tv = new T.Vector3(); let FLOOR = 0; // surface level under the action: 0 on land, lower over the sea
   const VS = `#include <common>
     #include <logdepthbuf_pars_vertex>
-    attribute vec4 iP; attribute vec4 iC; attribute vec4 iM; uniform float ground;
+    attribute vec4 iP; attribute vec4 iC; attribute vec4 iM; attribute vec4 iR; uniform float ground; uniform vec3 sunW; uniform vec3 drift; varying vec3 vSun; varying vec3 vUp;
     varying vec2 vQ; varying vec2 vT; varying vec4 vC; varying vec3 vM; varying vec2 vRot; varying float vY; varying float vD; varying vec3 vWx; varying float vSh; varying vec3 vFc; uniform float cloud; uniform vec3 fogC;
     void main(){ // iM: spin, seed, heat, wear
       float a = iM.x, ca = cos(a), sa = sin(a); vQ = position.xy; vRot = vec2(ca, sa); float c = floor(iM.y * 4.0);
       vT = vec2(position.x * 0.48 + 0.5 + mod(c, 2.0), position.y * 0.48 + 0.5 + floor(c * 0.5)) * 0.5;
-      vC = iC; vM = vec3(iM.z, iM.w, iP.w); vec4 mv = viewMatrix * vec4(iP.xyz, 1.0); vec2 o = vec2(position.x * ca - position.y * sa, position.x * sa + position.y * ca) * iP.w * 0.5;
-      mv.xy += o; vY = iP.y + o.y * viewMatrix[1][1] - ground; vD = -mv.z; gl_Position = projectionMatrix * mv;
-      vFc = hazeAt(fogC, iP.xyz - cameraPosition); vWx = vec3(0.0); vSh = 1.0; if (uWx[0].x > 0.5) { if (cloud < 0.5) vSh = 0.15 + 0.85 * wxShade(iP.xyz); /* smoke under a storm cloud is out of the sun */ vec3 wd = iP.xyz - cameraPosition; vWx = wxPath(cameraPosition, wd, cloud > 0.5 ? uWx[0].y : 1.0); }
+      vC = iC; vM = vec3(iM.z, iM.w, iP.w); vec2 o = vec2(position.x * ca - position.y * sa, position.x * sa + position.y * ca) * iP.w * 0.5;
+      // A puff faces the eye, and which way up it is comes from the world (iR), never from the camera: when the aircraft banks or turns, the clouds stay put
+      vec3 P = iP.xyz + drift * iR.w, eye = P - cameraPosition; vD = max(length(eye), 0.01); vec3 F = eye / vD, U = cloud > 0.5 ? iR.xyz : vec3(0.0, 1.0, 0.0); U -= F * dot(U, F); float ul = length(U); U = ul > 0.02 ? U / ul : normalize(vec3(1.0, 0.0, 0.0) - F * F.x); vec3 Rt = cross(F, U);
+      vSun = vec3(dot(sunW, Rt), dot(sunW, U), -dot(sunW, F)); vUp = vec3(Rt.y, U.y, -F.y);
+      vec3 q3 = Rt * o.x + U * o.y; vec4 mv = viewMatrix * vec4(P + q3, 1.0); vY = P.y + q3.y - ground; gl_Position = projectionMatrix * mv;
+      vFc = hazeAt(fogC, eye); vWx = vec3(0.0); vSh = 1.0; if (uWx[0].x > 0.5) { if (cloud < 0.5) vSh = 0.15 + 0.85 * wxShade(P); /* smoke under a storm cloud is out of the sun */ vec3 wd = eye; vWx = wxPath(cameraPosition, wd, cloud > 0.5 ? uWx[0].y : 1.0); }
       if (cloud > 0.5) vC.a *= 1.0 - uWx[0].y * smoothstep(0.9, 0.985, vWx.y); // from inside thick weather a cloud beyond it is gone, not a pale outline
-      if (cloud > 0.5) { float q = length(iP.xyz - cameraPosition) * uWx[${G.WX.S0 + 3}].w; vC.a *= exp(-min(q * q, 30.0)); if (vC.a < 0.004) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); } // from within a cloud the others are out of sight
+      if (cloud > 0.5) { float q = length(eye) * uWx[${G.WX.S0 + 3}].w; vC.a *= exp(-min(q * q, 30.0)); if (vC.a < 0.004) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); } // from within a cloud the others are out of sight
       if (cloud > 0.5 && iP.w > 1500.0) { vC.a *= smoothstep(0.3, 0.8, vD / iP.w); if (vC.a < 0.01 || vWx.y > 0.975) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); // storm clouds thin out as you enter them: the haze takes over
-        for (int i = 0; i < 6; i++) { if (float(i) >= uWx[0].x) break; vec4 A = uWx[1 + i * 3]; float fl = uWx[3 + i * 3].w; if (fl > 0.0) { vec2 q = (iP.xz - A.xy) / A.z; vC.rgb += vec3(0.3, 0.34, 0.44) * fl * max(0.0, 1.0 - dot(q, q) * 0.8); } } }
+        for (int i = 0; i < 6; i++) { if (float(i) >= uWx[0].x) break; vec4 A = uWx[1 + i * 3]; float fl = uWx[3 + i * 3].w; if (fl > 0.0) { vec2 q = (P.xz - A.xy) / A.z; vC.rgb += vec3(0.3, 0.34, 0.44) * fl * max(0.0, 1.0 - dot(q, q) * 0.8); } } }
       #include <logdepthbuf_vertex>
     }`;
   const FS = `#include <common>
     #include <logdepthbuf_pars_fragment>
-    uniform sampler2D map; uniform vec3 sunV; uniform vec3 upV; uniform float fogD; uniform float cloud;
+    uniform sampler2D map; varying vec3 vSun; varying vec3 vUp; uniform float fogD; uniform float cloud;
     varying vec2 vQ; varying vec2 vT; varying vec4 vC; varying vec3 vM; varying vec2 vRot; varying float vY; varying float vD; varying vec3 vWx; varying float vSh; varying vec3 vFc;
     vec3 ramp(float t){ // colour of burning gas by temperature: dull red, orange, yellow, white
       return vec3(3.4, 0.55, 0.06) * smoothstep(0.1, 0.5, t) + vec3(3.4, 1.9, 0.32) * smoothstep(0.42, 0.85, t) + vec3(5.0, 4.4, 3.0) * smoothstep(0.95, 1.75, t); }
@@ -53,9 +56,9 @@
       float a = vC.a * dens * smoothstep(0.4, 4.0, vD) * smoothstep(-0.04, 0.16, vY / max(vM.z, 1.0));
       if (a < 0.003) discard;
       vec2 s = (t.gb - 0.5) * 2.0 + vQ * 0.55; s = vec2(s.x * vRot.x - s.y * vRot.y, s.x * vRot.y + s.y * vRot.x);
-      vec3 n = normalize(vec3(s, 0.75)); float l = dot(n, sunV), w = clamp(l * 0.6 + 0.4, 0.0, 1.0), sky = 0.5 + 0.5 * dot(n, upV);
+      vec3 n = normalize(vec3(s, 0.75)); float l = dot(n, vSun), w = clamp(l * 0.6 + 0.4, 0.0, 1.0), sky = 0.5 + 0.5 * dot(n, vUp);
       vec3 sl = uWx[${G.WX.S0 + 4}].rgb, lit = sl * vec3(1.25, 1.14, 0.98) * w * w * 1.15 + uWx[${G.WX.S0 + 3}].rgb * mix(vec3(0.17, 0.17, 0.18), vec3(0.34, 0.42, 0.55), sky) * mix(1.0, 1.25, cloud);
-      lit += sl * vec3(1.0, 0.9, 0.7) * pow(max(-sunV.z, 0.0), 3.0) * (1.0 - dens) * 0.6;   // thin edges light up against the sun
+      lit += sl * vec3(1.0, 0.9, 0.7) * pow(max(-vSun.z, 0.0), 3.0) * (1.0 - dens) * 0.6;   // thin edges light up against the sun
       lit *= vSh;
       if (heat < -0.1 && heat > -0.5) lit = max(lit, vFc * vSh); // vapour scatters the light around it, so it is never darker than the haze
       vec3 c = vC.rgb * lit * mix(1.0, 0.72 + 0.4 * t.a, 1.0 - cloud); float ff = 1.0 - exp(-vD * vD * fogD * fogD); c = mix(c, vFc, ff); if (vWx.y > 0.0) c = wxMix(c, vFc, vWx, 1.0); c *= a;
@@ -123,7 +126,7 @@
       [A.iP, A.iC, A.iM].forEach((a) => { a.clearUpdateRanges(); a.addUpdateRange(0, m * 4); a.needsUpdate = true; });
     }
   }
-  const SG = { value: 0 }, SU = { sunV: { value: new T.Vector3(0, 1, 0) }, upV: { value: new T.Vector3(0, 1, 0) }, fogC: { value: new T.Color(0xa9c3dc) }, fogD: { value: 0 }, uWx: G.WX.u };
+  const SG = { value: 0 }, SU = { sunW: { value: new T.Vector3(0, 1, 0) }, drift: { value: new T.Vector3() }, fogC: { value: new T.Color(0xa9c3dc) }, fogD: { value: 0 }, uWx: G.WX.u };
   G.spriteMat = (tex, cloud) => new T.ShaderMaterial({ uniforms: Object.assign({ map: { value: tex }, cloud: { value: cloud }, ground: cloud ? { value: -1e6 } : SG }, SU), vertexShader: VS, fragmentShader: FS, transparent: true, depthWrite: false, premultipliedAlpha: true, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor });
 
   function chunkGeo() { // a broken lump rather than a neat cube
@@ -220,22 +223,28 @@
           D.push([cx + Math.cos(a) * q * sp, cy + hgt * sp * 0.62 + sz * 0.16, cz + Math.sin(a) * q * sp * el, sz, sh, sh, sh, 0.62 + 0.3 * (1 - q), r() * 6.283, r() * 0.999, 0, 0.12 + 0.3 * q]);
         }
       }
-      this.cl0 = D; this.cl = D.slice(); const g = quadGeo(D.length + G.WX.MAX * G.WX.PUFFS); this.cloudMat = G.spriteMat(tex, 1); const m = this.cloudMesh = new T.Mesh(g, this.cloudMat); g.instanceCount = D.length; m.frustumCulled = false; m.renderOrder = 4; this.scene.add(m); this.clT = 0; this._sortClouds(new T.Vector3());
+      this.cl0 = D; this.cl = D.slice(); const g = quadGeo(D.length + G.WX.MAX * G.WX.PUFFS); g.setAttribute('iR', new T.InstancedBufferAttribute(new Float32Array(g.attributes.iP.array.length), 4).setUsage(T.DynamicDrawUsage)); this.cloudMat = G.spriteMat(tex, 1); const m = this.cloudMesh = new T.Mesh(g, this.cloudMat); g.instanceCount = D.length; m.frustumCulled = false; m.renderOrder = 4; this.scene.add(m); this.clT = 0; this._sortClouds(new T.Vector3());
     }
     _sortClouds(cam) {
       const W = G.game.weather, D = this.cl; // storm clouds join the same batch and move with their storm
       if (W && (W.version !== this.clV || W.active)) { this.clV = W.version; D.length = 0; for (let i = 0; i < this.cl0.length; i++) D.push(this.cl0[i]);
         W.cells.forEach((c) => { if (!c.puffs) return; const dx = cam.x - c.x, dz = cam.z - c.z, l = Math.hypot(dx, dz) || 1, back = c.k === 2 && l > c.R * 1.6 && cam.y < c.top - 1500; // seen from the side and not too near, the far half of a storm is hidden behind the near half
-          c.puffs.forEach((p) => back && p[1] < c.top - 2200 && (p[0] * dx + p[2] * dz) / l < -0.1 * c.R && Math.abs(p[0] * dz - p[2] * dx) / l < 0.72 * c.R || D.push([c.x + p[0], p[1], c.z + p[2], p[3], p[4], p[5], p[6], p[7] * c.fade, p[8], p[9], 0, p[10], 0])); }); }
+          c.puffs.forEach((p) => back && p[1] < c.top - 2200 && (p[0] * dx + p[2] * dz) / l < -0.1 * c.R && Math.abs(p[0] * dz - p[2] * dx) / l < 0.72 * c.R || D.push(Object.assign([c.x + p[0], p[1], c.z + p[2], p[3], p[4], p[5], p[6], p[7] * c.fade, p[8], p[9], 0, p[10], 0], { own: p }))); }); }
       this.cloudMesh.geometry.instanceCount = D.length; D.forEach((c) => { c[12] = (c[0] - cam.x) * (c[0] - cam.x) + (c[1] - cam.y) * (c[1] - cam.y) + (c[2] - cam.z) * (c[2] - cam.z); }); D.sort((a, b) => b[12] - a[12]);
-      const A = this.cloudMesh.geometry.attributes, P = A.iP.array, C = A.iC.array, M = A.iM.array;
+      const A = this.cloudMesh.geometry.attributes, P = A.iP.array, C = A.iC.array, M = A.iM.array, R = A.iR.array; if (W) this.clN = W.now;
+      // each puff's own "up": kept square to the line of sight. Correcting it here does not change the picture, and a puff passing overhead never spins round
+      for (let i = 0; i < D.length; i++) {
+        const c = D[i], o = c.own || c, u = o.up || (o.up = [0, 1, 0]), l = Math.sqrt(c[12]) || 1, x = (c[0] - cam.x) / l, y = (c[1] - cam.y) / l, z = (c[2] - cam.z) / l; let d = u[0] * x + u[1] * y + u[2] * z, a = u[0] - x * d, b = u[1] - y * d, e = u[2] - z * d, n = Math.hypot(a, b, e);
+        if (n < 0.05) { d = x; a = 1 - x * d; b = -y * d; e = -z * d; n = Math.hypot(a, b, e) || 1; } u[0] = a / n; u[1] = b / n; u[2] = e / n; R[i * 4] = u[0]; R[i * 4 + 1] = u[1]; R[i * 4 + 2] = u[2]; R[i * 4 + 3] = c.own ? 1 : 0;
+      }
       for (let i = 0; i < D.length; i++) for (let k = 0; k < 4; k++) { P[i * 4 + k] = D[i][k]; C[i * 4 + k] = D[i][4 + k]; M[i * 4 + k] = D[i][8 + k]; }
-      A.iP.needsUpdate = A.iC.needsUpdate = A.iM.needsUpdate = true;
+      A.iR.needsUpdate = A.iP.needsUpdate = A.iC.needsUpdate = A.iM.needsUpdate = true;
     }
 
     setView(h, cam, fog, floor) {
       FLOOR = SG.value = floor;
-      this.px = 2 * Math.tan(cam.fov * Math.PI / 360) / h; SU.sunV.value.copy(G.SUN).transformDirection(cam.matrixWorldInverse); SU.upV.value.set(0, 1, 0).transformDirection(cam.matrixWorldInverse); SU.fogC.value.copy(G.Sky.U.uFogA.value); SU.fogD.value = fog.density;
+      this.px = 2 * Math.tan(cam.fov * Math.PI / 360) / h; SU.sunW.value.copy(G.SUN); const W = G.game.weather; if (W) SU.drift.value.copy(W.amb).multiplyScalar(1.5 * (W.now - (this.clN || 0))); // storm puffs ride with their storm between two sorts
+      SU.fogC.value.copy(G.Sky.U.uFogA.value); SU.fogD.value = fog.density;
       this.sprites.draw(cam.position);
     }
 
