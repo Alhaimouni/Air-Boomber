@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Air Boomber by Haimouni — Flight Simulator</title>
-<link rel="stylesheet" href="css/style.css?v=74">
-<link rel="stylesheet" href="css/story.css?v=74">
+<link rel="stylesheet" href="css/style.css?v=75">
+<link rel="stylesheet" href="css/story.css?v=75">
 </head>
 <body>
 <canvas id="gl"></canvas>
@@ -32,7 +32,7 @@
   </nav>
 
   <div id="modes" class="v-modes" role="group" aria-label="Game mode">
-    <button class="mode item" data-mode="free"><b>Free flight</b><span>Fly anywhere. No objectives, no clock.</span></button>
+    <button class="mode item" data-mode="free"><b>Free flight</b><span>Fly anywhere. Side quests and short jobs if you want them.</span></button>
     <button class="mode item" data-mode="mission"><b>Strike mission</b><span>Destroy a city's defences, then land.</span></button>
     <button class="mode item" data-mode="landing"><b>Landing challenge</b><span>Fly the approach. Your touchdown is graded.</span></button>
   </div>
@@ -155,7 +155,7 @@
     <div class="keys"><h3>Weapons</h3><table><tr><td>Space</td><td>Drop a bomb</td></tr><tr><td>X</td><td>Switch weapon</td></tr><tr><td>C</td><td>Flares</td></tr></table></div>
     <div class="keys"><h3>View</h3><table><tr><td>V</td><td>Cockpit or outside view</td></tr><tr><td>Mouse</td><td>Look around; wheel zooms</td></tr><tr><td>Right-click</td><td>Look ahead again</td></tr><tr><td>J</td><td>Cockpit: flight data overlay</td></tr><tr><td>N</td><td>Map range</td></tr></table></div>
     <div class="keys"><h3>Lights</h3><table><tr><td>L</td><td>All on or off</td></tr><tr><td>1</td><td>Navigation</td></tr><tr><td>2</td><td>Beacon and strobes</td></tr><tr><td>3</td><td>Landing</td></tr><tr><td>4</td><td>Formation or logo</td></tr></table></div>
-    <div class="keys"><h3>Game</h3><table><tr><td>P, Esc</td><td>Pause</td></tr><tr><td>R</td><td>Restart</td></tr><tr><td>M</td><td>Sound</td></tr><tr><td>H</td><td>Short help</td></tr><tr><td>Enter</td><td>Stopped on the ground: get out</td></tr></table></div>
+    <div class="keys"><h3>Game</h3><table><tr><td>P, Esc</td><td>Pause</td></tr><tr><td>R</td><td>Restart</td></tr><tr><td>M</td><td>Sound</td></tr><tr><td>H</td><td>Short help</td></tr><tr><td>Enter</td><td>Take a job in the air; get out when stopped</td></tr></table></div>
     <div class="keys"><h3>Moon rocket</h3><table><tr><td>T</td><td>Launch, autopilot, park it, fly home</td></tr><tr><td>W A S D</td><td>Fly or park it yourself</td></tr><tr><td>Q / E</td><td>Roll</td></tr><tr><td>Shift / Z</td><td>Engine, or up / down when parking</td></tr><tr><td>V</td><td>Landing camera</td></tr></table></div>
     <div class="keys"><h3>On foot</h3><table><tr><td>W A S D</td><td>Walk</td></tr><tr><td>Shift / Space</td><td>Run / jump</td></tr><tr><td>V</td><td>Eyes or over the shoulder</td></tr><tr><td>E</td><td>Get into an aircraft or the car</td></tr></table></div>
     <div class="keys"><h3>In the car</h3><table><tr><td>W / S</td><td>Drive / brake and reverse</td></tr><tr><td>A / D</td><td>Steer</td></tr><tr><td>Space</td><td>Handbrake</td></tr><tr><td>L / F</td><td>Headlights / horn</td></tr><tr><td>E</td><td>Get out</td></tr></table></div>
@@ -178,46 +178,47 @@
   <button id="padClose" class="primary">Done</button>
 </div></div>
 
-<script src="lib/three.min.js?v=74"></script>
-<script src="js/data.js?v=74"></script>
-<script src="js/physics.js?v=74"></script>
-<script src="js/rocket.js?v=74"></script>
-<script src="js/weather.js?v=74"></script>
-<script src="js/sky.js?v=74"></script>
-<script src="js/airframe.js?v=74"></script>
-<script src="js/exhaust.js?v=74"></script>
-<script src="js/fleet.js?v=74"></script>
-<script src="js/skin.js?v=74"></script>
-<script src="js/pilot.js?v=74"></script>
-<script src="js/cockpit.js?v=74"></script>
-<script src="js/lights.js?v=74"></script>
-<script src="js/models.js?v=74"></script>
-<script src="js/render.js?v=74"></script>
-<script src="js/hangar.js?v=74"></script>
-<script src="js/terrain.js?v=74"></script>
-<script src="js/world.js?v=74"></script>
-<script src="js/lands.js?v=74"></script>
-<script src="js/moon.js?v=74"></script>
-<script src="js/city.js?v=74"></script>
-<script src="js/devhouse.js?v=74"></script>
-<script src="js/home.js?v=74"></script>
-<script src="js/peopledata.js?v=74"></script>
-<script src="js/people.js?v=74"></script>
-<script src="js/laguna.js?v=74"></script>
-<script src="js/car.js?v=74"></script>
-<script src="js/laptop.js?v=74"></script>
-<script src="js/family.js?v=74"></script>
-<script src="js/walk.js?v=74"></script>
-<script src="js/shatter.js?v=74"></script>
-<script src="js/effects.js?v=74"></script>
-<script src="js/audio.js?v=74"></script>
-<script src="js/hud.js?v=74"></script>
-<script src="js/spaceview.js?v=74"></script>
-<script src="js/joystick.js?v=74"></script>
-<script src="js/cinema.js?v=74"></script>
-<script src="js/storydata.js?v=74"></script>
-<script src="js/story.js?v=74"></script>
-<script src="js/menu.js?v=74"></script>
-<script src="js/game.js?v=74"></script>
+<script src="lib/three.min.js?v=75"></script>
+<script src="js/data.js?v=75"></script>
+<script src="js/physics.js?v=75"></script>
+<script src="js/rocket.js?v=75"></script>
+<script src="js/weather.js?v=75"></script>
+<script src="js/sky.js?v=75"></script>
+<script src="js/airframe.js?v=75"></script>
+<script src="js/exhaust.js?v=75"></script>
+<script src="js/fleet.js?v=75"></script>
+<script src="js/skin.js?v=75"></script>
+<script src="js/pilot.js?v=75"></script>
+<script src="js/cockpit.js?v=75"></script>
+<script src="js/lights.js?v=75"></script>
+<script src="js/models.js?v=75"></script>
+<script src="js/render.js?v=75"></script>
+<script src="js/hangar.js?v=75"></script>
+<script src="js/terrain.js?v=75"></script>
+<script src="js/world.js?v=75"></script>
+<script src="js/lands.js?v=75"></script>
+<script src="js/moon.js?v=75"></script>
+<script src="js/city.js?v=75"></script>
+<script src="js/devhouse.js?v=75"></script>
+<script src="js/home.js?v=75"></script>
+<script src="js/peopledata.js?v=75"></script>
+<script src="js/people.js?v=75"></script>
+<script src="js/laguna.js?v=75"></script>
+<script src="js/car.js?v=75"></script>
+<script src="js/laptop.js?v=75"></script>
+<script src="js/family.js?v=75"></script>
+<script src="js/walk.js?v=75"></script>
+<script src="js/shatter.js?v=75"></script>
+<script src="js/effects.js?v=75"></script>
+<script src="js/audio.js?v=75"></script>
+<script src="js/hud.js?v=75"></script>
+<script src="js/spaceview.js?v=75"></script>
+<script src="js/joystick.js?v=75"></script>
+<script src="js/cinema.js?v=75"></script>
+<script src="js/storydata.js?v=75"></script>
+<script src="js/story.js?v=75"></script>
+<script src="js/jobs.js?v=75"></script>
+<script src="js/menu.js?v=75"></script>
+<script src="js/game.js?v=75"></script>
 </body>
 </html>

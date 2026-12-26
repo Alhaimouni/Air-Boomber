@@ -1097,7 +1097,13 @@
       const y = (p) => Math.max(p.y, SEA + 5) + 2.6;
       (this.roadPaths || []).forEach((pts) => { const ph = [r(), r()]; for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1]; if (blocked(a) || blocked(b)) continue; const l = Math.hypot(b.x - a.x, b.z - a.z) || 1, nx = -(b.z - a.z) / l * 6, nz = (b.x - a.x) / l * 6;
         if (i % 3 < 2) Q.push([a.x + nx, y(a), a.z + nz, 1, 0.95, 0.82, 1, 0, [b.x + nx, y(b), b.z + nz], ph[0]]); if (i % 4) Q.push([b.x - nx, y(b), b.z - nz, 1, 0.95, 0.82, 1, 0, [a.x - nx, y(a), a.z - nz], ph[1]]); } });
-      this.lampMesh = G.Sky.makeLamps(Q); this.scene.add(this.lampMesh); this.lamps = null;
+      this.lampMesh = G.Sky.makeLamps(Q); this.scene.add(this.lampMesh); this.lamps = null; this._papi();
+    }
+    // height lights (PAPI) on the left of both ends of every runway, level with the touchdown zone
+    _papi() {
+      const L = [], box = new T.BoxGeometry(1.5, 0.7, 1.9), M = new T.Matrix4(), boxes = new T.InstancedMesh(box, new T.MeshLambertMaterial({ color: 0xd8641e }), AIRPORTS.length * 8);
+      AIRPORTS.forEach((a) => { [1, -1].forEach((s) => G.Sky.PAPI.forEach((deg, i) => { const x = a.x - s * (41 + i * 9), z = a.z + s * 1450; boxes.setMatrixAt(L.length, M.makeTranslation(x, 0.45, z)); L.push([x, 1, z + s * 1.2, deg, -s, s, i]); })); });
+      boxes.frustumCulled = false; this.scene.add(boxes); this.papi = G.Sky.makePapi(L, this.lampMesh.material); this.scene.add(this.papi);
     }
 
     // ground kept clear of trees and farms: airports, the space center, roads and their verges

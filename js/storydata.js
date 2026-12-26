@@ -43,7 +43,7 @@
       },
       { // 2
         name: 'Lights out', time: 9.5, plane: 'f16', from: 0, weather: 'clear', level: 1, reward: 90000,
-        about: 'Corvessa\'s own missiles hold the city hostage. Knock out the batteries round it and reopen its sky.',
+        about: 'Corvessa\'s own missiles hold the city hostage. Knock out the batteries, then bring Rook home in one piece.',
         bonus: [['hull', 60, 'Finish with the hull at 60% or better'], ['time', 600, 'Finish in under 10 minutes']],
         intro: [
           { d: 6, music: 'tense', look: 'cold', cam: ['pan', [-4300, 260, -4200], [-3600, 330, -4300], [0, 200, -9500], [0, 200, -9500], 40, 36], card: card(2, 'Lights out', 'Corvessa. Nine million people under a closed sky.') },
@@ -54,12 +54,12 @@
           { type: 'takeoff', text: 'Take off', hint: 'Full throttle, then pull back at 150 kt.', wing: 'f16' },
           { type: 'destroy', city: 'Corvessa', n: 3, text: 'Destroy the missile sites', hint: 'Fly over a red marker and press Space at RELEASE. X changes the bomb.', music: 'action', kill: true,
             radio: [['ROOK', 'Red markers are the batteries. Wait for the word RELEASE, then let go.']], mid: [['ROOK', 'Good hit! The others are awake now.'], ['OWEIS', 'It is learning how you fly. Change your height.']], done: [['HADDAD', 'Corvessa is free. There are people cheering on the roofs.']] },
-          { type: 'land', at: [1], text: 'Land at Dunmarrow AB', hint: 'Dunmarrow lies 27 km to the west.', music: 'calm',
-            radio: [['STRAKE', 'Kestrel. I remember you. You always pulled too hard and stayed too long.'], ['HADDAD', 'Ignore him. Divert to Dunmarrow. Our own field is on his list now.']] }
+          { type: 'escort', id: 'f16', to: [-27000, 5000], secs: 55, dist: 900, site: 'Corvessa', text: 'Bring Rook home', hint: 'Rook is hit and slow. Stay within 900 m of the smoke. Missiles will come for you instead: flares with C.', music: 'tense',
+            radio: [['ROOK', 'Something hit me on the way out. I have half an engine and no flares.'], ['HADDAD', 'Kestrel, stay beside Rook. Let the missiles see you first.']], mid: [['ROOK', 'Still flying. Do not go anywhere, please.'], ['STRAKE', 'Kestrel. I remember you. You always pulled too hard and stayed too long.']], done: [['ROOK', 'I can see Dunmarrow. I can make it from here. I owe you one.']] }
         ],
         outro: [
           { d: 6, music: 'calm', look: 'warm', cam: ['pan', [-5200, 420, -3600], [-4300, 560, -3000], [0, 160, -9500], [0, 200, -9500], 46, 40], act: [{ key: 'a', id: 'a320', from: [-4100, 560, -5000], to: [-2600, 700, -4600] }], say: [['NARR', 'That evening the first airliner in three days came in over Corvessa.']] },
-          { d: 5, cam: ['on', 'me', [-13, 3, 15], [-10, 2.4, 11], 42], say: [['OWEIS', 'One city. He still holds seven. We must learn where he is speaking from.']] }
+          { d: 5, hideMe: true, cam: ['on', 'm', [-22, 5, 26], [-16, 4, 20], 42], act: [{ key: 'm', id: 'f16', from: off(0, 0, 0), to: off(-900, 40, 300), bank: 0.12, bank1: -0.05, trail: true }], say: [['OWEIS', 'One city. He still holds seven. We must learn where he is speaking from.']] }
         ]
       },
       { // 3
@@ -76,10 +76,12 @@
             radio: [['HADDAD', 'Radio quiet from here. Hug the ground.']] },
           { type: 'photo', text: 'Photograph the relays', hint: 'Fly past each mast, close and low. The camera fires by itself.', under: 350, r: 620, pts: [[-39300, 90, -26500], [-38700, 90, -34300]],
             radio: [['OWEIS', 'First mast ahead, just west of the city.']], mid: [['OWEIS', 'Beautiful. I can read the plate on the dish. One more.']], done: [['OWEIS', 'I have it! The signal goes south, into the desert. Get out of there.']] },
-          { type: 'evade', text: 'Get away', secs: 30, hint: 'They have seen you. Flares with C, full throttle.', site: 'Brackhollow', music: 'action', radio: [['STRAKE', 'There you are, little bird. Smile for my camera.']], done: [['HADDAD', 'You are clear. Climb over the ridge and land at Northpoint.']] },
-          { type: 'land', at: [2, 3], text: 'Land at Northpoint', hint: 'Cross the mountains to the east, 30 km.', music: 'calm' }
+          { type: 'evade', text: 'Get away', secs: 30, hint: 'They have seen you. Flares with C, full throttle.', site: 'Brackhollow', music: 'action', radio: [['STRAKE', 'There you are, little bird. Smile for my camera.']], done: [['HADDAD', 'You are clear. Now get over the mountains before they wake up the rest.']] },
+          { type: 'gates', text: 'Escape through the mountain pass', hint: 'Over the ridge to the east, gate by gate. Climb early, then dive down the far side.', r: 230, music: 'action', site: 'Brackhollow', shots: [6],
+            pts: [[-32500, 320, -34500], [-27500, 420, -33500], [-24000, 1260, -33500], [-21500, 1900, -34000], [-19000, 1080, -34000], [-14500, 380, -35700]],
+            radio: [['HADDAD', 'The runway at Northpoint is dark. Come over the pass, low, so nobody can follow you.']], mid: [['HADDAD', 'Good. Now the climb.'], ['OWEIS', 'I am reading the pictures while you fly. Please do not shake them.'], ['HADDAD', 'That is the top. Down the other side, quickly.']], done: [['HADDAD', 'Nobody behind you. Well flown, Kestrel.']] }
         ],
-        outro: [{ d: 7, music: 'dark', cam: ['on', 'me', [14, 4, -18], [10, 3, -12], 42], say: [['OWEIS', 'South, past Qasmira. There is nothing on the map there. That is how I know it is him.'], ['HADDAD', 'It has to wait. Strake just turned his radars on the hospital at Northpoint.']] }]
+        outro: [{ d: 7, music: 'dark', hideMe: true, cam: ['on', 'm', [24, 7, -30], [18, 5, -22], 42], act: [{ key: 'm', id: 'f35', from: off(0, 0, 0), to: off(1300, 30, -120), bank: 0.12, bank1: -0.05, trail: true }], say: [['OWEIS', 'South, past Qasmira. There is nothing on the map there. That is how I know it is him.'], ['HADDAD', 'It has to wait. Strake just turned his radars on the hospital at Northpoint.']] }]
       },
       { // 4
         name: 'Mercy flight', time: 14, plane: 'a320', from: 2, weather: 'storm', toward: 'Dunmarrow', level: 1, reward: 130000,
@@ -124,14 +126,14 @@
         ],
         steps: [
           { type: 'chase', text: 'Stay behind Strake', secs: 40, dist: 1700, hint: 'Keep him ahead of you, within 1.7 km. Full throttle to close, B to slow.', music: 'action', radio: [['STRAKE', 'Too hard on the stick. Still.']], mid: [['STRAKE', 'They gave the sky to a machine, Kestrel. I only took back what was ours.'], ['ROOK', 'He is talking because he is worried. Stay on him!']], done: [['OWEIS', 'I have the codes. I have all of them!']] },
-          { type: 'evade', text: 'Break away', secs: 34, site: 'Rashadun', hint: 'He has called the batteries. Flares with C.', music: 'action', radio: [['STRAKE', 'Lesson over. Every battery in Rashadun is looking at you now.']], done: [['HADDAD', 'Our people on the ground opened Rashadun Intl for you. Get down.']] },
-          { type: 'land', at: [6, 5], text: 'Land at Rashadun Intl', hint: 'Qasmira Intl will do as well.', music: 'calm' }
+          { type: 'evade', text: 'Break away', secs: 34, site: 'Rashadun', hint: 'He has called the batteries. Flares with C.', music: 'action', radio: [['STRAKE', 'Lesson over. Every battery in Rashadun is looking at you now.']], done: [['HADDAD', 'Our people on the ground opened Rashadun Intl for you.']] },
+          { type: 'land', at: [6, 5], limp: 0.5, text: 'Land with a damaged engine', hint: 'Half power and no afterburner. Keep your height as long as you can; near the runway the engine may give up.', music: 'tense', radio: [['HADDAD', 'You are trailing smoke, Kestrel. One of those was too close.'], ['HADDAD', 'Rashadun Intl is the nearest. Height is your friend. Do not come down too early.']] }
         ],
         outro: [{ d: 7, music: 'tense', look: 'feed', cam: ['orbit', () => [CORE.x, 90, CORE.z], 760, 240, 0.3, 1, 46], say: [['OWEIS', 'There. The Core. I drew it as a lighthouse. He has made it a fortress.'], ['HADDAD', 'Then we take away its walls first. Zahrium guards the way in.']] }]
       },
       { // 7
         name: 'Heavy weather', time: 12.5, plane: 'b1', from: 5, weather: 'rain', toward: 'Zahrium', level: 3, reward: 240000,
-        about: 'Four batteries round Zahrium cover the road to the Core. Take the B-1B in low and break them all in one flight.',
+        about: 'Four batteries round Zahrium cover the road to the Core. Take the B-1B in low, break them all, and leave nobody behind.',
         bonus: [['hull', 40, 'Finish with the hull at 40% or better'], ['time', 720, 'Finish in under 12 minutes']],
         intro: [
           { d: 6, music: 'tense', look: 'cold', cam: ['on', 'me', [-50, 6, -44], [-38, 11, -34], 42], card: card(7, 'Heavy weather', 'Qasmira Intl. Bomb load: 84 + 24 + 24.') },
@@ -141,9 +143,9 @@
         steps: [
           { type: 'takeoff', text: 'Take off', hint: 'Full throttle for the afterburners. Rotate at 170 kt.', wing: 'typhoon' },
           { type: 'destroy', city: 'Zahrium', n: 4, text: 'Break the ring round Zahrium', hint: 'She turns wide. Line up early and drop several.', music: 'action', kill: true, radio: [['ROOK', 'Zahrium in sight. That is a lot of radar.']], mid: [['ROOK', 'One down!'], ['STRAKE', 'You would burn a city to save it?'], ['HADDAD', 'The batteries are outside the city, Colonel. We checked. You did not.'], ['ROOK', 'Missile on you! I am drawing it off!']], then: 'rook', done: [['ROOK', 'I am hit. Engine is gone. Kestrel, finish it for me.'], ['HADDAD', 'Rook has ejected. We see a parachute. We see a parachute!']] },
-          { type: 'land', at: [4, 5], text: 'Land at Zahrium Intl', hint: 'The field lies just west of the city.', music: 'sad', radio: [['HADDAD', 'Zahrium has opened its runway. They want to thank the one who did this.']] }
+          { type: 'find', at: [-14000, 44500], from: [-13000, 45600], secs: 20, text: 'Find Rook', hint: 'Look for red smoke in the desert west of the city. Fly over it below 500 m, then stay near.', music: 'sad', radio: [['HADDAD', 'The parachute came down west of Zahrium. The helicopter needs somebody to show it where.']], mid: [['ROOK', 'Is that you making all that noise? I am the one with the smoke.'], ['HADDAD', 'We have your position, Rook. Kestrel, stay near until the helicopter gets there.']], done: [['HADDAD', 'The helicopter has Rook. Both of you, come home.']] }
         ],
-        outro: [{ d: 8, music: 'sad', look: 'warm', cam: ['on', 'me', [44, 10, 40], [30, 7, 28], 42], say: [['HADDAD', 'They found him. Broken leg, terrible mood. He says you flew it like a bus.'], ['NARR', 'There was one flight left to make.']] }]
+        outro: [{ d: 8, music: 'sad', look: 'warm', hideMe: true, cam: ['on', 'm', [60, 14, 56], [46, 10, 42], 42], act: [{ key: 'm', id: 'b1', from: off(0, 0, 0), to: off(900, 60, 700), bank: 0.12, bank1: -0.05, trail: true }], say: [['HADDAD', 'Broken leg, terrible mood. The first thing Rook said was that you flew it like a bus.'], ['NARR', 'There was one flight left to make.']] }]
       },
       { // 8
         name: 'The last lantern', time: 17.3, plane: 'f22', from: 4, weather: 'storm', toward: 'Qasmira', level: 4, reward: 500000, prize: 'su57',

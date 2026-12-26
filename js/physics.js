@@ -20,6 +20,7 @@
       this.onGround = false; this.crashed = false; this.crashReason = '';
       this.alpha = 0; this.beta = 0; this.mach = 0; this.V = 0; this.ias = 0; this.nz = 1; this.qbar = 0;
       this.stalled = false; this.agl = 0; this.thrust = 0; this.health = 100; this.surface = 'paved';
+      this.power = 1; // 1: a healthy engine; the story can damage it
       this.brakeTemp = 15; this.decel = 0; this.flapOver = false; this.gearOver = false;
       this.vfe = spec.maxG > 5 ? 330 : 260; this.vle = spec.maxG > 5 ? 300 : 270; // flap / gear limit speeds, KIAS
       this.events = []; this.wind = new V3(); this.gustRoll = 0; this.wet = 0; // moving air, set by the weather
@@ -30,7 +31,7 @@
       _e.set(0, heading, 0, 'YXZ'); this.q.setFromEuler(_e);
       this.vel.set(0, 0, -speed).applyQuaternion(this.q);
       this.w.set(0, 0, 0);
-      this.crashed = false; this.health = 100; this.events.length = 0; this.brake = 0; this.brakeTemp = 15; this.decel = 0;
+      this.crashed = false; this.power = 1; this.health = 100; this.events.length = 0; this.brake = 0; this.brakeTemp = 15; this.decel = 0;
       if (speed > 0) {
         this.throttle = 0.7; this.rpm = 0.7; this.gear = 0; this.gearTarget = 0; this.flaps = 0; this.flapsTarget = 0; this.onGround = false;
       } else {
@@ -60,7 +61,7 @@
       const dryCmd = hasAB ? Math.min(this.throttle / 0.9, 1) : this.throttle;
       const dmg = this.health < 50 ? 0.55 : 1;
       this.rpm += clamp(dryCmd - this.rpm, -s.spool * dt, s.spool * dt * (0.4 + this.rpm));
-      const abCmd = hasAB && this.rpm > 0.93 ? clamp((this.throttle - 0.9) / 0.1, 0, 1) : 0;
+      const abCmd = hasAB && this.power > 0.95 && this.rpm > 0.93 ? clamp((this.throttle - 0.9) / 0.1, 0, 1) : 0;
       this.ab = cr(this.ab, abCmd, 2.5);
 
       const atm = G.atmosphere(this.pos.y);
@@ -116,7 +117,7 @@
       const ceilF = clamp((s.ceiling + 1500 - this.pos.y) / 1500, 0, 1);
       const dry = (0.03 + 0.97 * this.rpm) * s.thrustDry * lapse * Math.max(0.25, 1 + s.machThrust * mach);
       const abT = this.ab * (s.thrustAB - s.thrustDry) * lapse * (1 + 0.35 * mach);
-      const T = (dry + (hasAB ? abT : 0)) * ceilF * dmg;
+      const T = (dry + (hasAB ? abT : 0)) * ceilF * dmg * this.power;
       this.thrust = T;
 
       _F.set(0, -s.mass * g0, 0);
