@@ -296,19 +296,19 @@
     an225(s) {
       // a deep fuselage with a blunt drooped nose, a flat top line and an upswept tail; a high, strongly swept wing with anhedral and a kinked
       // trailing edge; six turbofans slung forward on pylons; a dihedral tailplane with a fin on each tip; gear in long blisters low on the sides
-      const { m, core } = begin(), b = paint(0xeef0f2, 0.36), b2 = paint(0xc9ced3, 0.4), blue = paint(0x1c4fa0, 0.38), yel = paint(0xf2c81e, 0.4);
+      const { m, core } = begin(), b = paint(0xeef0f2, 0.36), b2 = paint(0xc9ced3, 0.4), blue = paint(0x1c4fa0, 0.38), yel = paint(0xf2c81e, 0.4), frame = std(0x2b2f34, 0.2, 0.5);
       blue.userData.noPaint = yel.userData.noPaint = true;
       const wy = 3.25, an = 0.07, wyAt = (x) => wy - x * an, le = (x) => -14 + (x - 3) * 25 / 41.2, te = (x) => (x < 14 ? 2.0 + (x - 3) * 2.8 / 11 : 4.8 + (x - 14) * 10.4 / 30.2);
-      const hull = skin([[-42, 0.15, -0.7, -1.1], [-41.5, 1.0, 0.1, -1.9], [-40.6, 1.75, 0.95, -2.6], [-39.2, 2.4, 1.85, -3.1], [-37.2, 2.95, 2.75, -3.4], [-34.5, 3.22, 3.3, -3.5], [-31, 3.3, 3.5, -3.5], [8, 3.3, 3.5, -3.5], [16, 3.2, 3.5, -3.2], [23, 2.9, 3.48, -2.3], [30, 2.4, 3.4, -1.0], [36, 1.75, 3.25, 0.5], [40, 1.1, 3.1, 1.7], [42, 0.55, 2.95, 2.3]], b, { n: 2.5, seg: 48 }); core.add(hull);
-      [[8.5, 16, blue], [2, 7, yel]].forEach((q) => { both(m, patch(hull, -36.5, 24, q[0], q[1], q[2], { lift: 0.03, nz: 60, na: 4 })); });                                                         // blue-over-yellow cheat line
+      const hull = skin([[-42, 0.12, -1.0, -1.3, -1.15, 2, 2], [-41.85, 0.62, -0.5, -1.82, -1.15, 2, 2], [-41.5, 1.12, 0.05, -2.3, -1.12, 2, 2.05], [-40.9, 1.68, 0.68, -2.74, -1.08, 2, 2.15], [-40.1, 2.2, 1.34, -3.03, -1.0, 2, 2.3], [-39.4, 2.55, 1.92, -3.18, -0.95, 2, 2.4], [-38.6, 2.87, 2.72, -3.3, -0.9, 2, 2.55], [-37.8, 3.1, 3.3, -3.38, -0.85, 2.02, 2.65], [-36.8, 3.3, 3.68, -3.45, -0.8, 2.05, 2.8], [-35, 3.48, 3.95, -3.5, -0.75, 2.1, 2.95], [-32, 3.56, 4.05, -3.5, -0.7, 2.12, 3], [8, 3.56, 4.05, -3.5, -0.7, 2.12, 3], [16, 3.44, 4.04, -3.2, -0.45, 2.12, 2.8], [23, 3.08, 3.98, -2.3, 0.2, 2.15, 2.5], [30, 2.5, 3.85, -1.0, 1.0, 2.2, 2.3], [36, 1.8, 3.6, 0.5, 1.9, 2.2, 2.2], [40, 1.1, 3.3, 1.7, 2.5, 2.2, 2.2], [42, 0.55, 3.05, 2.3, 2.7, 2.2, 2.2]], b, { seg: 64 }); core.add(hull);
+      [[16.5, 23, blue], [11, 15, yel]].forEach((q) => { both(m, patch(hull, -36.5, 24, q[0], q[1], q[2], { lift: 0.03, nz: 60, na: 4 })); });                                                         // blue-over-yellow cheat line
       const W = [[3.0, -14], [44.2, 11.0], [44.2, 15.2], [14, 4.8], [3.0, 2.0]], pl = PL(0, wy, 0, -an);
       ctl(m, 1, W, 1.7, b, [{ e: 2, c: 2.1, taper: 0.4, segs: [[0.04, 0.46, 'flap', 0.6], [0.52, 0.96, 'ail', 0.35]] }, { e: 3, c: 3.2, taper: 0.12, segs: [[0.1, 0.96, 'flap', 0.6]] }, LE(1.1, [[0.05, 0.3, 'slat', 0.3], [0.33, 0.62, 'slat', 0.3], [0.65, 0.97, 'slat', 0.3]], 0.45)], pl, true, { plates: [[21, 3.3, 8, 1.5, 0.33, 0, 'spoilr'], [32, 7.1, 8, 1.3, 0.33, 0, 'spoilr']] });
-      core.add(skin([[-17.5, 2.2, 3.5, 3.1], [-14.5, 3.5, 4.35, 2.4], [-6, 3.8, 4.6, 2.2], [2, 3.5, 4.35, 2.4], [7, 2.2, 3.6, 3.1]], b, { n: 2.6 }));
+      core.add(skin([[-19, 0.6, 4.06, 3.8], [-16.5, 2.2, 4.35, 3.0], [-13.5, 3.6, 4.72, 2.3], [-6, 3.95, 4.9, 2.1], [2, 3.6, 4.72, 2.3], [7, 2.2, 4.35, 3.0], [11, 0.6, 4.04, 3.7]], b, { n: 2.5, seg: 44 }));
       [7.5, 17, 25.5, 34, 40.5].forEach((x) => both(m, at(skin([[-3.4, 0.05, 0.3, 0.1], [-1.4, 0.36, 0.42, -0.5], [1.6, 0.36, 0.36, -0.56], [3.8, 0.05, -0.05, -0.2]], b, { seg: 14 }), x, wyAt(x) - 0.42, te(x) - 1.7)));   // flap-track fairings
       const ty = 2.75, td = 0.1; ctl(m, 1, [[1.0, 30.6], [16.3, 36.6], [16.3, 41.4], [1.0, 40.6]], 0.95, b, [TE(1.6, [[0.08, 0.48, 'elevTE', 0.35], [0.52, 0.95, 'elevTE', 0.35]], 0.3)], PL(0, ty, 0, td), true);
       const fy = ty + 16.3 * td, Fp = [[35.2, -2.0], [38.6, 9.2], [42.0, 9.2], [42.8, -2.0]], fl = PL(16.2, fy, 0);
       ctl(m, 0, Fp, 0.75, b, [{ e: 2, c: 1.5, taper: 0.15, segs: [[0.06, 0.5, 'rud', 0.4], [0.53, 0.94, 'rud', 0.4]] }], fl, true); both(m, at(skin([[34.4, 0.05, 0.15, -0.15], [36.4, 0.42, 0.5, -0.5], [41.4, 0.42, 0.45, -0.45], [43.6, 0.05, 0.1, -0.1]], b, { seg: 18 }), 16.2, fy, 0));
-      both(m, skin([[-13, 0.2, -2.6, -3.0], [-10, 1.0, -1.7, -3.5], [-6, 1.35, -1.5, -3.66], [10, 1.35, -1.5, -3.66], [14, 1.0, -1.7, -3.5], [18, 0.2, -2.6, -3.0]].map((r) => [r[0] + 1.5].concat(r.slice(1))), b, { x: 3.4, n: 2.6, seg: 24 }));
+      both(m, skin([[-15, 0.2, -2.4, -2.9], [-12, 1.0, -1.55, -3.5], [-7, 1.45, -1.25, -3.68], [10, 1.45, -1.25, -3.68], [15, 1.0, -1.55, -3.5], [20, 0.2, -2.3, -2.8]].map((r) => [r[0] + 1.5].concat(r.slice(1))), b, { x: 3.4, n: 2.6, seg: 24 }));
       const eng = [];
       [12.2, 20.8, 29.4].forEach((x) => {
         const y = wyAt(x) - 2.75, z = le(x) - 2.4, eg = new T.Group(); at(eg, x, y, z);
@@ -316,7 +316,16 @@
         eg.add(patch(nac.userData.out, -3.19, -2.95, 0, 360, M.lip, { lift: 0.012, na: 40, nz: 3 })); eg.add(patch(nac.userData.out, -2.3, -1.75, 0, 360, blue, { lift: 0.012, na: 40, nz: 3 })); eg.add(patch(nac.userData.out, -1.7, -1.45, 0, 360, yel, { lift: 0.012, na: 40, nz: 2 }));
         K.hotEnd(eg, 0, 0, 0, [-0.35, 1.36, 0.79, 1.225], [[-0.4, 1.0], [0.5, 0.96], [2.0, 0.84], [2.9, 0.62]], [[2.3, 0.36], [2.9, 0.31], [3.9, 0.03]]); eg.add(K.fin([[-1.9, 1.3], [1.2, 2.75], [6.2, 2.65], [2.4, 0.75]], 0.5, b)); both(m, eg); eng.push([x, y, z + 4.0], [-x, y, z + 4.0]);
       });
-      [[-39.75, -38.5, 40, 62], [-39.75, -38.5, 64, 88.7], [-39.75, -38.5, 91.3, 116], [-39.75, -38.5, 118, 140], [-38.42, -37.3, 22, 50], [-38.42, -37.3, 130, 158]].forEach((q) => { const w = patch(hull, q[0], q[1], q[2], q[3], M.window, { lift: 0.02 }); w.userData.fpHide = true; core.add(w); });
+      // the flight deck sits high above the nose: three big panes and a small one on each side, in dark frames
+      const pane = (z0, z1, a0, a1, mat, lift, o) => patch(hull, z0, z1, a0, a1, mat, Object.assign({ lift }, o || {}));
+      const PW = [[-39.36, -38.1, 66, 88.6, -39.44, -38.16], [-39.22, -38.02, 45, 63.6, -39.34, -38.08], [-38.95, -37.75, 28, 42.8, -39.2, -37.98], [-38.0, -37.1, 23.5, 36, -37.68, -37.0]];
+      PW.forEach((w) => { [1, 0].forEach((side) => { const g = 0.055, l = (e, a, c) => pane(w[0] - e, w[1] + e, side ? a : 180 - a, side ? c : 180 - c, e ? frame : M.window, e ? 0.012 : 0.026, { z0b: w[4] - e, z1b: w[5] + e }); [l(g, w[2] - 1.2, w[3] + 1.2), l(0, w[2], w[3])].forEach((x) => { x.userData.fpHide = true; core.add(x); }); }); });
+      // the seam of the nose door, which swings up in front of the flight deck, the edge of the radome, and the crew door
+      [0, 1].forEach((side) => { const A = (a) => (side ? 180 - a : a), seam = (z, zb, a0, a1, w) => m.add(patch(hull, z, z + w, A(a0), A(a1), frame, { lift: 0.008, z0b: zb, z1b: zb + w, na: 30, nz: 1 })); if (!K.full) return;
+        seam(-39.86, -39.78, 90, 58, 0.05); seam(-39.78, -36.6, 58, 20, 0.05); seam(-36.6, -33.9, 20, -50, 0.05); seam(-33.9, -33.6, -50, -90, 0.05); seam(-40.75, -40.75, 90, -90, 0.04); });
+      if (K.full) { [[-30.6, -29.7]].forEach((d) => { [[d[0], d[0] + 0.04], [d[1], d[1] + 0.04]].forEach((z) => m.add(patch(hull, z[0], z[1], 146, 171, frame, { lift: 0.01, nz: 1 }))); [[145.4, 146], [171, 171.6]].forEach((z) => m.add(patch(hull, d[0], d[1] + 0.04, z[0], z[1], frame, { lift: 0.01, na: 1 }))); });
+        for (let i = 0; i < 4; i++) both(m, patch(hull, -35.6 + i * 1.7, -35.28 + i * 1.7, 33.5, 38, M.window, { lift: 0.014, nz: 3, na: 3 }));
+        both(m, at(limb(new THREE.Vector3(2.62, 0.62, -39.2), new THREE.Vector3(2.95, 0.62, -39.75), 0.035, M.strut), 0, 0, 0)); [[-27, 0.5], [-21, 0.38]].forEach((z) => m.add(at(K.fin([[0, 0], [0.28, z[1]], [0.6, z[1]], [0.75, 0]], 0.05, b), 0, 4.03, z[0]))); }
       if (K.full) { markBody(m, hull, -24, 40, 13, 20, decal('text', 'MRIYA', '#1c4fa0')); markBody(m, hull, 14, 36, 8, 12, decal('text', 'UR-82060', '#1c4fa0')); [[7.3, blue, 1], [6.2, yel, 1]].forEach((q) => { const X = q[1]; mark(m, 0, Fp, 0.75, fl, q[0], 39.9, 1.0, 3.4, X, 1); mark(m, 0, Fp, 0.75, fl, q[0], 39.9, 1.0, 3.4, X, 1, { left: true }); }); }
       m.userData.engines = eng; m.userData.flames = [];
       return { m, gear: { nz: -33.5, mz: -5.5, tr: 4.0, r: 0.62, twin: true, main: 'in', nose: 'fwd', noseXs: [-1.0, 1.0], mainZs: [0, 2.0, 4.0, 6.0, 8.0, 10.0, 12.0], door: b } };
