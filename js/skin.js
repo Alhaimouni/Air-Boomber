@@ -57,6 +57,7 @@
     mig29: { how: 'cloud', c: [0xa3ada4, 0x76857b], k: 0.055, soft: 0.015, at: 0.5, under: 0xb4bfc2, line: -0.3 },
     su47: { how: 'cloud', c: [0x34383e, 0x2c3035], k: 0.03, soft: 0.1, at: 0.5, under: 0x363a40, line: -0.4 },
     su57: { how: 'pixel', c: [0x8297a8, 0x4e5f70], k: 0.06, soft: 0.01, at: 0.47, under: 0xa9bccb, line: -0.2 },
+    an225: { how: 'mriya', c: [0xeef0f2, 0xf0c21a, 0x1c4fa8], under: 0xa8b5d2, line: -9 },
     f22: { how: 'cloud', c: [0x8b939a, 0x6d757d], k: 0.045, soft: 0.09, at: 0.5, under: 0x8d959c, line: -0.3 },
     j20: { how: 'cloud', c: [0x5d656d, 0x4d555d], k: 0.05, soft: 0.05, at: 0.5, under: 0x6a727a, line: -0.35 },
     b1: { how: 'cloud', c: [0x5d646b, 0x4f565d], k: 0.02, soft: 0.08, at: 0.55, under: 0x5d646b, line: -0.5 }
@@ -69,6 +70,11 @@
     const soot = paint && o.ex && o.ex.length ? o.ex.length > 1 ? 2 : 1 : 0, cloud = (q) => `texture2D(tNz, ${q}).r`;
     const pat = !s ? '' : `vec2 sp = vSkn.xz * uSp.x + vec2(vSkn.y * uSp.x * 0.8, 0.37); vec3 sc;
       ${s.how === 'viper' ? 'float wob = (nA.g - 0.5) * 1.6, up = smoothstep(0.3, 0.42, vSup + wob * 0.12) * (1.0 - smoothstep(3.0, 3.3, vSkn.z + wob * 1.4)) * (1.0 - smoothstep(3.2, 3.45, abs(vSkn.x) + wob * 0.5)); sc = mix(uSc[1], uSc[0], up);'
+        : s.how === 'mriya' ? `// yellow over blue with white edges round the nose and along the body, bluish grey below them, following the belly up to the tail; the same sweep on the fins
+          sc = uSc[0]; float ax = abs(vSkn.x), zt = max(0.0, vSkn.z - 8.0), h = vSkn.y - 0.0052 * zt * zt - 0.32 * exp(-pow((vSkn.z + 35.0) / 5.0, 2.0)) + 0.45 * smoothstep(-30.0, -12.0, vSkn.z), e = max(fwidth(h), 0.004);
+          float yb = -1.42, yt = mix(-0.42, yb, smoothstep(-16.0, 16.0, vSkn.z)), bt = -1.52, bb = mix(-2.42, -2.0, smoothstep(-34.0, -10.0, vSkn.z)); if (ax < 5.4) {
+            sc = mix(sc, uSc[1], smoothstep(yb - e, yb + e, h) * (1.0 - smoothstep(yt - e, yt + e, h))); sc = mix(sc, uSc[2], smoothstep(bb - e, bb + e, h) * (1.0 - smoothstep(bt - e, bt + e, h))); sc = mix(sc, uSc[3], 1.0 - smoothstep(bb - 0.14 - e, bb - 0.14 + e, h)); }
+          else if (ax > 15.4 && ax < 17.0) { float q = (vSkn.z - 35.0) / 8.0, f = vSkn.y - (3.2 + 6.5 * q * q), g = max(fwidth(f), 0.004); sc = mix(sc, uSc[2], smoothstep(-g, g, f + 1.1 * q) * (1.0 - smoothstep(-g, g, f - 0.9 * q))); sc = mix(sc, uSc[1], smoothstep(-g, g, f + 1.9 * q) * (1.0 - smoothstep(-g, g, f + 1.25 * q))); }`
         : s.how === 'pixel' ? 'vec2 px = floor(vSkn.xz * 3.2) / 3.2 + vec2(floor(vSkn.y * 3.2) / 3.2 * 0.8, 0.0); float pn = texture2D(tNz, px * uSp.x + 0.37, -8.0).r; sc = mix(uSc[0], uSc[1], step(uSp.z, pn - smoothstep(3.5, 6.5, abs(vSkn.x)) * 0.22 + 0.06));'
         : `float pn = ${cloud('sp')}; sc = mix(uSc[0], uSc[1], smoothstep(uSp.z - uSp.y, uSp.z + uSp.y, pn));` + (s.how === 'cloud3' ? ` float pm = ${cloud('sp.yx + 0.41')}; sc = mix(sc, uSc[2], smoothstep(0.6 - uSp.y, 0.6 + uSp.y, pm));` : '')}
       float dn = 1.0 - smoothstep(uSp.w - 0.07, uSp.w + 0.07, vSup + (nA.g - 0.5) * 0.16); diffuseColor.rgb *= mix(sc, uSc[3], dn);`;
