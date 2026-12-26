@@ -267,6 +267,36 @@
     const m = new T.Points(g, mat); m.frustumCulled = false; m.renderOrder = 3; m.matrixAutoUpdate = false; return m;
   };
 
+  // PAPI: four lamps beside the runway, each white seen from above its own angle and red from below. On the 3 degree path two are
+  // white and two red. list: [x, y, z, angle in degrees, side (-1 or 1, away from the runway), facing (1: seen from +z), place in the row]
+  // `eye` is the aircraft, so the colours tell the height of the aircraft and not of the camera behind it.
+  Sky.PAPI = [3.5, 3.17, 2.83, 2.5];
+  Sky.makePapi = function (list, lamps) {
+    const n = list.length, P = new Float32Array(n * 3), S = new Float32Array(n * 4); list.forEach((q, i) => { P.set(q.slice(0, 3), i * 3); S.set([q[3] / 57.29578, q[4], q[5], q[6]], i * 4); });
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('set', new T.BufferAttribute(S, 4));
+    const u = lamps.uniforms, mat = new T.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, uniforms: { px: u.px, foc: u.foc, dens: u.dens, uWx: u.uWx, uWxT: u.uWxT, eye: { value: new T.Vector3() } },
+      vertexShader: `#include <common>
+        #include <logdepthbuf_pars_vertex>
+        attribute vec4 set; uniform float px; uniform float foc; uniform float dens; uniform vec3 eye; varying vec4 vC;
+        void main(){ vec3 p = position, e = eye - p; float lit = uWx[${G.WX.S0}].y, d0 = distance(p, cameraPosition);
+          p.x += set.y * set.w * (clamp(9.0 * px * d0 / foc, 9.0, 42.0) - 9.0); // far away the row is drawn wider, so that four lamps can still be told apart
+          float ahead = e.z * set.z, a = atan(e.y, max(length(e.xz), 1.0)) - set.x; vec3 c = mix(vec3(1.0, 0.035, 0.02), vec3(1.0, 0.97, 0.9), smoothstep(-0.0006, 0.0006, a));
+          vec4 mv = viewMatrix * vec4(p, 1.0); float d = length(mv.xyz), w = clamp(foc * 1.5 / d, 3.6 * px, 30.0 * px), x = dens * d * 0.6, f = exp(-x * x) * smoothstep(0.0, 60.0, ahead) * smoothstep(0.42, 0.62, ahead / max(length(e.xz), 1.0)) * (1.0 - smoothstep(9000.0, 13000.0, d));
+          if (uWx[0].x > 0.5) f *= 1.0 - wxGet(p - cameraPosition).y;
+          vC = vec4(c * mix(2.6, 4.0, lit), f); gl_PointSize = w; gl_Position = projectionMatrix * mv; if (f < 0.01) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+          #include <logdepthbuf_vertex>
+        }`,
+      fragmentShader: `#include <common>
+        #include <logdepthbuf_pars_fragment>
+        varying vec4 vC; void main(){
+          #include <logdepthbuf_fragment>
+          vec2 q = gl_PointCoord - 0.5; float r = dot(q, q) * 4.0; gl_FragColor = vec4(vC.rgb, vC.a * smoothstep(1.0, 0.45, r));
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }` });
+    const m = new T.Points(g, mat); m.frustumCulled = false; m.renderOrder = 4; m.matrixAutoUpdate = false; return m;
+  };
+
   // the pool of light an aircraft's landing lamps throw on the runway
   Sky.makeBeam = function () {
     const g = new T.PlaneGeometry(1, 1); g.rotateX(-Math.PI / 2);

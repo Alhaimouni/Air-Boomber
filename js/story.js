@@ -96,7 +96,7 @@
     },
     // begin the current step
     step() {
-      const s = S.s = S.c.steps[S.i], f = g.flight; S.p = 0; S.st = 0; S.midN = 0; S.meter = 0; S.air = false; this.clearProps(); g.landNav = null; g.hotCity = null; S.mark = null; S.targets = null; S.shots = 0;
+      const s = S.s = S.c.steps[S.i], f = g.flight; S.p = 0; S.st = 0; S.midN = 0; S.meter = 0; S.air = false; this.clearProps(); g.landNav = null; g.hotCity = null; S.mark = null; S.targets = null; S.shots = 0; f.power = s.limp || 1; S.quit = false; S.seenAt = 0;
       if (s.film && !s._run) { s._run = true; this.film(s.film, () => { this.step(); s._run = false; }); return; } s._run = false;
       radio.say(s.radio); music.play(s.music || (music.mood || 'calm')); if (s.wing) S.wingId = s.wing;
       const w = g.world;
@@ -107,11 +107,13 @@
       if (s.type === 'core') { buildCore(); core.up = false; g.hotCity = 'LANTERN'; S.targets = [{ x: D.core.x, z: D.core.z, get alive() { return !!core && core.alive; } }]; g.landNav = { phase: 'attack', targets: S.targets }; }
       if (s.type === 'sub') { const q = S.sub = g.subs[1]; q.alive = true; q.t = 70; q.m.rotation.set(0, 0, 0); }
       if (s.type === 'chase') { S.v = S.v || this.strake(); }
+      if (s.type === 'escort') { if (S.wing) S.wing.visible = false; S.wingId = null; S.v = S.v || this.hurtWing(s); }
+      if (s.type === 'find') { const q = G.Jobs.parachute(), y = w.groundHeight(s.at[0], s.at[1]); q.position.set(s.at[0], y, s.at[1]); S.props.push(put(q)); S.spot = q.position; }
       if (s.type === 'land') this.landMark();
       this.show();
     },
     next() {
-      const s = S.s, f = g.flight; radio.say(s.done); if (s.type === 'chase') this.dropStrake(); this.clearProps(); G.audio.cash();
+      const s = S.s, f = g.flight; radio.say(s.done); if (s.type === 'chase' || s.type === 'escort') this.dropStrake(); this.clearProps(); G.audio.cash();
       if (++S.i >= S.c.steps.length) return this.finish();
       _e.setFromQuaternion(f.q, 'YXZ'); sv.cp = { ch: S.n, i: S.i, x: Math.round(f.pos.x), y: Math.round(f.pos.y), z: Math.round(f.pos.z), h: +_e.y.toFixed(2), t: Math.round(S.t), al: S.alerts, b: S.bombs, hu: Math.round(S.hull) }; persist(); f.health = Math.min(100, f.health + 50); api.msg('Checkpoint saved', '');
       const go = () => this.step();
@@ -145,8 +147,8 @@
       S.c.steps.forEach((q, i) => {
         if (i < S.i) L.push('<span class="ok">✓ ' + q.text + '</span>'); else if (i > S.i) L.push('<span class="dim">○ ' + q.text + '</span>');
         else {
-          let x = ''; if (q.type === 'gates' || q.type === 'reach' || q.type === 'photo') x = q.pts.length > 1 ? ' ' + S.p + ' / ' + q.pts.length : ''; else if (q.type === 'destroy' || q.type === 'gens') x = ' ' + (S.targets.length - S.left) + ' / ' + S.targets.length; else if (q.type === 'evade') x = ' ' + Math.max(0, Math.ceil(q.secs - S.st)) + ' s'; else if (q.type === 'chase') x = ' ' + Math.floor(S.p / q.secs * 100) + '%'; else if (q.type === 'core') x = ' ' + Math.round((core ? Math.max(0, core.hp) : 0) / 4 * 100) + '% left';
-          L.push('<span class="now">▶ ' + q.text + x + '</span>'); if (q.under) L.push('<div class="meter"><i style="width:' + Math.round(S.meter * 100) + '%;background:' + (S.meter > 0.6 ? '#ff4b3a' : S.meter > 0.25 ? '#ffc341' : '#6dff8f') + '"></i></div>'); if (q.type === 'chase') L.push('<div class="meter"><i style="width:' + Math.min(100, S.p / q.secs * 100).toFixed(0) + '%"></i></div>'); if (q.hint) L.push('<span class="hint">' + G.units.text(q.hint) + '</span>');
+          let x = ''; if (q.type === 'gates' || q.type === 'reach' || q.type === 'photo') x = q.pts.length > 1 ? ' ' + S.p + ' / ' + q.pts.length : ''; else if (q.type === 'destroy' || q.type === 'gens') x = ' ' + (S.targets.length - S.left) + ' / ' + S.targets.length; else if (q.type === 'evade') x = ' ' + Math.max(0, Math.ceil(q.secs - S.st)) + ' s'; else if (q.type === 'chase' || q.type === 'escort' || (q.type === 'find' && S.seenAt)) x = ' ' + Math.floor(S.p / q.secs * 100) + '%'; else if (q.type === 'core') x = ' ' + Math.round((core ? Math.max(0, core.hp) : 0) / 4 * 100) + '% left';
+          L.push('<span class="now">▶ ' + q.text + x + '</span>'); if (q.under) L.push('<div class="meter"><i style="width:' + Math.round(S.meter * 100) + '%;background:' + (S.meter > 0.6 ? '#ff4b3a' : S.meter > 0.25 ? '#ffc341' : '#6dff8f') + '"></i></div>'); if (q.type === 'chase' || q.type === 'escort') L.push('<div class="meter"><i style="width:' + Math.min(100, S.p / q.secs * 100).toFixed(0) + '%"></i></div>'); if (q.hint) L.push('<span class="hint">' + G.units.text(q.hint) + '</span>');
         }
       });
       const b = S.c.bonus.map((q) => { const bad = q[0] === 'time' ? S.t > q[1] : q[0] === 'hull' ? S.hull < q[1] : q[0] === 'alerts' ? S.alerts > q[1] : q[0] === 'bombs' ? S.bombs > q[1] : false; return '<span class="' + (bad ? 'dim' : 'tm') + '">' + (bad ? '✗' : '★') + ' ' + q[2] + '</span>'; });
@@ -187,9 +189,13 @@
         const q = S.sub, d = hyp(q.m.position.x - f.pos.x, q.m.position.z - f.pos.z); if (q.alive) { if (!S.p) { q.t = 70; if (d < 5200) { S.p = 1; q.t = 86; this.mid(); } } const ld = g.impact && d < 6000 ? q.a + 7 / q.R * g.impactT : q.a; S.mark = { x: q.cx + Math.cos(ld) * q.R, y: G.SEA + 4, z: q.cz + Math.sin(ld) * q.R, // where it will be when a bomb released now comes down
  n: q.depth > 0.6 ? 'SUBMARINE, UNDER WATER' : 'SUBMARINE', c: '#ff8a3a', drop: q.depth <= 0.6 }; } else { this.killCam(q.m.position); return; }
       } else if (s.type === 'chase') ok = this.chase(dt);
+      else if (s.type === 'escort') ok = this.escort(dt);
+      else if (s.type === 'find') ok = this.find(dt);
       else if (s.type === 'land') {
         if (f.onGround && f.V < 3 && S.air) { const cv = w.onDeck(f.pos.x, f.pos.z), at = cv ? 'cv' : G.AIRPORTS.findIndex((a) => Math.abs(f.pos.x - a.x) < 700 && Math.abs(f.pos.z - a.z) < 1950); if (s.at.indexOf(at) >= 0) ok = true; else if (!S.wrong || S.t - S.wrong > 12) { S.wrong = S.t; api.msg('Wrong place. Land at the marker', 'bad'); } }
       }
+      if (s.shots && S.st > s.shots[S.shots]) { S.shots++; const q = this.site(s.site); if (q && q.alive && hyp(q.x - f.pos.x, q.z - f.pos.z) < 16000) api.launchMissile(q); }
+      if (s.limp) this.limp(s, f);
       if (ok) { this.next(); return; }
       if (Math.floor(S.t) !== S.shown || (s.under && Math.abs(S.meter - (S.mShown || 0)) > 0.04)) { S.mShown = S.meter; this.show(); }
     },
@@ -227,6 +233,33 @@
       const m = G.buildAircraft(G.aircraftById('su57'), { noCockpit: true, lights: true, paint: { scheme: 'custom', c1: '#15161a', c2: '#3a0e0e', pat: 'splinter' } }), f = g.flight; if (m.userData.gear) m.userData.gear.visible = false; g.scene.add(m);
       _a.set(0, 0, -1).applyQuaternion(f.q); _a.y = 0; _a.normalize(); return { m, pos: f.pos.clone().addScaledVector(_a, 1100).setY(Math.max(f.pos.y, g.world.groundHeight(f.pos.x, f.pos.z) + 500)), h: Math.atan2(-_a.x, -_a.z), i: 0, bank: 0, sp: 230, w: 0 };
     },
+    // Rook with a hit engine, trailing smoke and heading for the airfield; he waits when you are not there
+    hurtWing(s) {
+      const m = G.buildAircraft(G.aircraftById(s.id), { noCockpit: true, lights: true }), f = g.flight; if (m.userData.gear) m.userData.gear.visible = false; (m.userData.flames || []).forEach((q) => { q.visible = false; }); g.scene.add(m);
+      _a.set(0, 0, -1).applyQuaternion(f.q); _a.y = 0; _a.normalize(); return { m, pos: f.pos.clone().addScaledVector(_a, 900).setY(Math.max(f.pos.y, g.world.groundHeight(f.pos.x, f.pos.z) + 450)), h: Math.atan2(-_a.x, -_a.z), sp: 170, bank: 0, w: 0 };
+    },
+    escort(dt) {
+      const v = S.v, f = g.flight, s = S.s, d = v.pos.distanceTo(f.pos), dx = s.to[0] - v.pos.x, dz = s.to[1] - v.pos.z; let e = Math.atan2(-dx, -dz) - v.h; e = Math.atan2(Math.sin(e), Math.cos(e));
+      const wait = d > 2600 || hyp(dx, dz) < 4500, want = wait ? 0.075 : clamp(e * 0.5, -0.12, 0.12); v.w += (want - v.w) * Math.min(1, dt); v.h += v.w * dt; v.sp += (clamp(f.V, 135, 185) - v.sp) * Math.min(1, dt * 0.3);
+      const y = Math.max(g.world.groundHeight(v.pos.x, v.pos.z), g.world.groundHeight(v.pos.x - Math.sin(v.h) * 900, v.pos.z - Math.cos(v.h) * 900)) + 520, vy = clamp((y - v.pos.y) * 0.2, -22, 30);
+      v.pos.x -= Math.sin(v.h) * v.sp * dt; v.pos.z -= Math.cos(v.h) * v.sp * dt; v.pos.y += vy * dt; v.bank += (Math.atan(v.w * v.sp / 9.81) - v.bank) * Math.min(1, dt * 2); _e.set(Math.atan2(vy, v.sp) + 0.03, v.h, v.bank + Math.sin(S.t * 1.7) * 0.05, 'YXZ'); v.m.position.copy(v.pos); v.m.quaternion.setFromEuler(_e);
+      for (let i = 0; i < 2; i++) { _b.set(0, 0, 7 + i * v.sp * dt * 0.5).applyQuaternion(v.m.quaternion).add(v.pos); G.fx.smoke.spawn(_b.x, _b.y, _b.z, 0, 1, 0, 3.2, 1, 8, 0.16, 0.15, 0.14, 0.5, 0.2, -0.3); }
+      const on = d < s.dist; if (on) S.p += dt; S.mark = { x: v.pos.x, y: v.pos.y, z: v.pos.z, n: on ? 'ROOK' : 'ROOK, TOO FAR', c: on ? '#6dff8f' : '#ff4b3a' };
+      if (S.st > 9 + S.shots * 17 && S.shots < 2 && S.p < s.secs - 8 && !g.missiles.length) { S.shots++; const q = this.site(s.site); if (q) api.launchMissile(q); }
+      if (S.midN < (s.mid || []).length && S.p > s.secs * (S.midN + 1) / 3) this.mid(); if (d < 14) f.crash('Collision with Rook'); return S.p >= s.secs && !g.missiles.length;
+    },
+    // red smoke in the desert: first the area, then the spot once it has been seen, then a while close by
+    find(dt) {
+      const s = S.s, f = g.flight, q = S.spot, d = hyp(q.x - f.pos.x, q.z - f.pos.z); if (d < 14000) G.Jobs.signal(q, dt, [0.95, 0.1, 0.08]);
+      if (!S.seenAt && d < 650 && f.agl < 600) { S.seenAt = S.st; this.mid(); this.mid(); G.audio.beep(990, 0.18, 0.12, 'triangle'); this.show(); }
+      const known = S.seenAt || S.st > 100; S.mark = { x: known ? q.x : s.from[0], y: q.y + 60, z: known ? q.z : s.from[1], n: S.seenAt ? 'STAY NEAR ROOK' : known ? 'ROOK' : 'SEARCH HERE', c: S.seenAt ? '#6dff8f' : '#ffc341' };
+      if (S.seenAt && d < 5000) S.p += dt; return S.p >= s.secs;
+    },
+    // a hit engine: half power, a trail of smoke, and near the runway, with height in hand, almost nothing
+    limp(s, f) {
+      if (f.onGround) return; const b = g.landNav && g.landNav.rtb; _b.set(0, 0, g.spec.length * 0.45).applyQuaternion(f.q).add(f.pos); if (Math.random() < 0.7) G.fx.smoke.spawn(_b.x, _b.y, _b.z, 0, 1, 0, 2.6, 0.8, 6, 0.18, 0.17, 0.16, 0.45, 0.2, -0.3);
+      if (!S.quit && b) { const d = hyp(b.x - f.pos.x, Math.max(0, Math.abs(b.z - f.pos.z) - 1800)); if (d < 5500 && f.agl > 150 && f.agl > d / 6 && f.agl < 250 + d / 3.5) { S.quit = true; f.power = 0.1; G.audio.lock(); G.fx.shake = Math.max(G.fx.shake, 0.5); api.msg('The engine is giving up. Glide to the runway', 'bad'); radio.say([['HADDAD', 'You have the runway. Nose down, keep your speed, one try.']]); } }
+    },
     dropStrake() { if (S && S.v) { g.scene.remove(S.v.m); S.v = null; } },
     chase(dt) {
       const v = S.v, f = g.flight, s = S.s, P = this.PATH[v.i % this.PATH.length], dx = P[0] - v.pos.x, dz = P[1] - v.pos.z; if (hyp(dx, dz) < 1100) v.i++;
@@ -245,7 +278,7 @@
 
     // ---------- marker on the head-up display
     hud(x) {
-      const m = S && S.mark; if (!m || g.landNav) return;
+      const m = (S && S.mark) || G.Jobs.mark; if (!m || g.landNav) return;
       const W = g.W, H = g.H, cam = g.camera, f = g.flight, d = hyp(m.x - f.pos.x, m.y - f.pos.y, m.z - f.pos.z), lab = m.n + ' ' + (d / 1000).toFixed(1) + 'km';
       if (g.view === 1) { // the outside view has no markers in the picture, only the ring on the map
         _a.set(m.x, m.y, m.z).applyMatrix4(cam.matrixWorldInverse); const front = _a.z < -0.5, ang = Math.atan2(-_a.y, _a.x); _a.applyMatrix4(cam.projectionMatrix); const px = (_a.x * 0.5 + 0.5) * W, py = (-_a.y * 0.5 + 0.5) * H;
@@ -259,7 +292,7 @@
     },
     // straight after the picture is drawn: the recon camera takes a real photograph of it
     afterRender() {
-      if (!S || !S.shoot) return; S.shoot = false; const old = $('storyPhoto'); if (old) old.remove(); const d = C.el('div', 'storyPhoto', '<canvas width="600" height="340"></canvas><div>RELAY ' + S.p + ' · CONFIRMED</div>'), c = d.querySelector('canvas').getContext('2d'), s = g.renderer.domElement, h = Math.min(s.height, s.width * 340 / 600), w = h * 600 / 340;
+      const J = G.Jobs, label = S && S.shoot ? 'RELAY ' + S.p : J.shoot; if (!label) return; if (S) S.shoot = false; J.shoot = null; const old = $('storyPhoto'); if (old) old.remove(); const d = C.el('div', 'storyPhoto', '<canvas width="600" height="340"></canvas><div>' + label + ' · CONFIRMED</div>'), c = d.querySelector('canvas').getContext('2d'), s = g.renderer.domElement, h = Math.min(s.height, s.width * 340 / 600), w = h * 600 / 340;
       try { c.drawImage(s, (s.width - w) / 2, (s.height - h) / 2, w, h, 0, 0, 600, 340); } catch (e) { /* no picture */ } c.strokeStyle = '#fff'; c.lineWidth = 2; c.strokeRect(210, 100, 180, 140); G.fx.flash = 0.8; G.audio.pop(); setTimeout(() => d.remove(), 5300);
     },
     // every frame of a film
@@ -281,6 +314,7 @@
       if (fly && g.balloons) for (let i = 0; i < g.balloons.length; i++) { const b = g.balloons[i]; if (b.alive && Math.abs(b.m.position.x - p.x) < 130 && b.m.position.distanceTo(p) < 130) this.once('balloons', i); }
     },
     once(id, i) { const L = this._seen || (this._seen = {}), k = id + i; const st = sv.side[id] || { n: 0, l: [] }; if (st.done || L[k] || (st.l || []).indexOf(i) >= 0) return; L[k] = 1; st.l = (st.l || []).concat(i); sv.side[id] = st; this.job(id, 1); },
+    quests: () => D.side.map((q) => { const s = sv.side[q[0]] || { n: 0 }; return { id: q[0], name: q[1], n: s.n, need: q[2], note: G.units.text(q[4]), done: !!s.done }; }),
     job(id, n, quiet) {
       const q = D.side.find((s) => s[0] === id), st = sv.side[id] || (sv.side[id] = { n: 0 }); if (!q || st.done) return; const was = Math.floor(st.n); st.n += n;
       if (st.n >= q[2]) { st.done = true; persist(); api.earn(q[3], 'Side quest done: ' + q[1]); } else if (!quiet || Math.floor(st.n / 5) !== Math.floor(was / 5)) { persist(); if (!quiet) api.msg('Side quest: ' + q[1] + ' ' + Math.floor(st.n) + ' / ' + q[2], ''); }
