@@ -1102,7 +1102,7 @@
     // height lights (PAPI) on the left of both ends of every runway, level with the touchdown zone
     _papi() {
       const L = [], box = new T.BoxGeometry(1.5, 0.7, 1.9), M = new T.Matrix4(), boxes = new T.InstancedMesh(box, new T.MeshLambertMaterial({ color: 0xd8641e }), AIRPORTS.length * 8);
-      AIRPORTS.forEach((a) => { [1, -1].forEach((s) => G.Sky.PAPI.forEach((deg, i) => { const x = a.x - s * (40 + i * 6), z = a.z + s * 1450; boxes.setMatrixAt(L.length, M.makeTranslation(x, 0.45, z)); L.push([x, 1, z + s * 1.2, deg, -s, s, i]); })); });
+      AIRPORTS.forEach((a) => { [1, -1].forEach((s) => G.Sky.PAPI.forEach((deg, i) => { const x = a.x - s * (41 + i * 9), z = a.z + s * 1450; boxes.setMatrixAt(L.length, M.makeTranslation(x, 0.45, z)); L.push([x, 1, z + s * 1.2, deg, -s, s, i]); })); });
       boxes.frustumCulled = false; this.scene.add(boxes); this.papi = G.Sky.makePapi(L, this.lampMesh.material); this.scene.add(this.papi);
     }
 
