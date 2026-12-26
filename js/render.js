@@ -60,12 +60,12 @@
   // ---------- light inside the cockpit: the sun comes in past the frames, the coaming and the pilot, and the open sky only reaches what
   // it can see. Two small depth maps of the interior, one from the sun and one from the glass, worked out relative to the eye.
   const CK = G.cabinU = { uCk: { value: 0 }, tCkS: { value: null }, tCkA: { value: null }, mCkS: { value: new T.Matrix4() }, mCkA: { value: new T.Matrix4() }, uCkD: { value: new T.Vector3(0, 1, 0) }, uCkP: { value: new T.Vector4(1 / 1024, 1 / 512, 0.3, 0.05) } };
-  const CK_PARS = `varying vec3 vCkP; uniform float uCk; uniform sampler2D tCkS; uniform sampler2D tCkA; uniform mat4 mCkS; uniform mat4 mCkA; uniform vec3 uCkD; uniform vec4 uCkP;
+  const CK_PARS = `varying vec3 vCkP; uniform float uCk; uniform highp sampler2DShadow tCkS; uniform highp sampler2DShadow tCkA; uniform mat4 mCkS; uniform mat4 mCkA; uniform vec3 uCkD; uniform vec4 uCkP;
     float ckH(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
     float ckN(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(ckH(i), ckH(i + vec3(1, 0, 0)), f.x), mix(ckH(i + vec3(0, 1, 0)), ckH(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(ckH(i + vec3(0, 0, 1)), ckH(i + vec3(1, 0, 1)), f.x), mix(ckH(i + vec3(0, 1, 1)), ckH(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
     vec3 ckBump(vec3 N, float h){ vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), a = cross(sy, N), b = cross(N, sx); float d = dot(sx, a); vec3 g = sign(d) * (dFdx(h) * a + dFdy(h) * b); return normalize(abs(d) * N - g); }
-    float ckS(vec2 q, float z){ return step(z, texture2D(tCkS, q).r); }
-    float ckA(vec2 q, float z){ return step(z, texture2D(tCkA, q).r); }`;
+    float ckS(vec2 q, float z){ return texture(tCkS, vec3(q, z)); }
+    float ckA(vec2 q, float z){ return texture(tCkA, vec3(q, z)); }`;
   const FAB = { cloth: 'ckN(vCkP * 330.0) * 0.00035 + ckN(vCkP * vec3(1100.0, 900.0, 1000.0)) * 0.00018', leather: 'ckN(vCkP * 520.0) * 0.00032 + ckN(vCkP * 1300.0) * 0.00012', skin: 'ckN(vCkP * vec3(420.0, 700.0, 420.0)) * 0.00016 + ckN(vCkP * 1500.0) * 0.00009' };
   // The cockpit has a depth buffer to itself and is two metres deep, so it needs none of the logarithmic depth the outside world uses. Plain
   // depth lets the graphics chip skip surfaces that are hidden behind nearer ones instead of shading them all.
@@ -80,7 +80,7 @@
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + (fab ? '\nnormal = ckBump(normal, ' + FAB[fab] + ');' : ''))
         .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
         if (uCk > 0.5) {
-          vec3 cp = -vViewPosition + nonPerturbedNormal * 0.005; vec3 q = (mCkS * vec4(cp, 1.0)).xyz; vec2 o = uCkP.xx * 1.2; q.z -= 0.0004;
+          vec3 cp = -vViewPosition + nonPerturbedNormal * 0.005; vec3 q = (mCkS * vec4(cp, 1.0)).xyz; vec2 o = uCkP.xx * 1.5; q.z -= 0.0004;
           float s = (ckS(q.xy + o * vec2(-0.4, -1.0), q.z) + ckS(q.xy + o * vec2(1.0, -0.4), q.z) + ckS(q.xy + o * vec2(0.4, 1.0), q.z) + ckS(q.xy + o * vec2(-1.0, 0.4), q.z) + ckS(q.xy, q.z)) * 0.2;
           vec3 a = (mCkA * vec4(cp, 1.0)).xyz; float r = uCkP.w, k = 0.0; a.z -= 0.002;
           k += ckA(a.xy + r * vec2(0.9, 0.25), a.z) + ckA(a.xy + r * vec2(-0.75, 0.6), a.z) + ckA(a.xy + r * vec2(0.1, -0.95), a.z);
@@ -94,7 +94,7 @@
   };
   class CabinLight {
     constructor(renderer) {
-      const mk = (n) => { const dt = new T.DepthTexture(n, n, T.UnsignedIntType); dt.format = T.DepthFormat; dt.minFilter = dt.magFilter = T.NearestFilter; return new T.WebGLRenderTarget(n, n, { depthTexture: dt, minFilter: T.NearestFilter, magFilter: T.NearestFilter }); };
+      const mk = (n) => { const dt = new T.DepthTexture(n, n, T.UnsignedIntType); dt.format = T.DepthFormat; dt.minFilter = dt.magFilter = T.LinearFilter; dt.compareFunction = T.LessEqualCompare; return new T.WebGLRenderTarget(n, n, { depthTexture: dt, minFilter: T.NearestFilter, magFilter: T.NearestFilter }); };
       this.r = renderer; this.a = mk(1024); this.b = mk(512); this.cam = new T.OrthographicCamera(-1, 1, 1, -1, 0.5, 6); this.cam.layers.set(3); this.s = new T.Scene(); this.s.matrixWorldAutoUpdate = false;
       this.s.overrideMaterial = new T.MeshBasicMaterial({ side: T.DoubleSide, colorWrite: false }); G.nearDepth(this.s.overrideMaterial); this.bias = new T.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1); this.m = new T.Matrix4(); this.c = new T.Vector3(); this.f = new T.Vector3(); this.d = new T.Vector3(); this.e = new T.Vector3(); this.l = new T.Vector3(); CK.tCkS.value = this.a.depthTexture; CK.tCkA.value = this.b.depthTexture;
     }
@@ -108,8 +108,8 @@
       cockpit.updateWorldMatrix(true, true); this.s.children = [cockpit]; c.left = c.bottom = -h; c.right = c.top = h; R.shadowMap.autoUpdate = false;
       this.c.copy(P.mid).applyMatrix4(cockpit.matrixWorld); this.f.set(0, 0, -1).transformDirection(cockpit.matrixWorld);
       // the sun map is redrawn when the aircraft has turned by a quarter of a degree against the sun, or ten times a second for the moving hands
-      const now = performance.now(), same = this.who === cockpit, l = this.e.copy(G.SUN).transformDirection(this.m.copy(cockpit.matrixWorld).invert()), hold = same && now - this.ts < 100 && l.distanceToSquared(this.l) < 2e-5;
-      if (!hold) { this.ts = now; this.l.copy(l); } this.draw(this.a, this.d.copy(this.l).transformDirection(cockpit.matrixWorld), CK.mCkS.value, view, hold); this.d.copy(P.sky).transformDirection(cockpit.matrixWorld); // the sky map is fixed to the cockpit, so it is only redrawn now and then for the moving arms
+      const now = performance.now(), same = this.who === cockpit, l = this.e.copy(G.SUN).transformDirection(this.m.copy(cockpit.matrixWorld).invert()), hold = same && now - this.ts < 100 && l.distanceToSquared(this.l) < 2e-5 && Math.abs(P.move - this.mv) < 0.004; // or at once when the hands move, so their shadows go with them
+      if (!hold) { this.ts = now; this.mv = P.move; this.l.copy(l); } this.draw(this.a, this.d.copy(this.l).transformDirection(cockpit.matrixWorld), CK.mCkS.value, view, hold); this.d.copy(P.sky).transformDirection(cockpit.matrixWorld); // the sky map is fixed to the cockpit, so it is only redrawn now and then for the moving arms
       const keep = same && now - this.t < 150; if (!keep) { this.t = now; this.who = cockpit; } this.draw(this.b, this.d, CK.mCkA.value, view, keep); CK.uCkD.value.copy(this.d).transformDirection(view.matrixWorldInverse);
       CK.uCkP.value.set(1 / 1024, 1 / 512, P.dim, 0.075 / (2 * h)); this.s.children = []; R.setRenderTarget(rt); R.shadowMap.autoUpdate = au;
     }
