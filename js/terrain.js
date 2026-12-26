@@ -88,7 +88,7 @@
   };
 
   // ---------- shared shader pieces
-  TR.U = { tDet: { value: null }, tGeo: { value: null }, uCloudT: { value: 0 } };
+  TR.U = { tDet: { value: null }, tGeo: { value: null }, uCloudT: { value: 0 }, tPaved: { value: new T.DataTexture(new Uint8Array(1), 1, 1, T.RedFormat, T.UnsignedByteType) } }; // tPaved: ground wholly under streets and blocks, see World._paved
   // cloud shade drifting over land, sea and trees
   TR.CLOUDS = 'float cloudShade(vec2 p){ vec2 q = p * 0.000052 + uCloudT * vec2(0.00042, 0.00017); float c = texture2D(tDet, q).r; if (cameraPosition.y > 25000.0) c = mix(c, textureLod(tDet, q * 0.071, 0.0).r, smoothstep(25000.0, 120000.0, cameraPosition.y)); return 1.0 - 0.42 * smoothstep(0.54, 0.68, c); }';
 
@@ -226,10 +226,11 @@
             #include <logdepthbuf_fragment>
             gl_FragColor = vec4(vec3(1.0 - a) + vec3(0.0, 0.01, 0.03) * a, 1.0); }` });
       // park trees never move: they fill the rows after the roaming squares, each row a cluster of neighbours
-      const cell = new Map(), rows = []; fixed.forEach((p) => { const k = Math.floor(p[0] / 600) + ',' + Math.floor(p[1] / 600); let a = cell.get(k); if (!a) cell.set(k, a = []); a.push(p); });
+      const cell = new Map(), rows = []; fixed.forEach((p) => { const k = Math.floor(p[0] / 600) + ',' + Math.floor(p[1] / 600) + (p[3] ? 's' : ''); let a = cell.get(k); if (!a) cell.set(k, a = []); a.push(p); });
       cell.forEach((a) => { for (let i = 0; i < a.length; i += PER) rows.push(a.slice(i, i + PER)); });
       const R0 = GRID * GRID, R = this.rows = R0 + rows.length, A = this.data = new Float32Array(R * PER * 4); this.count = new Uint16Array(R); this.at = new Float32Array(R * 4); // at: the ball round each row
-      rows.forEach((list, j) => { list.forEach((p, i) => A.set([p[0], heightAt(p[0], p[1]) - 0.3, p[1], p[2] * 13 + 100 * (5 + (i % 2) * 2)], ((R0 + j) * PER + i) * 4)); this.count[R0 + j] = list.length; this._ball(R0 + j); });
+      this.lim = new Float32Array(R).fill(1e9); rows.forEach((list, j) => { if (list[0][3]) this.lim[R0 + j] = 1800; // small street trees need not be seen from afar
+        list.forEach((p, i) => A.set([p[0], heightAt(p[0], p[1]) - 0.3, p[1], p[2] * 13 + 100 * (5 + (i % 2) * 2)], ((R0 + j) * PER + i) * 4)); this.count[R0 + j] = list.length; this._ball(R0 + j); });
       this.tex = new T.DataTexture(A, PER, R, T.RGBAFormat, T.FloatType); this.tex.needsUpdate = true; this.mat.uniforms.tPos = this.shMat.uniforms.tPos = { value: this.tex };
       this.m = this._mesh(this.mat, [0, 1, 2].flatMap((k) => [-0.5, -1, k, 0.5, -1, k, 0.5, 1, k, -0.5, 1, k]), R); this.sh = this._mesh(this.shMat, [-0.5, 0, 0, 0.5, 0, 0, 0.5, 1, 0, -0.5, 1, 0], R); this.sh.renderOrder = 1;
     }
@@ -248,7 +249,7 @@
       const V = this.vis, at = this.at, far = this.far.value, p = cam.position; V.length = 0;
       if (this.on) {
         cam.updateMatrixWorld(); this.fr.setFromProjectionMatrix(this.pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
-        for (let s = 0; s < this.rows; s++) { if (!this.count[s]) continue; const o = s * 4, d = Math.hypot(at[o] - p.x, at[o + 1] - p.y, at[o + 2] - p.z) - at[o + 3]; if (d > far) continue; this.ball.center.set(at[o], at[o + 1], at[o + 2]); this.ball.radius = at[o + 3]; if (this.fr.intersectsSphere(this.ball)) V.push([d, s]); }
+        for (let s = 0; s < this.rows; s++) { if (!this.count[s]) continue; const o = s * 4, d = Math.hypot(at[o] - p.x, at[o + 1] - p.y, at[o + 2] - p.z) - at[o + 3]; if (d > far || d > this.lim[s]) continue; this.ball.center.set(at[o], at[o + 1], at[o + 2]); this.ball.radius = at[o + 3]; if (this.fr.intersectsSphere(this.ball)) V.push([d, s]); }
         V.sort((a, b) => a[0] - b[0]);
       }
       const put = (m, lim) => { const g = m.geometry, a = g.attributes.iRow; let n = 0; for (; n < V.length && V[n][0] < lim; n++) a.array[n] = V[n][1]; g.instanceCount = n; m.visible = n > 0; if (n) { a.clearUpdateRanges(); a.addUpdateRange(0, n); a.needsUpdate = true; } };
@@ -266,6 +267,8 @@
       }
       if (n) this.tex.needsUpdate = true;
     }
+    // the ground there has changed: plant those squares again
+    replant(x, z, r) { for (let j = Math.floor((z - r) / CELL); j <= Math.floor((z + r) / CELL); j++) for (let i = Math.floor((x - r) / CELL); i <= Math.floor((x + r) / CELL); i++) this.has[((j % GRID) + GRID) % GRID * GRID + ((i % GRID) + GRID) % GRID] = NaN; this.todo = true; }
     _fill(s, ci, cj) {
       const rnd = G.rng((Math.imul(ci, 73856093) ^ Math.imul(cj, 19349663)) >>> 0 || 1), A = this.data, st = CELL / SIDE, o = s * PER; let k = o;
       for (let j = 0; j < SIDE; j++) for (let i = 0; i < SIDE; i++) { const x = ci * CELL + (i + rnd()) * st, z = cj * CELL + (j + rnd()) * st, q = this.plant(x, z, rnd); if (!q) continue; A[k * 4] = x; A[k * 4 + 1] = this.heightAt(x, z) - 0.6; A[k * 4 + 2] = z; A[k * 4 + 3] = q[0] + 100 * q[1]; rnd(); k++; }

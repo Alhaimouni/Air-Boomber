@@ -87,7 +87,7 @@
     },
     coreSites() {
       const w = g.world, k = D.core; if (w.sams.filter((s) => s.alive && s.city === 'LANTERN').length >= 3) return;
-      [[-0.55, 1900], [1.55, 1900], [3.6, 1900]].forEach((q) => { const x = k.x + Math.sin(q[0]) * q[1], z = k.z + Math.cos(q[0]) * q[1]; if (!w.sams.some((s) => s.alive && s.city === 'LANTERN' && hyp(s.x - x, s.z - z) < 200) && w.surfaceAt(x, z) !== 'water') G.addSam(w, { name: 'LANTERN', x: k.x, z: k.z }, x, z); });
+      G.LANTERN_RING.forEach((q) => { const x = k.x + Math.sin(q[0]) * q[1], z = k.z + Math.cos(q[0]) * q[1]; if (!w.sams.some((s) => s.alive && s.city === 'LANTERN' && hyp(s.x - x, s.z - z) < 200) && w.surfaceAt(x, z) !== 'water') G.addSam(w, { name: 'LANTERN', x: k.x, z: k.z }, x, z); });
     },
     film(shots, done, opt) {
       if (g.state !== 'fly' && g.state !== 'cine') return; g.missiles.forEach((m) => g.scene.remove(m.mesh)); g.missiles.length = 0; g.flakBursts.length = 0; g.locked = false; g.vig = 0;

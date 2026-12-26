@@ -178,7 +178,7 @@
       if (e[1] === 'boom') { F.explosion(new V3(p.x, p.y, p.z), e[3] || 60, g.camera.position, { air: !!e[4] }); G.audio.explosion(Math.min(600, g.camera.position.distanceTo(p)), (e[3] || 60) / 45); this.shake = Math.max(this.shake, 0.8); }
       else if (e[1] === 'flash') F.flash = e[2] || 1;
       else if (e[1] === 'glitch') { this.glitch = Math.max(this.glitch, e[2] && e[2] > 0 ? e[2] : 0.5); if (G.audio.ctx) G.audio._burst(G.audio.ctx.currentTime, 0.25, 6000, 0.2, G.audio.white, 3); }
-      else if (e[1] === 'missile') { const q = v3(e[3]), m = G.buildMissile(); m.scale.setScalar(1.6); g.scene.add(m); this.missiles.push({ m, a: new V3(p.x, p.y, p.z), b: new V3(q[0], q[1], q[2]), t: 0, d: e[4] || 4, end: e[5] }); G.audio.whoosh(); for (let i = 0; i < 14; i++) { const a = Math.random() * 6.283; F.boil(p.x, p.y + 1, p.z, Math.cos(a) * 15, 3, Math.sin(a) * 15, 4, 3, 20, 0.9, 4, 0.75, 0.7, 1.2, -0.3); } }
+      else if (e[1] === 'missile') { const q = v3(e[3]), m = G.buildMissile(); m.scale.setScalar(1.1); g.scene.add(m); this.missiles.push({ m, a: new V3(p.x, p.y, p.z), b: new V3(q[0], q[1], q[2]), t: 0, d: e[4] || 4, end: e[5] }); G.audio.whoosh(); for (let i = 0; i < 14; i++) { const a = Math.random() * 6.283; F.boil(p.x, p.y + 1, p.z, Math.cos(a) * 15, 3, Math.sin(a) * 15, 4, 3, 20, 0.9, 4, 0.75, 0.7, 1.2, -0.3); } }
       else if (e[1] === 'boomSound') G.audio.megaBlast(3000);
       else if (e[1] === 'call') e[2]();
     },
