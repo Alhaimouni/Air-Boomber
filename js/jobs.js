@@ -69,7 +69,7 @@
     stop() { if (J) { const q = J; if (q.on && q.end) q.end(); J = null; } this.mark = null; this.shoot = null; next = 0; html = ''; shown = false; },
     hide() { if (shown) { shown = false; html = ''; api.box(null); } },
     update(dt) {
-      const f = g.flight; if (g.mode !== 'free' || g.spec.rocket) return; if (g.state !== 'fly') { this.hide(); return; }
+      const f = g.flight; if (g.mode !== 'free' || g.spec.rocket || g.spec.carry || g.spec.space) return; if (g.state !== 'fly') { this.hide(); return; }
       if (!J) { if (f.onGround || f.agl < 120 || g.missiles.length) next = Math.max(next, g.time + 9); else if (g.time > next) this.offer(); }
       else {
         if (J.on || !g.missiles.length) J.t -= dt; const q = J; if (!q.on) { if (q.t <= 0 || (f.onGround && f.V < 20)) this.close(false); }
@@ -78,7 +78,7 @@
       if ((t2 -= dt) <= 0) { t2 = 0.25; this.draw(); }
     },
     draw() {
-      if (g.state !== 'fly' || g.mode !== 'free' || g.spec.rocket) return; const f = g.flight, L = [], mm = (t) => { t = Math.max(0, Math.ceil(t)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
+      if (g.state !== 'fly' || g.mode !== 'free' || g.spec.rocket || g.spec.carry || g.spec.space) return; const f = g.flight, L = [], mm = (t) => { t = Math.max(0, Math.ceil(t)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
       if (J) {
         L.push((J.on ? '' : 'NEW JOB · ') + J.name.toUpperCase());
         const d = dist(J.x, J.z), b = Math.atan2(J.x - f.pos.x, -(J.z - f.pos.z)) + f.euler().y, way = '↑↗→↘↓↙←↖'[((Math.round(b / 0.7854) % 8) + 8) % 8];
