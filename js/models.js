@@ -132,6 +132,7 @@
           if (paint && paint.cols) { if (paint.pat === 'solid' || !metric) mat.color.copy(paint.cols[0]).multiplyScalar(r); else { mat.color.setScalar(Math.min(1, r)); mat.map = paintTex(paint, rep, kind); } }
           K.coat(mat, { kind: 'paint', metric, sch: own ? sch : null, dirt, ex: jets });
         } else if (spec.rocket) { if (skin && paint && paint.fin) { mat.metalness = paint.fin[0]; mat.roughness = paint.fin[1]; } K.coat(mat, { kind: 'trim' }); }
+        else if (bm.userData.coat) K.coat(mat, Object.assign({ ex: jets, nz: ud.nz }, bm.userData.coat));
         else K.coat(mat, bm === M.nozzle ? { kind: 'heat', ex: jets, flat: spec.id === 'f22' || spec.id === 'b2' } : { kind: 'trim' });
         local.set(key, mat);
       }
@@ -185,6 +186,7 @@
       case 'elev': return -st.pitch * mx - st.roll * sd * mx * 0.3;
       case 'elevTE': return -st.pitch * mx;
       case 'canard': return clamp(st.pitch * mx - st.alpha * 0.7, -0.5, 0.5) * (1 - A.gb) - A.gb * 0.9;
+      case 'tvc': return -st.pitch * mx;
       case 'rud': return st.yaw * sd * mx;
       case 'rudb': return st.yaw * sd * mx + st.brake * 0.45;
       case 'lef': case 'slat': return A.lef * mx;
@@ -205,8 +207,8 @@
     A.sp += (Math.max(st.brake, st.onGround && st.throttle < 0.15 && st.V > 18 ? 1 : 0) - A.sp) * k(4);
     A.gb += ((st.onGround ? st.brake : 0) - A.gb) * k(4);
     if (ud.surf) for (let i = 0; i < ud.surf.length; i++) { const s = ud.surf[i]; s.pivot.quaternion.setFromAxisAngle(s.axis, surfAngle(s, st, A) * s.sgn); }
-    K.flameT.value = (K.flameT.value + dt) % 1000; if (ud.abMat) ud.abMat.emissiveIntensity = 0.12 * st.rpm + 5 * st.ab;
-    if (ud.nozzles) { const q = 1 - 0.2 * sstep(0.15, 0.85, st.rpm) + 0.22 * st.ab; ud.nozzles.forEach((n) => n.scale.set(q, q, 1)); }
+    K.flameT.value = (K.flameT.value + dt) % 1000; if (ud.abMat) ud.abMat.emissiveIntensity = 0.05 * st.rpm + 2.8 * st.ab;
+    if (ud.nz) { ud.nz.value.z = -0.24 * sstep(0.15, 0.85, st.rpm) + 0.3 * st.ab; ud.nz.value.w = st.ab * (0.92 + 0.08 * Math.sin(K.flameT.value * 47)); } // wide open at idle, closed down at full dry power, open again in afterburner
     A.dy = 0;
     if (ud.legs) {
       const gr = st.gear, d = ud.oleoD;
