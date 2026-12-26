@@ -671,7 +671,7 @@
     },
     abdounBridge(gb) { // cable-stayed bridge on Y-shaped pylons over Wadi Abdoun
       const cc = C(0xcfc9bb), cab = C(0xe8e8e4);
-      for (let i = 0; i < 6; i++) { const x = -125 + i * 50, z = Math.sin((i - 2.5) * 0.55) * 22, zn = Math.sin((i - 1.5) * 0.55) * 22; gb.box(x, 30, (z + zn) / 2, 54, 2.4, 13, cc, null, C(0x4a4c4e), Math.atan2(zn - z, 50) * -1); }
+      for (let i = 0; i < 6; i++) { const x = -125 + i * 50, z = Math.sin((i - 2.5) * 0.55) * 22, zn = Math.sin((i - 1.5) * 0.55) * 22; gb.box(x, 30, (z + zn) / 2, 54, 2.4, 13, cc, null, C(0x4a4c4e), Math.atan2(zn - z, 50)); }
       [-75, 0, 75].forEach((x) => {
         const z = Math.sin((x + 125) / 50 * 0.55 - 1.1) * 22;
         gb.box(x, 0, z, 6, 30, 5, cc); gb.add(ubox, x, 52, z - 7, 3, 46, 3.4, cc, 0.3, 0, 0); gb.add(ubox, x, 52, z + 7, 3, 46, 3.4, cc, -0.3, 0, 0);

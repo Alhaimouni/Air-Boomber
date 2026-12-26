@@ -247,6 +247,11 @@
       this._t = keep;
       return this;
     }
+    // open shapes (stadium bowls, arches, dishes) can be seen from inside: give every wall a second face looking the other way
+    twoSided() {
+      [this, this.F, this.M].forEach((t) => { const nv = t.p.length / 3; for (let i = 0; i < nv; i += 3) for (let k = 0; k < 3; k++) { const v = i + (k ? 3 - k : 0); for (let q = 0; q < 3; q++) { t.p.push(t.p[v * 3 + q]); t.n.push(-t.n[v * 3 + q]); t.c.push(t.c[v * 3 + q]); } t.u.push(t.u[v * 2], t.u[v * 2 + 1]); for (let q = 0; q < 4; q++) t.f.push(t.f[v * 4 + q]); } });
+      return this;
+    }
     build() {
       const g = new T.BufferGeometry(), all = (a, k) => a.concat(this.F[k], this.M[k]);
       g.setAttribute('position', new T.Float32BufferAttribute(all(this.p, 'p'), 3));
@@ -483,7 +488,9 @@
       this.scene = scene;
       this.buildings = []; this.grid = new Map(); this.collapsing = []; this.sams = []; this.cityGroups = []; this.curGroup = null;
       this.paved = []; this.lamps = [];
-      this.cityMat = makeCityMaterial(cityEnv); this.hits = []; this.hitT = 0; this.now = 0; this.farDirty = true;
+      this.cityMat = makeCityMaterial(cityEnv); this.cityMat.side = T.FrontSide; this.cityMat.shadowSide = T.DoubleSide; // the insides of closed buildings are never seen: not drawing them saves a quarter of a frame downtown
+      { const own = new T.Mesh(new T.BufferGeometry(), makeCityMaterial(cityEnv)); own.visible = false; this.scene.add(own); } // a building that is hit is drawn from both sides; this gets that shader built while loading
+ this.hits = []; this.hitT = 0; this.now = 0; this.farDirty = true;
       this.destroyedCount = 0; this.targetCount = 0;
       this._terrain(); AIRPORTS.forEach((a, i) => this._airport(a, i)); this._carrier(); this._spaceCenter();
       G.buildCity(this); this._roads();
@@ -722,7 +729,7 @@
       if (onDeck(x, z)) return 'paved';
       if (this.rawHeight(x, z) < SEA + 0.4) return 'water';
       for (let i = 0; i < this.paved.length; i++) { const p = this.paved[i]; if (x > p[0] && x < p[1] && z > p[2] && z < p[3]) return 'paved'; }
-      for (let i = 0; i < CITIES.length; i++) { const t = CITIES[i]; if (Math.abs(x - t.x) < t.r + 200 && Math.abs(z - t.z) < t.r + 200 && G.cityDn(t, x, z) < 1.04) return 'paved'; }
+      for (let i = 0; i < CITIES.length; i++) { const t = CITIES[i]; if (Math.abs(x - t.x) < t.r + 200 && Math.abs(z - t.z) < t.r + 200 && G.cityPaved(t, x, z)) return 'paved'; }
       return 'grass';
     }
 
@@ -846,7 +853,7 @@
 
     // register a building built in local coordinates
     addBuilding(gb, x, y, z, o) {
-      o = o || {};
+      o = o || {}; if (o.landmark || o.airport || o.kind === 'sam') gb.twoSided();
       const mesh = null, par = o.group || this.curGroup || this.scene; // drawn as part of a batch until it is hit (see _batch)
       const hw = (gb.maxx - gb.minx) / 2, hd = (gb.maxz - gb.minz) / 2, cx = x + (gb.maxx + gb.minx) / 2, cz = z + (gb.maxz + gb.minz) / 2;
       const h = o.ch || gb.maxy, vol = hw * 2 * hd * 2 * h * (o.fill || 0.6);
