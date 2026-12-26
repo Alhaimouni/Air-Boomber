@@ -19,7 +19,7 @@
       $('goStory').onclick = () => { api.setMode('story'); M.go('story'); }; $('goModes').onclick = () => M.go('modes'); $('goSettings').onclick = $('btnSettings').onclick = $('btnSettings2').onclick = () => M.settings();
       $('btnBack').onclick = () => M.back();
       document.querySelectorAll('.mode').forEach((b) => { b.onclick = () => M.mode(b.dataset.mode); });
-      $('btnOptsDone').onclick = () => M.more(false); $('btnTrip').onclick = () => { api.wingOff(); M.more($('optsPane').classList.contains('hidden')); };
+      $('btnMore').onclick = () => M.more(!M.moreOpen());
       // after a mouse click the keys go back to the menu, instead of pressing the same button again
       $('hangar').addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('button'); if (b && e.detail > 0) b.blur(); });
       document.querySelectorAll('#setTabs button').forEach((b) => { b.onclick = () => M.settings(b.dataset.tab); });
@@ -33,14 +33,15 @@
       (v === 'story' ? $('storyPanel') : $('planeCard')).append($('go')); M.more(false); if (api.g.state === 'hangar') api.modeUI();
       if (v === 'home') $('goStory').focus({ preventScroll: true }); else if (v === 'modes') { const b = document.querySelector('.mode[data-mode="' + api.save.mode + '"]') || document.querySelector('.mode'); b.focus({ preventScroll: true }); } else if (document.activeElement) document.activeElement.blur();
     },
-    back() { if (M.view === 'plane' && !$('optsPane').classList.contains('hidden')) M.more(false); else if (BACK[M.view]) M.go(BACK[M.view]); },
+    back() { if (M.view === 'plane' && M.moreOpen()) M.more(false); else if (BACK[M.view]) M.go(BACK[M.view]); },
     // a mode was chosen: on to the aircraft, with one that can fly it
     mode(md) {
       api.setMode(md); M.go('plane'); const ok = (s) => api.owns(s.id) && !api.unfit(s, md);
       if (!ok(G.AIRCRAFT[api.idx])) { const i = G.AIRCRAFT.findIndex(ok); if (i >= 0) api.select(i); }
     },
-    // the few flight options, in place of the aircraft grid; nobody has to open them
-    more(on) { show('planesPane', !on); show('optsPane', on); $('btnTrip').textContent = on ? 'Less' : 'More'; if (!on) M.reveal(); },
+    // time, weather and day length, folded away under the flight options; nobody has to open them
+    moreOpen: () => !$('moreOpts').classList.contains('hidden'),
+    more(on) { show('moreOpts', on); $('btnMore').setAttribute('aria-expanded', on); $('btnMore').firstElementChild.textContent = on ? 'Less' : 'More'; if (on) $('planeCard').scrollTop = 1e4; },
     reveal() { if (M.view === 'plane' && tiles[api.idx]) tiles[api.idx].scrollIntoView({ block: 'nearest' }); },
     refresh() {
       const md = api.save.mode;
