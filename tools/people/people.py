@@ -2,15 +2,17 @@ from build import *
 OLIVE=0x5a6040
 def fig(kind):
     him=kind!='yoshi'
-    if him:
+    if kind=='crew': # the co-pilot: a leaner, somewhat older man than the pilot
+        P=morph(man(),{'macrodetails/caucasian-male-old':.22,'macrodetails/caucasian-male-young':-.22,'head/head-rectangular':.35,'chin/chin-height-incr':.2,'chin/chin-width-incr':.1,'nose/nose-scale-horiz-decr':.2,'nose/nose-scale-vert-incr':.25,'mouth/mouth-scale-horiz-incr':.15,'cheek/l-cheek-volume-decr':.3,'cheek/r-cheek-volume-decr':.3})
+    elif him:
         P=morph(man(),{'macrodetails/caucasian-male-old':0,'chin/chin-width-incr':.25,'nose/nose-hump-incr':.3,'nose/nose-scale-depth-incr':.15,'cheek/l-cheek-bones-incr':.3,'cheek/r-cheek-bones-incr':.3,'head/head-fat-incr':.12,'mouth/mouth-angles-up':.35,'eyes/l-eye-height2-decr':.2,'eyes/r-eye-height2-decr':.2,'neck/neck-scale-horiz-incr':.3})
     else:
         P=morph(woman(),{'mouth/mouth-angles-up':.55,'head/head-oval':.4,'eyes/l-eye-scale-incr':.35,'eyes/r-eye-scale-incr':.35,'eyebrows/eyebrows-angle-up':.35,'chin/chin-width-decr':.4,'nose/nose-scale-horiz-decr':.3,'nose/nose-hump-decr':.4,'mouth/mouth-lowerlip-volume-incr':.3,'mouth/mouth-upperlip-volume-incr':.3,'cheek/l-cheek-volume-incr':.25,'cheek/r-cheek-volume-incr':.25})
     E='expression/units/caucasian/'
     MT={'blink':{E+'eye-left-closure':1,E+'eye-right-closure':1},'talk':{E+'mouth-open':.55},'smile':{E+'mouth-corner-puller':.7,E+'mouth-retraction':.25,E+'eye-left-slit':.25,E+'eye-right-slit':.25}}
     move,X=pose(P); MP={k:morph(P,v) for k,v in MT.items()}
-    sk='skin_young_caucasian_male.jpg' if him else 'skin_young_caucasian_female.jpg'
-    names=dict(pilot=['outfit_male_casualsuit01','shoes_shoes04','hair_short01','eyebrows_eyebrow001','eyelashes_eyelashes01'],haimouni=['outfit_male_casualsuit02','shoes_shoes01','hair_short01','eyebrows_eyebrow001','eyelashes_eyelashes01'],yoshi=['outfit_aethelraed_flapper_dress','shoes_shoes03','hair_long01','eyebrows_eyebrow010','eyelashes_eyelashes02'])[kind]
+    sk='skin_middleage_caucasian_male.jpg' if kind=='crew' else 'skin_young_caucasian_male.jpg' if him else 'skin_young_caucasian_female.jpg'
+    names=dict(pilot=['outfit_male_casualsuit01','shoes_shoes04','hair_short01','eyebrows_eyebrow001','eyelashes_eyelashes01'],haimouni=['outfit_male_casualsuit02','shoes_shoes01','hair_short01','eyebrows_eyebrow001','eyelashes_eyelashes01'],crew=['outfit_male_casualsuit03','shoes_shoes04','hair_short02','eyebrows_eyebrow006','eyelashes_eyelashes01'],yoshi=['outfit_aethelraed_flapper_dress','shoes_shoes03','hair_long01','eyebrows_eyebrow010','eyelashes_eyelashes02'])[kind]
     dele=set(); O={}
     for n in names+['eyes_high-poly']:
         m,a,Q,r,w=fit(P,n); dele|=set(a['deleteVerts'].tolist()); W=np.einsum('ij,ijk->ik',w,WM[r]); W=np.maximum(W,0); W/=W.sum(1,keepdims=True); F=tris(a); u=a['uvs'].reshape(-1,2)

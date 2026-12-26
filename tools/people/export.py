@@ -6,19 +6,19 @@ def normals(V,F):
     for i in range(3): np.add.at(n,F[:,i],q)
     return n/np.maximum(np.linalg.norm(n,axis=1,keepdims=True),1e-12)
 class Out:
-    def __init__(s): s.b=bytearray()
+    def __init__(s,x=()): s.b=bytearray(); s.x=list(x)
     def put(s,a):
         while len(s.b)%4: s.b.append(0)
-        o=len(s.b); s.b+=a.tobytes(); return [o,a.size]
-def export(kinds,dst):
-    B=Out(); J_={}; IM={}
+        o=len(s.b); s.b+=a.tobytes(); return [o,a.size]+s.x
+def export(kinds,dst,crew=False):
+    B=Out([1] if crew else []); J_={}; IM={}
     for kind in kinds:
         f=pickle.load(open(kind+'.pkl','rb')); X=f['X']; y0=f['base']; sc=.1 if f['him'] else .1/.935
         cv=lambda p:[round(float(p[0]*sc),5),round(float((p[1]-y0)*sc),5),round(float(p[2]*sc),5)]
         d=J_[kind]=dict(at={'hips':cv((X['upperleg01.L']+X['upperleg01.R'])/2+[0,.35,0]),'spine':cv(X['spine04']),'chest':cv(X['spine02']),'neck':cv(X['neck01']),'head':cv(X['head']),**{g:cv(X[m]) for g,m in [('armL','upperarm01.L'),('foreL','lowerarm01.L'),('handL','wrist.L'),('thighL','upperleg01.L'),('shinL','lowerleg01.L'),('footL','foot.L'),('toeL','toe2-1.L'),('fingL','finger3-1.L'),('tipL','finger3-2.L'),('thumbL','finger1-2.L')]}},eye=cv(X['eye.L']),parts={})
         for p in f['parts']:
             n=p['name']
-            if kind=='haimouni' and n not in('cloth','shoes'): d['parts'][n]='pilot'; continue
+            if kind=='haimouni' and n not in('cloth','shoes') or kind=='crew' and n in('shoes','eyes'): d['parts'][n]='pilot'; continue
             o=p['o']; F=p['F']; V=o['V']; N=normals(V,F[:,:,0]); key={}; idx=[]; src=[]; uv=[]
             for t,tu in zip(F[:,:,0].tolist(),p['uv'].tolist()):
                 for v,u in zip(t,tu):
@@ -38,6 +38,12 @@ def export(kinds,dst):
             im=p['im']; IM[kind+'_'+n]=webp(im,80 if n!='hair' else 72)
             if p.get('nrm'): IM[kind+'_'+n+'_n']=webp(load(p['nrm'],512).convert('RGB'),70); e['nrm']=1
             d['parts'][n]=e; print(kind,n,e['n'],len(idx)//3,len(IM[kind+'_'+n])//1024,'KB')
+    if crew: # the flight deck crew: a second, smaller file; in a bomber he wears the pilot's flight suit
+        J_['aircrew']=dict(at=J_['crew']['at'],eye=J_['crew']['eye'],parts={n:'pilot' if n in('cloth','shoes','eyes') else 'crew' for n in J_['crew']['parts']})
+        js='// The co-pilot: face, hair and uniform, built by tools/people from MakeHuman assets (CC0, public domain). Generated file, do not edit.\nG.CREW = '+json.dumps(dict(who=J_,img=IM,bin=base64.b64encode(bytes(B.b)).decode()),separators=(',',':'))+';\n'
+        open(dst,'w').write(js); print(len(js)//1024,'KB crew'); return
     js='// People: bodies, faces, hair and clothes, built by tools/people from MakeHuman assets (CC0, public domain). Generated file, do not edit.\nG.PEOPLE = '+json.dumps(dict(bones=GB,who=J_,img=IM,bin=base64.b64encode(bytes(B.b)).decode()),separators=(',',':'))+';\n'
     open(dst,'w').write(js); print(len(js)//1024,'KB total, geometry',len(B.b)//1024)
-if __name__=='__main__': export(['pilot','haimouni','yoshi'],sys.argv[1])
+if __name__=='__main__':
+    if len(sys.argv)>2: export(['crew'],sys.argv[2],True) # python3 export.py - ../../js/crewdata.js
+    else: export(['pilot','haimouni','yoshi'],sys.argv[1])

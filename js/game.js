@@ -1189,7 +1189,7 @@
   const elObj = $('objective'), elVig = $('vig'), elFlash = $('flash'), setOp = (el, v) => { v = Math.round(v * 200) / 200; if (el._op !== v) { el._op = v; el.style.opacity = v; } };
   function renderWorld() {
     const cp = g.model && g.model.userData.cockpit; if (!(g.spec && g.spec.rocket && G.Moon.away)) g.world.view(camera, scene.fog.density); if (g.state === 'cine' && cp) cp.visible = false;
-    if (cp && cp.visible && g.view === 1) { const P = g.model.userData.cp, S = P.stick.rotation; P.light.move = S.x + S.z * 1.37 + P.thr.position.z * 3; g.cabin.update(cp, P.light, camera, eff().shadows); }
+    if (cp && cp.visible && g.view === 1) { const P = g.model.userData.cp, S = P.stick.rotation; P.light.move = S.x + S.z * 1.37 + P.thr.position.z * 3 + (P.co ? P.co.S.e * 0.4 : 0); g.cabin.update(cp, P.light, camera, eff().shadows); }
     if (g.post && eff().post) { g.post.render(camera, !!(cp && cp.visible && g.view === 1), G.fx.shocks.map((k) => ({ p: k.p, r: k.r, k: k.k }))); return; }
     if (g.post) g.post.back.visible = false; renderer.setRenderTarget(null); renderer.render(scene, camera);
     if (cp && cp.visible && g.view === 1) {
