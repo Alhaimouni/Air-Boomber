@@ -199,7 +199,7 @@
     init(game, a) { g = game; api = a; },
     cull(cam, lod) { if (!M) return; const lim = 900 * clamp(lod, 0.5, 4); M.car.visible = mode !== '' || pos.distanceToSquared(cam) < lim * lim; },
     // keep someone of radius r on foot out of the bodywork
-    push(p, r, y) { if (!M || mode || Math.abs(y - pos.y) > 1.3) return; const l = local(p), cx = clamp(l[0], -0.88, 0.88), cz = clamp(l[1], -2.25, 2.25); let dx = l[0] - cx, dz = l[1] - cz, d = Math.hypot(dx, dz); if (d >= r) return; if (d < 1e-5) { l[0] = Math.sign(l[0] || 1) * (0.88 + r); } else { l[0] = cx + dx / d * r; l[1] = cz + dz / d * r; } at(l[0], l[1], _c); p.x = _c.x; p.z = _c.z; },
+    push(p, r, y) { if (world && world.street) world.street.push(p, r, y); if (!M || mode || Math.abs(y - pos.y) > 1.3) return; const l = local(p), cx = clamp(l[0], -0.88, 0.88), cz = clamp(l[1], -2.25, 2.25); let dx = l[0] - cx, dz = l[1] - cz, d = Math.hypot(dx, dz); if (d >= r) return; if (d < 1e-5) { l[0] = Math.sign(l[0] || 1) * (0.88 + r); } else { l[0] = cx + dx / d * r; l[1] = cz + dz / d * r; } at(l[0], l[1], _c); p.x = _c.x; p.z = _c.z; },
     silence() { sound(0, false); },
     // stand the car somewhere else, facing `y`
     put(x, z, y) { yaw = y; pos.set(x, floor(x, z, 1e9), z); rest(); slope = 0; if (!mode) solidBox(true); },

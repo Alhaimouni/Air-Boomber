@@ -115,6 +115,13 @@
     // is a thing of this size in the picture? Leaves its squared distance in d2
     _seen(x, y, z, r, far) { const e = this.eye, f = this.dir, dx = x - e.x, dy = y - e.y, dz = z - e.z; this.d2 = dx * dx + dy * dy + dz * dz; if (this.d2 > far * far) return false; const a = dx * f.x + dy * f.y + dz * f.z + r; return a > 0 && (this.d2 < r * r || this.d2 * this.cone < a * a); }
     _car(set, x, y, z, yaw, h) { if (this._seen(x, y, z, 6, NEAR + 20)) this._put(set[(h * 37 % 1 > 0.68 ? 1 : 0) + (this.d2 > this.fine ? 2 : 0)], x, y, z, yaw, h); }
+    // keep someone of radius r on foot out of the parked cars and the posts
+    push(p, r, y) {
+      if (!this.on || y - this.w.groundHeight(p.x, p.z) > 1.3) return;
+      const out = (dx, dz, hx, hz) => { const cx = clamp(dx, -hx, hx), cz = clamp(dz, -hz, hz), ex = dx - cx, ez = dz - cz, d = Math.hypot(ex, ez); if (d >= r) return; if (d > 1e-4) { p.x += ex / d * (r - d); p.z += ez / d * (r - d); } else if (hx - Math.abs(dx) < hz - Math.abs(dz)) p.x += (dx < 0 ? -1 : 1) * (hx - Math.abs(dx) + r); else p.z += (dz < 0 ? -1 : 1) * (hz - Math.abs(dz) + r); };
+      const P = this.L.park; for (let i = 0; i < P.length; i += 5) { const dx = p.x - P[i], dz = p.z - P[i + 2]; if (Math.abs(dx) > 4 || Math.abs(dz) > 4) continue; const along = Math.abs(Math.cos(P[i + 3])) > 0.5; out(dx, dz, along ? 0.92 : 2.25, along ? 2.25 : 0.92); }
+      [this.L.post, this.L.sig].forEach((Q) => { for (let i = 0; i < Q.length; i += 5) { const dx = p.x - Q[i], dz = p.z - Q[i + 2]; if (Math.abs(dx) < 2 && Math.abs(dz) < 2) out(dx, dz, 0.2, 0.2); } });
+    }
     // called with the camera as it will be drawn: only what is in the picture is sent to the graphics card
     view(camera) {
       const w = this.w, cam = this.eye.setFromMatrixPosition(camera.matrixWorld); Street.phase.value = (((85 - V * w.now) % 170) + 170) % 170;
