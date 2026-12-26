@@ -2,7 +2,7 @@ import sys,io,base64
 from figs import *
 from PIL import Image,ImageFilter
 Image.MAX_IMAGE_PIXELS=None
-A0=.49; BN={b['name']:b for b in BM['bones']}; J=BM['joints']; ORDER=[]
+A0=.49; THUMB=24; BN={b['name']:b for b in BM['bones']}; J=BM['joints']; ORDER=[]
 def _v(n):
     if n in ORDER: return
     p=BN[n]['parent']
@@ -72,8 +72,11 @@ def pose(P):
                 else:
                     q=t@G.T; e=np.array([0,0,1.]); u=q@e; u=u-(u@ad)*ad; an=np.arctan2(np.cross(e,u)@ad,e@u); G=rot(ad,an*.55)@G
             elif m.startswith('finger') and m[6]!='1':
-                f=int(m[6]);k=int(m[8]); G=rot(np.array([0,0,1.]),-sd*np.radians([14,24,14][k-1]*(1+.13*(f-2))))@G
-            elif m=='finger1-1': G=rot(np.array([0,0,1.]),-sd*.18)@rot(np.array([0,1.,0])*1.,sd*.12)@G
+                f=int(m[6]);k=int(m[8])
+                if k==1: # fingers side by side, not spread
+                    pn=nz(np.array([np.cos(A0)*sd,np.sin(A0),0])); u=nz(G@(H[m[:-1]+'2'+s]-H[n])); an=np.arctan2(u[2],u@ad); G=rot(np.cross(ad,np.array([0,0,1.])),-(an-np.radians([5,1,-2,-5][f-2])))@G
+                G=rot(np.array([0,0,1.]),-sd*np.radians([13,22,14][k-1]*(1+.2*(f-2))))@G
+            elif m=='finger1-1': G=rot(np.array([0,0,1.]),-sd*.26)@rot(np.array([np.cos(A0)*sd,np.sin(A0),0]),np.radians(THUMB)*sd)@rot(np.array([0,1.,0])*1.,sd*.12)@G
         R[n]=G
     def move(Q,W):
         V=np.zeros_like(Q)

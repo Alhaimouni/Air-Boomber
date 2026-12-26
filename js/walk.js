@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const T = THREE, V3 = T.Vector3, clamp = G.clamp, PI = Math.PI;
-  const R = 0.28, EYE = 1.64, JOG = 2, RUN = 7.6, STEP = 0.55; // metres, metres per second
+  const R = 0.28, EYE = 1.64, JOG = 1.6, RUN = 7.6, STEP = 0.55; // metres, metres per second
   const GREEN = '#6dff8f';
 
   // ---------- the aircraft parked at each airport, on a flight line beside the take-off end of the runway
@@ -131,8 +131,8 @@
       if (G.Car.update(dt, keys, J)) return;
       const k = keys, side = clamp((k.KeyD ? 1 : 0) - (k.KeyA ? 1 : 0) + J.roll, -1, 1), fwd = clamp((k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0) - J.pitch, -1, 1), run = k.ShiftLeft || k.ShiftRight || J.thr > 0.4;
       g.camYaw += ((k.ArrowLeft ? 1 : 0) - (k.ArrowRight ? 1 : 0)) * 2.1 * dt - J.lookX * 2.4 * dt; g.camPitch = clamp(g.camPitch - J.lookY * 1.6 * dt, -1.35, 1.35);
-      const m = Math.min(1, Math.hypot(side, fwd)), top = inside ? (run ? 3.4 : 2.2) : run ? RUN : JOG, a = g.camYaw, sx = -Math.sin(a) * fwd + Math.cos(a) * side, sz = -Math.cos(a) * fwd - Math.sin(a) * side, want = m > 0.05 ? m * top : 0;
-      speed += (want - speed) * (1 - Math.exp(-(want > speed ? 6 : 11) * dt));
+      const m = Math.min(1, Math.hypot(side, fwd)), top = inside ? (run ? 3.2 : 1.8) : run ? RUN : JOG, a = g.camYaw, sx = -Math.sin(a) * fwd + Math.cos(a) * side, sz = -Math.cos(a) * fwd - Math.sin(a) * side, want = m > 0.05 ? m * top : 0;
+      speed += (want - speed) * (1 - Math.exp(-(want > speed ? (speed > 1.2 ? 3.2 : 6) : 9) * dt));
       const x0 = pos.x, z0 = pos.z, face0 = face;
       if (want) { const to = Math.atan2(sx, sz); face += Math.atan2(Math.sin(to - face), Math.cos(to - face)) * (1 - Math.exp(-11 * dt)); }
       if (speed > 0.05) { const h = want ? Math.atan2(sx, sz) : face, n = Math.ceil(speed * dt / 0.12); for (let i = 0; i < n; i++) { const d = speed * dt / n, dx = Math.sin(h) * d, dz = Math.cos(h) * d; if (!move(pos.x + dx, pos.z + dz) && !move(pos.x + dx, pos.z)) move(pos.x, pos.z + dz); } } // slide along whatever is in the way
