@@ -513,10 +513,10 @@
   }
   function launchMissile(site) {
     const mesh = G.buildMissile(); scene.add(mesh);
-    const pos = new V3(site.x, site.y, site.z), dir = _a.copy(g.flight.pos).sub(pos).normalize(); dir.y = Math.max(dir.y, 0.5); dir.normalize();
-    g.missiles.push({ mesh, pos, dir: dir.clone(), speed: 80, t: 0, dist: 1e9, minDist: 1e9, away: 0, decoy: null });
+    const at = g.world.airdef.muzzle(site), pos = new V3(at.x, at.y, at.z), dir = _a.copy(g.flight.pos).sub(pos).normalize(); dir.y = Math.max(dir.y, 0.5); dir.normalize();
+    g.missiles.push({ mesh, pos, dir: dir.clone(), speed: 80, t: 0, dist: 1e9, minDist: 1e9, away: 0, decoy: null, pop: 0, y0: at.y });
     msg('Missile launch detected', 'bad'); G.audio.whoosh();
-    for (let i = 0; i < 14; i++) { const a = Math.random() * 6.283; G.fx.boil(site.x, 4, site.z, Math.cos(a) * 16, 2 + Math.random() * 6, Math.sin(a) * 16, 4 + Math.random() * 4, 3, 22, 0.9, 4, 0.75, 0.7, 1.2, -0.3); }
+    for (let i = 0; i < 14; i++) { const a = Math.random() * 6.283; G.fx.boil(at.x, at.gy + 1, at.z, Math.cos(a) * 16, 2 + Math.random() * 6, Math.sin(a) * 16, 4 + Math.random() * 4, 3, 22, 0.9, 4, 0.75, 0.7, 1.2, -0.3); }
   }
   function updateThreats(dt) {
     const f = g.flight, w = g.world;
@@ -535,9 +535,9 @@
         if (d < D.range && f.agl > 70 && !f.onGround) {
           g.locked = true; s.cool -= dt;
           if (s.cool <= 0 && g.missiles.length < D.maxMsl && g.samGrace < 0) { s.cool = D.cool * (0.75 + Math.random() * 0.6); launchMissile(s); }
-          if (D.flak && d < 4200 && f.pos.y < 3600 && g.flakT <= 0) { // anti-aircraft guns lead the target
+          if (D.flak && w.airdef.hasGuns(s) && d < 4200 && f.pos.y < 3600 && g.flakT <= 0) { // anti-aircraft guns lead the target
             g.flakT = D.flakRate * (0.6 + Math.random() * 0.8); const tt = Math.hypot(d, f.pos.y) / 760;
-            g.flakBursts.push({ t: tt, p: new V3((Math.random() - 0.5) * 2, (Math.random() - 0.5) * 1.2, (Math.random() - 0.5) * 2).multiplyScalar(D.flakErr).add(f.pos).addScaledVector(f.vel, tt) });
+            w.airdef.shoot(s); g.flakBursts.push({ t: tt, p: new V3((Math.random() - 0.5) * 2, (Math.random() - 0.5) * 1.2, (Math.random() - 0.5) * 2).multiplyScalar(D.flakErr).add(f.pos).addScaledVector(f.vel, tt) });
           }
         }
       });
@@ -549,7 +549,13 @@
       if (fl.t > 4.5) g.flareObjs.splice(i, 1);
     }
     for (let i = g.missiles.length - 1; i >= 0; i--) {
-      const m = g.missiles[i]; m.t += dt;
+      const m = g.missiles[i];
+      if (m.pop < 1) { // thrown straight up out of its tube by gas; the motor lights some 25 m above it, and it tips over towards the target
+        m.pop += dt; const q = Math.min(1, m.pop); m.pos.y = m.y0 + 34 * q - 9 * q * q; m.dist = m.pos.distanceTo(f.pos);
+        _b.set(0, 1, 0).lerp(m.dir, clamp((q - 0.7) / 0.3, 0, 1) * 0.6).normalize(); m.mesh.position.copy(m.pos).addScaledVector(_b, -3.6); _b.add(m.mesh.position); m.mesh.lookAt(_b); m.mesh.rotateY(Math.PI);
+        if (q < 0.5) G.fx.trail(m.pos.x, m.pos.y - 7, m.pos.z, 2.5, 0.4, 2.5); else if (q > 0.92) G.fx.flame(m.pos.x, m.pos.y - 7, m.pos.z, 5); if (g.state === 'fly') G.audio.warn('missile', dt, 1 - clamp(m.dist / 4000, 0, 1)); continue;
+      }
+      m.t += dt;
       const tp = m.decoy ? m.decoy.pos : f.pos, tv = m.decoy ? m.decoy.vel : f.vel;
       const dist = m.pos.distanceTo(tp);
       if (m.t < 3.5) m.speed = Math.min(g.diff.mslSpeed, m.speed + 300 * dt); else m.speed -= (10 + m.speed * 0.012) * dt;
@@ -755,14 +761,8 @@
     g.wing = []; g.mission = null; g.landCh = null; g.landNav = null; g.hotCity = null; $('objective').classList.add('hidden'); G.Story.clear(); G.Jobs.stop();
   }
   function ensureSites(city, n) {
-    const w = g.world, R = (city.rx || city.r);
-    let live = w.sams.filter((s) => s.alive && s.city === city.name), tries = 0;
-    while (live.length < n && tries++ < 80) {
-      const pe = G.cityEdge(city, Math.random() * 6.283, 350 + Math.random() * 650), x = pe[0], z = pe[1];
-      if (w.surfaceAt(x, z) !== 'grass' || w.rawHeight(x, z) < -0.5 || w.rawHeight(x, z) > 30 || live.some((s) => Math.hypot(s.x - x, s.z - z) < 420)) continue;
-      if (G.AIRPORTS.some((ap) => Math.abs(x - ap.x) < 900 && Math.abs(z - ap.z) < 2400)) continue;
-      live.push(G.addSam(w, city, x, z));
-    }
+    const w = g.world, live = w.sams.filter((s) => s.alive && s.city === city.name);
+    for (let p; live.length < n && (p = w.airdef.spot(city));) live.push(G.addSam(w, city, p[0], p[1]));
     return live;
   }
   function setObjective(lines) { const o = $('objective'); o.innerHTML = lines.map((l, i) => `<div class="${i ? '' : 'ttl'}">${l}</div>`).join(''); o.classList.remove('hidden'); o.classList.toggle('jobs', g.mode === 'free'); }

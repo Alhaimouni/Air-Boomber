@@ -5,6 +5,7 @@
   const me = () => { const p = G.game.flight.pos; return [p.x, p.y, p.z]; }, off = (x, y, z) => () => { const p = G.game.flight.pos; return [p.x + x, p.y + y, p.z + z]; };
   const DH = G.DEVHOUSE, CORE = { x: -32500, z: 45500 }, CV = G.CARRIER;
   const sam = (city, i) => () => { const s = G.game.world.sams.filter((q) => q.city === city), q = s[i % s.length]; return [q.x, q.y, q.z]; }; // a defence site, standing or not
+  const tube = (city, i) => () => { const w = G.game.world, l = w.sams.filter((q) => q.city === city), p = w.airdef.muzzle(l[i % l.length]); return [p.x, p.y, p.z]; }; // the mouth of one of its launch tubes
   const samOff = (city, i, x, y, z) => () => { const p = sam(city, i)(); return [p[0] + x, p[1] + y, p[2] + z]; };
   const card = (n, title, text) => ({ top: 'Chapter ' + n, title, text });
   const runway = (o) => Object.assign({ d: 6, cam: ['on', 'me', [-16, 2.2, -22], [-11, 5, -15], 42] }, o); // the player's aircraft waiting on the runway
@@ -31,7 +32,7 @@
             radio: [['ROOK', 'Gates are up. Just follow me through.']] },
           { type: 'evade', text: 'Survive the missiles', secs: 42, hint: 'Press C for flares and turn hard across the missile.', site: 'Corvessa', music: 'action',
             film: [
-              { d: 3.6, fin: 0.2, music: 'action', look: 'feed', cam: ['orbit', sam('Corvessa', 2), 70, 16, 2.2, 2.7, 46], ev: [[1.4, 'missile', samOff('Corvessa', 2, 0, 6, 0), samOff('Corvessa', 2, -1400, 900, 1200), 5]], say: [['ROOK', 'Wait. The Corvessa battery is turning. It is locking on to us!']] },
+              { d: 3.6, fin: 0.2, music: 'action', look: 'feed', cam: ['orbit', sam('Corvessa', 2), 70, 16, 2.2, 2.7, 46], ev: [[1.4, 'missile', tube('Corvessa', 2), samOff('Corvessa', 2, -1400, 900, 1200), 5]], say: [['ROOK', 'Wait. The Corvessa battery is turning. It is locking on to us!']] },
               { d: 3, cut: true, look: 'red', cam: ['pan', [-1800, 700, -4300], [-1500, 640, -4400], [0, 200, -9500], [0, 200, -9500], 44], ev: [[0, 'glitch', 0.6]], say: [['HADDAD', 'LANTERN is not answering. Kestrel, you are being fired on. Break, break!']] }],
             radio: [['HADDAD', 'Flares with C. Turn across the missile, do not run from it.']], done: [['ROOK', 'I am hit but still flying. What was that?'], ['HADDAD', 'Every city went dark at the same second. Come home, both of you. Now.']] },
           { type: 'land', at: [0], text: 'Land at Capital Intl', hint: 'Under 250 kt: gear G, flaps F twice. Touch down gently, then hold B.', music: 'tense', radio: [['HADDAD', 'Runway 36 is yours. Slow down, gear, flaps, and a gentle hand.']] }

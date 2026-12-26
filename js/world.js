@@ -492,8 +492,8 @@
       { const own = new T.Mesh(new T.BufferGeometry(), makeCityMaterial(cityEnv)); own.visible = false; this.scene.add(own); } // a building that is hit is drawn from both sides; this gets that shader built while loading
  this.hits = []; this.hitT = 0; this.now = 0; this.farDirty = true;
       this.destroyedCount = 0; this.targetCount = 0;
-      this._terrain(); AIRPORTS.forEach((a, i) => this._airport(a, i)); this._carrier(); this._spaceCenter();
-      G.buildCity(this); this._roads();
+      this.airdef = new G.AirDef(this); this._terrain(); AIRPORTS.forEach((a, i) => this._airport(a, i)); this._carrier(); this._spaceCenter();
+      G.buildCity(this); this.airdef.ready(); this._roads();
       this._batch();
       this._trees(); this._scenery(); this._nightLamps(); this.devhouse = new G.DevHouse(this);
       this._map();
@@ -723,7 +723,7 @@
       // the same two triangles the GPU draws, so wheels meet the ground exactly where it is seen
       return u + v <= 1 ? hs[k] + u * (hs[k + 1] - hs[k]) + v * (hs[k + N + 1] - hs[k]) : hs[k + N + 2] + (1 - u) * (hs[k + N + 1] - hs[k + N + 2]) + (1 - v) * (hs[k + 1] - hs[k + N + 2]);
     }
-    groundHeight(x, z) { return onDeck(x, z) ? CARRIER.deckY : Math.max(this.rawHeight(x, z), SEA); }
+    groundHeight(x, z) { return onDeck(x, z) ? CARRIER.deckY : Math.max(this.rawHeight(x, z), SEA) + this.airdef.rise(x, z); }
     onDeck(x, z) { return onDeck(x, z); }
     surfaceAt(x, z) {
       if (onDeck(x, z)) return 'paved';
@@ -853,7 +853,7 @@
 
     // register a building built in local coordinates
     addBuilding(gb, x, y, z, o) {
-      o = o || {}; if (o.landmark || o.airport || o.kind === 'sam') gb.twoSided();
+      o = o || {}; if (o.landmark || o.airport) gb.twoSided();
       const mesh = null, par = o.group || this.curGroup || this.scene; // drawn as part of a batch until it is hit (see _batch)
       const hw = (gb.maxx - gb.minx) / 2, hd = (gb.maxz - gb.minz) / 2, cx = x + (gb.maxx + gb.minx) / 2, cz = z + (gb.maxz + gb.minz) / 2;
       const h = o.ch || gb.maxy, vol = hw * 2 * hd * 2 * h * (o.fill || 0.6);
@@ -887,6 +887,11 @@
         const k = ix + ',' + iz; let a = this.grid.get(k); if (!a) this.grid.set(k, a = []); a.push(b);
       }
       return b;
+    }
+    // something that can be destroyed but draws itself: b.own.hit is told when that happens
+    enlist(b) {
+      this.buildings.push(b); this.targetCount++;
+      for (let ix = Math.floor((b.x - b.hw) / 250); ix <= Math.floor((b.x + b.hw) / 250); ix++) for (let iz = Math.floor((b.z - b.hd) / 250); iz <= Math.floor((b.z + b.hd) / 250); iz++) { const k = ix + ',' + iz; let a = this.grid.get(k); if (!a) this.grid.set(k, a = []); a.push(b); }
     }
 
     // Buildings are merged into one mesh per 700 m cell (two, in fact: the bulk, and a layer of small parts that is only
@@ -1049,9 +1054,9 @@
     // from: blast position; tall slender buildings hit off-centre may topple away from it
     destroy(b, delay, from) {
       if (!b.alive || b.shield) return;
+      if (b.own) { this.destroyedCount++; b.own.hit(delay, from); this._mapKill(b); return; }
       b.alive = false; b.falling = true; this._panes(b); this._detach(b);
       if (!b.airport) this.destroyedCount++;
-      if (b.kind === 'sam' && b.sam) b.sam.alive = false;
       const c = { b, t: -delay, dust: 0, deb: 0, mode: 'pancake' };
       const wide = Math.max(b.hw, b.hd) * 2;
       if (from && b.top > 55 && b.top / wide > 1.5 && Math.random() < 0.55) {
@@ -1068,7 +1073,7 @@
     update(dt, cam) {
       const fx = G.fx;
       if (this.seaU) this.seaU.time.value += dt;
-      this.devhouse.update(dt, cam);
+      this.devhouse.update(dt, cam); if (cam) this.airdef.update(dt, cam, clamp(this.lodK || 1, 0.75, 4));
       this.now += dt; HU.uNow.value = this.now; if (cam && (this.hitT -= dt) <= 0) { this.hitT = 0.4; this._hitUniforms(cam); }
       if (this.collapsing.length) this.farDirty = true;
       // level of detail: lodK is how many screen pixels a metre covers relative to a 1080p screen at the normal field of view,
@@ -1200,6 +1205,7 @@
 
     // ground kept clear of trees and farms: airports, the space center, roads and their verges
     _keepOff(x, z) {
+      if (this.airdef.holds(x, z, 6)) return true;
       if (this.roadDist[Math.round((z + HALF) / CELL) * (N + 1) + Math.round((x + HALF) / CELL)] < 75) return true;
       for (let i = 0; i < AIRPORTS.length; i++) { const a = AIRPORTS[i]; if ((Math.abs(x - a.x) < 320 && Math.abs(z - a.z) < 3400) || (x > a.x && x < a.x + 760 && Math.abs(z - a.z) < 900)) return true; }
       return Math.hypot(x - PAD.x, z - PAD.z) < 1200;
@@ -1259,7 +1265,7 @@
       const nearAp = (x, z, pad) => AIRPORTS.some((a) => Math.abs(x - a.x) < 900 + (pad || 0) && Math.abs(z - a.z) < 3700 + (pad || 0)) || Math.hypot(x - PAD.x, z - PAD.z) < 1500;
       const ok = (x, z, flat) => {
         const h = self.rawHeight(x, z); if (h < -0.2 || h > 1400) return -1;
-        if (self.surfaceAt(x, z) !== 'grass' || nearAp(x, z)) return -1;
+        if (self.surfaceAt(x, z) !== 'grass' || nearAp(x, z) || self.airdef.holds(x, z, 12)) return -1;
         if (flat && (Math.abs(self.rawHeight(x + 30, z) - h) > flat || Math.abs(self.rawHeight(x, z + 30) - h) > flat)) return -1;
         return h;
       };
@@ -1368,6 +1374,7 @@
         return true;
       };
       const claim = (x0, x1, z0, z1) => { const c = [x0, x1, z0, z1]; for (let ix = Math.floor(x0 / CL); ix <= Math.floor(x1 / CL); ix++) for (let iz = Math.floor(z0 / CL); iz <= Math.floor(z1 / CL); iz++) { const k = ix + ',' + iz; let a = claims.get(k); if (!a) claims.set(k, a = []); a.push(c); } };
+      this.airdef.spots.forEach((l) => l.forEach((p) => claim(p[0] - 135, p[0] + 135, p[1] - 135, p[1] + 135))); // ground kept for air defence
       const late = []; // things that stand beside the fields are placed after every field has claimed its ground
       for (let i = 0; i < 3000; i++) {
         const fz0 = flats[i % flats.length], fa = r() * 6.283, fr = Math.sqrt(r()) * fz0[2], x = fz0[0] + Math.cos(fa) * fr, z = fz0[1] + Math.sin(fa) * fr;

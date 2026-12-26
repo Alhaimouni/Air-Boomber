@@ -266,6 +266,8 @@
       }
       if (n) this.tex.needsUpdate = true;
     }
+    // the ground there has changed: plant those squares again
+    replant(x, z, r) { for (let j = Math.floor((z - r) / CELL); j <= Math.floor((z + r) / CELL); j++) for (let i = Math.floor((x - r) / CELL); i <= Math.floor((x + r) / CELL); i++) this.has[((j % GRID) + GRID) % GRID * GRID + ((i % GRID) + GRID) % GRID] = NaN; this.todo = true; }
     _fill(s, ci, cj) {
       const rnd = G.rng((Math.imul(ci, 73856093) ^ Math.imul(cj, 19349663)) >>> 0 || 1), A = this.data, st = CELL / SIDE, o = s * PER; let k = o;
       for (let j = 0; j < SIDE; j++) for (let i = 0; i < SIDE; i++) { const x = ci * CELL + (i + rnd()) * st, z = cj * CELL + (j + rnd()) * st, q = this.plant(x, z, rnd); if (!q) continue; A[k * 4] = x; A[k * 4 + 1] = this.heightAt(x, z) - 0.6; A[k * 4 + 2] = z; A[k * 4 + 3] = q[0] + 100 * q[1]; rnd(); k++; }
