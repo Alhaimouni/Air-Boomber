@@ -138,10 +138,10 @@
         vec3 p = vP + d * dt * (i + j); float z = p.z, r = length(p.xy) * 1.5, s = z * asp * 1.5; // r and s in nozzle radii
         float fl = ns(vec2(s * 1.1 - t * 34.0, r * 2.4 + a * 1.3)) * 0.65 + ns(vec2(s * 3.1 - t * 61.0, r * 5.0 - a * 2.0)) * 0.35;
         float R = 0.86 * (1.0 + 0.10 * sin(min(s, 3.14))) * (1.0 - 0.55 * z) * (0.90 + 0.2 * fl), sheath = exp(-pow(r / R, 4.0) * 1.6) * pow(1.0 - z, 1.5);
-        float ph = fract(s / 1.75 + 0.12) - 0.5, rc = 0.56 * (1.0 - 0.5 * z), dia = max(0.0, 1.0 - r / rc * 1.15 - abs(ph) * 1.7), keep = 1.0 - smoothstep(0.25, 0.85, z);
+        float ph = fract(s / 1.75 + 0.12) - 0.5, rc = 0.56 * (1.0 - 0.5 * z), dia = max(0.0, 1.0 - r / rc * 1.15 - abs(ph) * 1.25), keep = 1.0 - smoothstep(0.25, 0.85, z);
         float core = exp(-pow(r / (rc * 0.95), 2.0) * 1.8) * pow(1.0 - z, 1.6);
         sum += (mix(vec3(0.30, 0.26, 0.95), vec3(1.0, 0.36, 0.09), smoothstep(0.0, 0.42, z)) * sheath * (0.35 + 0.85 * fl) * 0.42
-          + mix(vec3(0.75, 0.55, 1.1), vec3(1.25, 0.55, 0.2), smoothstep(0.0, 0.35, z)) * core * 0.55 + vec3(1.5, 0.95, 0.6) * dia * dia * keep * 2.1) * w; }
+          + mix(vec3(0.75, 0.55, 1.1), vec3(1.25, 0.55, 0.2), smoothstep(0.0, 0.35, z)) * core * 0.8 + vec3(1.5, 0.95, 0.6) * dia * dia * keep * 1.25) * w; }
       gl_FragColor = vec4(sum, 1.0); }`;
   K.flameT = { value: 0 }; let cyl = null;
   // wide, high: for a plume that is not round
