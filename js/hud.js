@@ -173,6 +173,18 @@
     }
     x.strokeStyle = x.fillStyle = GREEN; x.lineWidth = 1.6;
   }
+  // the outside view: speed in the top left corner, height in the top right (style.css moves the money and the goals below them)
+  function corners(g, x, W, f) {
+    const rk = !!g.spec.rocket, high = f.pos.y > 30000;
+    const box = (bx, name, val, unit) => {
+      x.fillStyle = 'rgba(8,12,16,0.6)'; x.fillRect(bx, 12, 150, 56); x.strokeRect(bx, 12, 150, 56); x.fillStyle = GREEN;
+      x.textAlign = 'left'; x.font = '12px Consolas, monospace'; x.fillText(name, bx + 10, 25);
+      x.font = 'bold 26px Consolas, monospace'; x.fillText(val, bx + 10, 49);
+      x.textAlign = 'right'; x.font = '13px Consolas, monospace'; x.fillText(unit, bx + 141, 52);
+    };
+    box(16, 'SPEED', String(Math.round(rk ? f.V : f.ias * G.KTS)), rk ? 'M/S' : 'KT');
+    box(W - 166, 'ALTITUDE', high ? (f.pos.y / 1000).toFixed(1) : String(Math.round(f.pos.y * G.FT / 10) * 10), high ? 'KM' : 'FT');
+  }
   // incoming missiles: an arrow towards each one, with its distance
   function missileArrows(g, x, W, H) {
     g.missiles.forEach((m) => {
@@ -195,10 +207,10 @@
     x.lineWidth = 1.6; x.strokeStyle = GREEN; x.fillStyle = GREEN; x.font = '13px Consolas, monospace'; x.textBaseline = 'middle';
     // (the dark halo that keeps the symbology readable over bright ground is a single CSS drop-shadow on the canvas,
     // set in game.js: one GPU pass a frame instead of a blurred shadow behind each of several hundred strokes)
-    // From outside the aircraft the picture stays clean: the map, the aircraft's controls, the bomb aim point and incoming missiles.
-    // Flight lines, speed, height and target markers are read in the cockpit view (V).
+    // From outside the aircraft the picture stays clean: speed and height in the corners, the map, the aircraft's controls,
+    // the bomb aim point and incoming missiles. Flight lines and target markers are read in the cockpit view (V).
     if (g.view !== 1) {
-      systems(g, x, W, H, f); x.font = '13px Consolas, monospace'; mapOverlay(g, x, H, f, yaw); outsideAim(g, x, W, H);
+      corners(g, x, W, f); systems(g, x, W, H, f); x.font = '13px Consolas, monospace'; mapOverlay(g, x, H, f, yaw); outsideAim(g, x, W, H);
       if (!g.missiles.length) return;
       if (performance.now() % 500 < 300) { x.textAlign = 'center'; x.font = 'bold 22px Consolas, monospace'; x.fillStyle = RED; x.fillText(MISSILE, W / 2, H * 0.26); x.font = '13px Consolas, monospace'; }
       missileArrows(g, x, W, H); return;
