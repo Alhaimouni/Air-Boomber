@@ -3,7 +3,7 @@
 // Everything is in the aircraft's frame: +Z is aft. The colours of the petals are worked out in skin.js ('petal' and 'liner').
 (function () {
   'use strict';
-  const T = THREE, K = G.AF, M = K.M, clamp = G.clamp, std = K.std, at = K.at, fus = K.fus, PI2 = Math.PI * 2;
+  const T = THREE, K = G.AF, M = K.M, clamp = G.clamp, std = K.std, at = K.at, fus = K.fus, loft = K.skin, PI2 = Math.PI * 2;
 
   // n: petals; len: how far the petals run (1 = as given by the type); saw: length of the points at the end; bulge: how long the petals stay
   // cylindrical before they close; band: width of the bare ring in front; col, metal, rough: the petals; heat: how far they are stained;
@@ -96,6 +96,12 @@
     s.closePath(); holes.forEach((h) => { const c = new T.Path(); c.absarc(h[0], h[1], h[2], 0, PI2, true); s.holes.push(c); }); const g = new T.ShapeGeometry(s, 24); g.userData.k = 'e'; return at(new T.Mesh(g, mat), 0, 0, q[0]);
   };
 
+  // the bare, heat-stained metal skin round the last metres of an engine. rows: sections of the pipe, [z, halfWidth, top, bottom, ...]; it stands
+  // a finger's width proud of the paint, so where the pipe sinks into the body the edge of the metal follows the curve by itself
+  K.bareMetal = function (rows, z0, z1, col, off) {
+    const q = [0, 0.02, 0.35, 0.7, 1].map((t) => { const a = K.loft.sec(rows, z0 + (z1 - z0) * t).slice(), w = t ? off : 0; a[1] += w; a[2] += w; a[3] -= w; return a; });
+    return loft(q, matOf('bare' + col, col, 0.5, 0.42, { kind: 'band' }), { dense: true, open: 'fa', seg: 40 });
+  };
   // ---------- the flat nozzle of the F-22: two thick wedges that end in a blunt V and swing together with the tailplanes, between fixed side plates
   // x, y, z: middle of the hinge line; w, h: half width and half height there; len: to the corners of the V, tip: the V itself
   K.flatNozzle = function (m, x, y, z, w, h, len, tip, reg) {
@@ -146,7 +152,7 @@
   };
 
   // ---------- the afterburner plume. A slim cylinder is drawn round it and the light is added up along the line of sight through the gas, so it is
-  // right from every side, also from straight behind: a violet root, a hot core with standing shock diamonds, and an orange sheath that frays out
+  // right from every side, also from straight behind: a violet root, a smooth hot core, and an orange sheath that frays out
   const FV = `#include <common>
     #include <logdepthbuf_pars_vertex>
     varying vec3 vP; varying vec3 vC;
@@ -167,10 +173,10 @@
         vec3 p = vP + d * dt * (i + j); float z = p.z, r = length(p.xy) * 1.5, s = z * asp * 1.5; // r and s in nozzle radii
         float fl = ns(vec2(s * 1.1 - t * 34.0, r * 2.4 + a * 1.3)) * 0.65 + ns(vec2(s * 3.1 - t * 61.0, r * 5.0 - a * 2.0)) * 0.35;
         float R = 0.86 * (1.0 + fire * 0.35 * smoothstep(0.0, 0.3, z)) * (1.0 + 0.10 * sin(min(s, 3.14))) * (1.0 - 0.55 * z) * (0.90 + 0.2 * fl), sheath = exp(-pow(r / R, 4.0) * 1.6) * pow(1.0 - z, 1.5);
-        float ph = fract(s / 1.75 + 0.12) - 0.5, rc = 0.56 * (1.0 - 0.5 * z), dia = max(0.0, 1.0 - r / rc * 1.15 - abs(ph) * 1.25), keep = 1.0 - smoothstep(0.25, 0.85, z);
+        float rc = 0.56 * (1.0 - 0.5 * z);
         float core = exp(-pow(r / (rc * 0.95), 2.0) * 1.8) * pow(1.0 - z, 1.6);
         sum += (mix(vec3(0.30, 0.26, 0.95), vec3(1.0, 0.36, 0.09), smoothstep(0.0, 0.42, z)) * sheath * (0.35 + 0.85 * fl) * 0.42
-          + mix(vec3(0.75, 0.55, 1.1), vec3(1.25, 0.55, 0.2), smoothstep(0.0, 0.35, z)) * core * 0.8 + vec3(1.5, 0.95, 0.6) * dia * dia * keep * 1.25) * w; }
+          + mix(vec3(0.75, 0.55, 1.1), vec3(1.25, 0.55, 0.2), smoothstep(0.0, 0.35, z)) * core * 1.0) * w; }
       sum = mix(sum, vec3(1.9, 1.15, 0.5) * dot(sum, vec3(0.9)), fire); gl_FragColor = vec4(sum, 1.0); }`;
   K.flameT = { value: 0 }; let cyl = null;
   // wide, high: for a plume that is not round; fire: the yellow-white fire of a rocket instead of an afterburner
