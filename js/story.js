@@ -146,7 +146,7 @@
         if (i < S.i) L.push('<span class="ok">✓ ' + q.text + '</span>'); else if (i > S.i) L.push('<span class="dim">○ ' + q.text + '</span>');
         else {
           let x = ''; if (q.type === 'gates' || q.type === 'reach' || q.type === 'photo') x = q.pts.length > 1 ? ' ' + S.p + ' / ' + q.pts.length : ''; else if (q.type === 'destroy' || q.type === 'gens') x = ' ' + (S.targets.length - S.left) + ' / ' + S.targets.length; else if (q.type === 'evade') x = ' ' + Math.max(0, Math.ceil(q.secs - S.st)) + ' s'; else if (q.type === 'chase') x = ' ' + Math.floor(S.p / q.secs * 100) + '%'; else if (q.type === 'core') x = ' ' + Math.round((core ? Math.max(0, core.hp) : 0) / 4 * 100) + '% left';
-          L.push('<span class="now">▶ ' + q.text + x + '</span>'); if (q.under) L.push('<div class="meter"><i style="width:' + Math.round(S.meter * 100) + '%;background:' + (S.meter > 0.6 ? '#ff4b3a' : S.meter > 0.25 ? '#ffc341' : '#6dff8f') + '"></i></div>'); if (q.type === 'chase') L.push('<div class="meter"><i style="width:' + Math.min(100, S.p / q.secs * 100).toFixed(0) + '%"></i></div>'); if (q.hint) L.push('<span class="hint">' + q.hint + '</span>');
+          L.push('<span class="now">▶ ' + q.text + x + '</span>'); if (q.under) L.push('<div class="meter"><i style="width:' + Math.round(S.meter * 100) + '%;background:' + (S.meter > 0.6 ? '#ff4b3a' : S.meter > 0.25 ? '#ffc341' : '#6dff8f') + '"></i></div>'); if (q.type === 'chase') L.push('<div class="meter"><i style="width:' + Math.min(100, S.p / q.secs * 100).toFixed(0) + '%"></i></div>'); if (q.hint) L.push('<span class="hint">' + G.units.text(q.hint) + '</span>');
         }
       });
       const b = S.c.bonus.map((q) => { const bad = q[0] === 'time' ? S.t > q[1] : q[0] === 'hull' ? S.hull < q[1] : q[0] === 'alerts' ? S.alerts > q[1] : q[0] === 'bombs' ? S.bombs > q[1] : false; return '<span class="' + (bad ? 'dim' : 'tm') + '">' + (bad ? '✗' : '★') + ' ' + q[2] + '</span>'; });
@@ -294,12 +294,14 @@
       const cp = sv.cp && sv.cp.ch === sv.sel; $('storyFrom').parentNode.classList.toggle('hidden', !cp); if (!cp) $('storyFrom').value = 'cp'; $('storyMusic').checked = music.on;
       return CH[sv.sel];
     },
+    plane() { return CH[sv.sel].plane; },
+    pick(d) { const i = clamp(sv.sel + d, 0, Math.min(sv.open, CH.length - 1)); if (i !== sv.sel) { sv.sel = i; persist(); api.modeUI(); } },
     brief() { const c = CH[sv.sel], cp = sv.cp && sv.cp.ch === sv.sel; return c.about + ' You fly the ' + G.aircraftById(c.plane).name + ', lent by the squadron.' + (cp ? ' Checkpoint: ' + c.steps[sv.cp.i].text + '.' : ''); },
     label() { const cp = sv.cp && sv.cp.ch === sv.sel && $('storyFrom').value === 'cp'; return (cp ? 'Continue' : 'Play') + ' chapter ' + (sv.sel + 1); },
     log() {
       const row = (done, name, note, right) => `<div class="quest${done ? ' done' : ''}"><i>${done ? '✓' : '○'}</i><b>${name}</b><em>${right}</em><small>${note}</small></div>`;
-      $('qMain').innerHTML = CH.map((c, i) => { const d = sv.done[i], lock = i > sv.open; return row(!!d, (i + 1) + '. ' + (lock ? 'Locked' : c.name), lock ? 'Finish the chapter before it.' : c.bonus.map((b) => b[2]).join('. ') + '.', d ? '★'.repeat(d.stars) + '☆'.repeat(3 - d.stars) : lock ? '' : G.money(c.reward)); }).join('');
-      $('qSide').innerHTML = D.side.map((q) => { const s = sv.side[q[0]] || { n: 0 }; return row(!!s.done, q[1], q[4], s.done ? 'Done' : (q[2] > 1 ? Math.floor(s.n) + ' / ' + q[2] + ' · ' : '') + G.money(q[3])); }).join('');
+      $('qMain').innerHTML = CH.map((c, i) => { const d = sv.done[i], lock = i > sv.open; return row(!!d, (i + 1) + '. ' + (lock ? 'Locked' : c.name), lock ? 'Finish the chapter before it.' : c.bonus.map((b) => G.units.text(b[2])).join('. ') + '.', d ? '★'.repeat(d.stars) + '☆'.repeat(3 - d.stars) : lock ? '' : G.money(c.reward)); }).join('');
+      $('qSide').innerHTML = D.side.map((q) => { const s = sv.side[q[0]] || { n: 0 }; return row(!!s.done, q[1], G.units.text(q[4]), s.done ? 'Done' : (q[2] > 1 ? Math.floor(s.n) + ' / ' + q[2] + ' · ' : '') + G.money(q[3])); }).join('');
       $('quests').classList.remove('hidden');
     }
   };

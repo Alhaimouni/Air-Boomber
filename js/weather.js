@@ -289,7 +289,7 @@
       let b = null, bd = 1e12; this.cells.forEach((c) => { const d = Math.hypot(c.x - at.x, c.z - at.z) - c.R; if (d < bd) { bd = d; b = c; } });
       return NAMES[b.kind] + (bd < 0 ? ' here' : ' ' + Math.max(1, Math.round(bd / 1000)) + ' km to the ' + compass(b.x - at.x, b.z - at.z)) + ' · wind ' + this.windText();
     }
-    windText(w) { w = w || this.amb; const s = Math.hypot(w.x, w.z); return s < 0.5 ? 'calm' : String(Math.round((Math.atan2(-w.x, w.z) * 57.2958 + 360) % 360 / 10) * 10 || 360).padStart(3, '0') + '° ' + Math.round(s * G.KTS) + ' kt'; }
+    windText(w) { w = w || this.amb; const s = Math.hypot(w.x, w.z); return s < 0.5 ? 'calm' : String(Math.round((Math.atan2(-w.x, w.z) * 57.2958 + 360) % 360 / 10) * 10 || 360).padStart(3, '0') + '° ' + Math.round(G.units.spd(s)) + ' ' + G.units.spdU; }
   }
   G.WX = { u: WU, t: WT, S0: NU, sky: U.slice(NU), glass: { value: new T.Vector3() }, MODES, MAX, Weather, PUFFS: 135 };
 })();

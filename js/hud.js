@@ -23,9 +23,9 @@
   function glassData(g, x, q, ppr) {
     const f = g.flight, cx = (q[0][0] + q[1][0] + q[2][0] + q[3][0]) / 4, cy = (q[0][1] + q[1][1] + q[2][1] + q[3][1]) / 4, fs = clamp(ppr * 0.0215, 11, 26), k = ppr, F = (m) => { x.font = 'bold ' + (fs * (m || 1)).toFixed(1) + 'px Consolas, monospace'; }, w = g.currentWeapon();
     const y0 = cy - 0.035 * k, L = cx - 0.092 * k, R = cx + 0.092 * k, ln = fs * 1.2; x.lineWidth = Math.max(1.1, fs * 0.09); x.textAlign = 'center';
-    F(1.12); x.strokeRect(L - 0.044 * k, y0 - fs * 0.8, 0.078 * k, fs * 1.6); x.fillText(String(Math.round(f.ias * G.KTS)), L - 0.005 * k, y0 + 1); x.strokeRect(R - 0.043 * k, y0 - fs * 0.8, 0.088 * k, fs * 1.6); x.fillText(String(Math.round(f.pos.y * G.FT / 10) * 10), R + 0.001 * k, y0 + 1);
+    F(1.12); x.strokeRect(L - 0.044 * k, y0 - fs * 0.8, 0.078 * k, fs * 1.6); x.fillText(String(Math.round(G.units.spd(f.ias))), L - 0.005 * k, y0 + 1); x.strokeRect(R - 0.043 * k, y0 - fs * 0.8, 0.088 * k, fs * 1.6); x.fillText(String(G.units.alt(f.pos.y)), R + 0.001 * k, y0 + 1);
     F(0.9); x.textAlign = 'left'; ['M ' + f.mach.toFixed(2), 'G ' + f.nz.toFixed(1), 'α ' + (f.alpha * 57.3).toFixed(0)].forEach((t, i) => x.fillText(t, L - 0.044 * k, y0 + ln * (i + 1.5))); x.textAlign = 'right';
-    ['R ' + Math.round(Math.max(0, f.agl) * G.FT), (f.vel.y >= 0 ? '+' : '') + Math.round(f.vel.y * 196.85 / 10) * 10, w ? w.def.short + ' ' + w.count : ''].forEach((t, i) => x.fillText(t, R + 0.045 * k, y0 + ln * (i + 1.5)));
+    ['R ' + G.units.alt(Math.max(0, f.agl)), (f.vel.y >= 0 ? '+' : '') + G.units.vs(f.vel.y), w ? w.def.short + ' ' + w.count : ''].forEach((t, i) => x.fillText(t, R + 0.045 * k, y0 + ln * (i + 1.5)));
     const e = f.euler(), hdg = ((-e.y * 57.2958) % 360 + 360) % 360, ty = cy - 0.128 * k, tw = 0.07 * k; x.textAlign = 'center'; F(0.85);
     for (let d = Math.ceil((hdg - 14) / 5) * 5; d <= hdg + 14; d += 5) { const px = cx + (d - hdg) / 14 * tw, dd = ((d % 360) + 360) % 360; x.beginPath(); x.moveTo(px, ty); x.lineTo(px, ty + (d % 10 ? 0.4 : 0.7) * fs); x.stroke(); if (!(d % 10)) x.fillText(String(dd / 10).padStart(2, '0'), px, ty - fs * 0.6); }
     x.beginPath(); x.moveTo(cx, ty + fs * 0.8); x.lineTo(cx - fs * 0.35, ty + fs * 1.4); x.lineTo(cx + fs * 0.35, ty + fs * 1.4); x.closePath(); x.stroke();
@@ -41,17 +41,17 @@
       x.font = '13px Consolas, monospace';
     };
     const rk = !!g.spec.rocket, hiAlt = f.pos.y > 30000;
-    boxed(lx, cy, String(Math.round(rk ? f.V : f.ias * G.KTS)), 'l');
+    const U = G.units; boxed(lx, cy, String(Math.round(rk ? f.V : U.spd(f.ias))), 'l');
     x.textAlign = 'right';
-    x.fillText(rk ? 'M/S' : 'KIAS', lx, cy - 26);
+    x.fillText(rk ? 'M/S' : U.metric ? 'KM/H' : 'KIAS', lx, cy - 26);
     x.fillText('M ' + f.mach.toFixed(2), lx, cy + 28);
     x.fillText('G ' + f.nz.toFixed(1), lx, cy + 46);
     x.fillText('AOA ' + (f.alpha * 57.3).toFixed(0) + '°', lx, cy + 64);
-    boxed(rx, cy, hiAlt ? (f.pos.y / 1000).toFixed(1) : String(Math.round(f.pos.y * G.FT / 10) * 10), 'r');
+    boxed(rx, cy, hiAlt ? (f.pos.y / 1000).toFixed(1) : String(U.alt(f.pos.y)), 'r');
     x.textAlign = 'left';
-    x.fillText(hiAlt ? 'ALT KM' : 'ALT FT', rx, cy - 26);
-    x.fillText(hiAlt ? 'R ' + (Math.max(0, f.agl) / 1000).toFixed(1) + ' KM' : 'R ' + Math.round(Math.max(0, f.agl) * G.FT), rx, cy + 28);
-    x.fillText('VS ' + Math.round(f.vel.y * 196.85 / 10) * 10, rx, cy + 46);
+    x.fillText(hiAlt ? 'ALT KM' : 'ALT ' + U.altU.toUpperCase(), rx, cy - 26);
+    x.fillText(hiAlt ? 'R ' + (Math.max(0, f.agl) / 1000).toFixed(1) + ' KM' : 'R ' + U.alt(Math.max(0, f.agl)), rx, cy + 28);
+    x.fillText('VS ' + U.vs(f.vel.y), rx, cy + 46);
 
     // heading tape
     const hdg = ((-yaw * 57.2958) % 360 + 360) % 360, ty = 46, tw = Math.min(260, W * 0.25);
@@ -173,17 +173,16 @@
     }
     x.strokeStyle = x.fillStyle = GREEN; x.lineWidth = 1.6;
   }
-  // the outside view: speed in the top left corner, height in the top right (style.css moves the money and the goals below them)
+  // the outside view: two small boxes, speed in the top left corner and height in the top right (style.css keeps the money and the goals below them)
   function corners(g, x, W, f) {
-    const rk = !!g.spec.rocket, high = f.pos.y > 30000;
+    const rk = !!g.spec.rocket, high = f.pos.y > 30000, U = G.units;
     const box = (bx, name, val, unit) => {
-      x.fillStyle = 'rgba(8,12,16,0.6)'; x.fillRect(bx, 12, 150, 56); x.strokeRect(bx, 12, 150, 56); x.fillStyle = GREEN;
-      x.textAlign = 'left'; x.font = '12px Consolas, monospace'; x.fillText(name, bx + 10, 25);
-      x.font = 'bold 26px Consolas, monospace'; x.fillText(val, bx + 10, 49);
-      x.textAlign = 'right'; x.font = '13px Consolas, monospace'; x.fillText(unit, bx + 141, 52);
+      x.fillStyle = 'rgba(8,12,16,0.5)'; x.fillRect(bx, 12, 122, 26); x.fillStyle = GREEN;
+      x.textAlign = 'left'; x.font = '11px Consolas, monospace'; x.fillText(name, bx + 8, 26); x.fillText(unit, bx + 88, 26);
+      x.textAlign = 'right'; x.font = 'bold 16px Consolas, monospace'; x.fillText(val, bx + 84, 26);
     };
-    box(16, 'SPEED', String(Math.round(rk ? f.V : f.ias * G.KTS)), rk ? 'M/S' : 'KT');
-    box(W - 166, 'ALTITUDE', high ? (f.pos.y / 1000).toFixed(1) : String(Math.round(f.pos.y * G.FT / 10) * 10), high ? 'KM' : 'FT');
+    box(16, 'SPD', String(Math.round(rk ? f.V : U.spd(f.ias))), rk ? 'm/s' : U.spdU);
+    box(W - 138, 'ALT', high ? (f.pos.y / 1000).toFixed(1) : String(U.alt(f.pos.y)), high ? 'km' : U.altU);
   }
   // incoming missiles: an arrow towards each one, with its distance
   function missileArrows(g, x, W, H) {
@@ -277,8 +276,8 @@
     else if (g.gearWarn && blink) warnTxt('LANDING GEAR  [G]', RED);
     if (!spec.rocket) {
       x.font = 'bold 15px Consolas, monospace';
-      if (f.gearOver) warnTxt('GEAR OVERSPEED — LIMIT ' + f.vle + ' KT', AMBER);
-      if (f.flapOver) warnTxt('FLAP OVERSPEED — LIMIT ' + f.vfe + ' KT', AMBER);
+      if (f.gearOver) warnTxt('GEAR OVERSPEED — LIMIT ' + G.units.limit(f.vle).toUpperCase(), AMBER);
+      if (f.flapOver) warnTxt('FLAP OVERSPEED — LIMIT ' + G.units.limit(f.vfe).toUpperCase(), AMBER);
       if (f.onGround && f.brakeTemp > 520) warnTxt('HOT BRAKES', AMBER);
       x.font = 'bold 22px Consolas, monospace';
     }
