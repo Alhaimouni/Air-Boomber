@@ -225,7 +225,8 @@
     if (g.model) scene.remove(g.model);
     g.model = G.buildAircraft(s, { paint: g.boarding || paintOf(s.id) }); scene.add(g.model);
     g.flight = s.rocket ? new G.RocketFlight(s) : new G.Flight(s);
-    if (s.rocket) air = false;
+    if (s.rocket) { air = false; G.Moon.init(scene, moon, g.world); }
+    if (!s.rocket) G.Space.stop();
     const ct = g.targetCity = g.forceCity || G.CITIES[save.startCity] || G.CITIES[0]; g.forceCity = null;
     g.defence = g.mode === 'free' ? save.defence : false;
     if (air) g.flight.reset(new V3(ct.x, 1800, ct.z + (ct.rz || ct.r) + 7000), 0, Math.min(230, s.machLimit * 300));
@@ -236,7 +237,7 @@
     if (fromCarrier && s.span > 22) { fromCarrier = false; g.tooBig = true; } else g.tooBig = false;
     g.cat = fromCarrier;
     if (fromCarrier) { ap = g.homeAp = CV; g.flight.reset(new V3(CV.x - 4, CV.deckY + s.gearH, CV.z - 30), 0, 0); }
-    else if (s.rocket) { ap = g.homeAp = G.PAD; g.flight.reset(new V3(G.PAD.x, s.gearH, G.PAD.z)); g.spaceDone = false; g.moonNear = false; g.moonLanded = false; }
+    else if (s.rocket) { ap = g.homeAp = G.PAD; g.flight.reset(new V3(G.PAD.x, s.gearH, G.PAD.z)); G.Space.start(s); }
     else if (!air) g.flight.reset(new V3(ap.x, s.gearH, ap.z + 1650), 0, 0);
     g.ammo = s.weapons.map((w) => ({ def: G.WEAPONS[w.type], count: w.count, max: w.count })); g.weaponIdx = 0; g.flares = s.flares;
     g.state = 'fly'; g.time = 0; g.sortie = 0; g.hasFlown = !!air; g.view = 0; g.camYaw = 0; g.camPitch = 0; g.zoom = 1; g.dropT = 0; g.flareT = 0; g.passT = 0; g.deadT = 0;
@@ -246,7 +247,7 @@
     clearMission(); g.diff = diffFor(curLevel()); g.flakT = 3; g.flakBursts = [];
     $('hangar').classList.add('hidden'); $('summary').classList.add('hidden'); $('pause').classList.add('hidden'); $('flightUI').classList.remove('hidden');
     refreshMoney();
-    if (!quiet) msg(s.name + (air ? ' — air start, ' + ct.name + ' is 7 km ahead' : (s.rocket ? ' — on the pad at the Space Center. Hold Shift to ignite; the Moon is high to the north-east' : fromCarrier ? ' — on the catapult. Full throttle to launch' : ' — cleared for take-off, ' + ap.name + ' runway 36')), '');
+    if (!quiet) msg(s.name + (air ? ' — air start, ' + ct.name + ' is 7 km ahead' : (s.rocket ? ' — on the pad at the Space Center. Press T to launch' : fromCarrier ? ' — on the catapult. Full throttle to launch' : ' — cleared for take-off, ' + ap.name + ' runway 36')), '');
     if (g.tooBig) msg(s.name + ' is too large for the carrier — starting at ' + ap.name, 'bad');
     if (g.mode === 'free' && !g.defence && !s.civil) msg('City air defence is switched off', '');
     if (!air) G.Menu.help(true);
@@ -284,6 +285,7 @@
     if (g.state !== 'fly') return;
     const f = g.flight;
     if (code === 'Enter') { G.Walk.leave(); return; }
+    if (g.spec.rocket && G.Space.key(code)) return;
     if (code === 'KeyG') { if (f.onGround) msg('Gear stays down on the ground'); else if (!g.spec.rocket) { f.gearTarget = f.gearTarget ? 0 : 1; G.audio.clunk(); msg('Gear ' + (f.gearTarget ? 'coming down' : 'retracting') + (f.gearTarget && f.ias * G.KTS > f.vle ? ' — above the ' + G.units.limit(f.vle) + ' gear limit' : ''), f.gearTarget && f.ias * G.KTS > f.vle ? 'bad' : ''); } }
     if (code === 'KeyF' && !g.spec.rocket) { // three flap settings: up -> take-off -> landing
       f.flapsTarget = f.flapsTarget >= 1 ? 0 : f.flapsTarget + 0.5;
@@ -884,12 +886,11 @@
   }
 
   // ---------- per-frame aircraft visuals
-  const s_rocket = (gm) => !!gm.spec.rocket;
   const pose = { gear: 1, flaps: 0, brake: 0, pitch: 0, roll: 0, yaw: 0, alpha: 0, onGround: true, V: 0, rpm: 0, ab: 0, throttle: 0, steer: 0, decel: 0, bump: 0, brakeTemp: 15, gearTarget: 1, flapsTarget: 0, nz: 1 };
   function syncModel(dt) {
     const f = g.flight, m = g.model, ud = m.userData, fx = G.fx;
     const cockpit = g.view === 1 && g.state === 'fly';
-    if (ud.cockpit) ud.cockpit.visible = cockpit; if (ud.core) ud.core.visible = !cockpit; if (ud.fp) ud.fp.visible = cockpit;
+    if (ud.cockpit) ud.cockpit.visible = cockpit; if (ud.core) ud.core.visible = !cockpit || !!g.spec.rocket; if (ud.fp) ud.fp.visible = cockpit;
     // drive every moving part from the flight state: gear legs and doors, flaps, slats, control surfaces, brakes, nozzles
     const c = f.ctl || pose;
     pose.gear = f.gear; pose.flaps = f.flaps; pose.brake = f.brake; pose.pitch = f.ctl ? c.pitch : 0; pose.roll = f.ctl ? c.roll : 0; pose.yaw = f.ctl ? c.yaw : 0;
@@ -900,15 +901,7 @@
     if (ud.legs) { m.position.y += A.dy; if (A.dip) { _q.setFromAxisAngle(X, -A.dip); m.quaternion.multiply(_q); } } // strut travel and brake dive
     if (ud.stores && g.ammo && g.ammo.length) { const a = g.ammo[0], left = Math.ceil(a.count / a.max * ud.stores.length); ud.stores.forEach((b, i) => { b.visible = i < left; }); }
     (ud.flames || []).forEach((fl) => { fl.visible = f.ab > 0.03; const k = f.ab * (1 + 0.025 * Math.sin(g.time * 23)); fl.scale.set(1, 1, Math.max(0.05, k)); });
-    fx.cone.visible = false; if (g.state !== 'fly') return;
-    if (s_rocket(g) && f.ab > 0.05) {
-      const rho = G.atmosphere(f.pos.y).rho;
-      ud.engines.forEach((en) => {
-        _a.set(en[0], en[1], en[2] + 20).applyQuaternion(f.q).add(f.pos); _b.set(0, 0, 60).applyQuaternion(f.q).add(f.vel);
-        fx.flame(_a.x, _a.y, _a.z, 9, _b.x * 0.4, _b.y * 0.4, _b.z * 0.4);
-        if (rho > 0.002 && Math.random() < 0.8) fx.smoke.spawn(_a.x, _a.y, _a.z, _b.x * 0.15 + (Math.random() - 0.5) * 8, _b.y * 0.15, _b.z * 0.15 + (Math.random() - 0.5) * 8, 8 + Math.random() * 6, 12, 70, 0.92, 0.92, 0.92, Math.min(0.75, 0.2 + rho), 0.4, -0.2);
-      });
-    }
+    if (g.spec.rocket) G.Space.sync(dt); fx.cone.visible = false; if (g.state !== 'fly') return;
     const eng = ud.engines, world = (p, zoff) => _a.set(p[0], p[1], p[2] + (zoff || 0)).applyQuaternion(f.q).add(f.pos);
     if (!g.spec.rocket) {
       const kias = f.ias * G.KTS, gearMove = f.gear > 0.001 && f.gear < 0.999;
@@ -938,7 +931,7 @@
       // gear warning horn: low, slow, throttled back and the wheels are still up
       g.gearWarn = !f.onGround && f.gearTarget < 1 && f.agl < 240 && f.vel.y < -1 && kias < 230 && f.throttle < 0.5 && g.time > 6;
     }
-    if (f.pos.y > 7500 && f.rpm > 0.3) eng.forEach((en) => { const p = world(en, 8); fx.trail(p.x, p.y, p.z, 4, 0.4, 8); });
+    if (f.pos.y > 7500 && f.pos.y < 26000 && f.rpm > 0.3) eng.forEach((en) => { const p = world(en, 8); fx.trail(p.x, p.y, p.z, 4, 0.4, 8); });
     // laid evenly along the whole path since the last frame, so that it is a line and not a row of balls
     const along = (p, step, put) => { const n = clamp(Math.ceil(f.V * dt / step), 1, 12), x = p.x, y = p.y, z = p.z; for (let i = 0; i < n; i++) { const t = i / n * dt; put(x - f.vel.x * t, y - f.vel.y * t, z - f.vel.z * t); } };
     if (f.nz > 5.5) ud.tips.forEach((tp) => along(world(tp), 0.7, (x, y, z) => fx.trail(x, y, z, 0.45, 0.07, 0.7)));
@@ -954,7 +947,8 @@
     const f = g.flight, s = g.spec, fx = G.fx;
     _fwd.set(0, 0, -1).applyQuaternion(f.q);
     const shake = fx.shake * 1.2 + g.audioTransonic * 0.12 + (g.buffet || 0) * 0.09 + (f.onGround && f.surface !== 'paved' ? clamp(f.V / 60, 0, 1) * 0.15 : 0) + (f.stalled ? 0.08 : 0);
-    if (g.view === 1 && g.state === 'fly') {
+    if (s.rocket && !g.deadCam) G.Space.camera(camera, dt);
+    else if (g.view === 1 && g.state === 'fly') {
       // the eye rides with the airframe (strut travel, brake dive); g-load presses the head down, lateral load leans it
       const e = s.cam.cockpit, mq = g.model.quaternion;
       g.headY += (clamp((f.nz - 1) * 0.006, -0.012, 0.04) - g.headY) * Math.min(1, dt * 5);
@@ -974,8 +968,7 @@
       camera.position.x += (Math.random() - 0.5) * shake; camera.position.y += (Math.random() - 0.5) * shake; camera.position.z += (Math.random() - 0.5) * shake;
     } else {
       g.camFwd.lerp(_fwd, 1 - Math.exp(-4 * dt)).normalize();
-      let by = Math.atan2(-g.camFwd.x, -g.camFwd.z), bp = Math.asin(clamp(g.camFwd.y, -1, 1));
-      if (s.rocket) { by = 0.6; bp = 0.25; }
+      const by = Math.atan2(-g.camFwd.x, -g.camFwd.z), bp = Math.asin(clamp(g.camFwd.y, -1, 1));
       const yaw = by + g.camYaw, pitch = clamp(bp * 0.75 + g.camPitch - 0.16, -1.5, 1.5), dist = s.cam.dist * g.zoom * (g.state === 'dead' ? 2.5 + 2 * G.smoothstep(0, 2.5, g.deadT) : 1);
       _a.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
       _b.copy(f.pos); _b.y += s.cam.height * 0.35;
@@ -989,11 +982,11 @@
   }
   // the time of day: moves the sun and the moon, and sets every light by them
   function daylight(dt, hdr, space) {
-    const K = G.Sky; K.update(dt, camera, g.weather, G.fx, !!g.spec.rocket, hdr); reflections();
+    const K = G.Sky, rk = !!g.spec.rocket; K.update(dt, camera, g.weather, G.fx, rk, hdr); reflections(); if (rk) G.Moon.light(K, camera.position.y);
     const h = renderer.getDrawingBufferSize(_v2).y, px = Math.max(0.7, h / 1080), a = K.amb, l = K.light, su = stars.material.uniforms; scene.fog.color.copy(K.U.uFogD.value);
-    hemi.color.setRGB(hemiS.r * a[0], hemiS.g * a[1], hemiS.b * a[2]); hemi.groundColor.setRGB(hemiG.r * a[0], hemiG.g * a[1], hemiG.b * a[2]); sun.color.setRGB(sunBase.r * l[0], sunBase.g * l[1], sunBase.b * l[2]);
+    hemi.color.setRGB(hemiS.r * a[0], hemiS.g * a[1], hemiS.b * a[2]); hemi.groundColor.setRGB(hemiG.r * a[0], hemiG.g * a[1], hemiG.b * a[2]); sun.color.setRGB(sunBase.r * l[0], sunBase.g * l[1], sunBase.b * l[2]); if (rk) G.Moon.fill(hemi, g.flight); else hemi.position.set(0, 1, 0);
     su.on.value = Math.max(K.dark * (1 - 0.3 * K.moonUp), G.smoothstep(0.35, 1, space)); su.space.value = space; su.px.value = px; su.time.value = g.time % 1000; stars.visible = su.on.value > 0.004; if (stars.visible) stars.turn(K.lst);
-    moon.set(camera.position, !!g.spec.rocket, space, K.sun); su.mr.value = g.spec.rocket ? Math.asin(Math.min(1, moon.matrix.getMaxScaleOnAxis() * moon.R / moon.position.distanceTo(camera.position))) : moon.ang;
+    moon.set(camera.position, !!g.spec.rocket, space, K.sun); su.mr.value = g.spec.rocket ? Math.asin(Math.min(1, moon.matrix.getMaxScaleOnAxis() * moon.R / moon.position.distanceTo(camera.position))) : moon.ang; if (rk) G.Moon.frame(camera.position, g.flight, g.time);
     const lu = g.world.lampMesh.material.uniforms; lu.px.value = px; lu.foc.value = h / (2 * Math.tan(camera.fov * 0.008727)); lu.time.value = g.time % 1000; lu.dens.value = Math.max((g.fogBase || 0.000042) * 0.6 * (1 - space), K.inside * K.inside * 0.011);
     const b = 1 + 5 * K.lamps, nm = G.navMats; nm.red.color.setRGB(1 * b, 0.02 * b, 0.01 * b); nm.green.color.setRGB(0.016 * b, 1 * b, 0.09 * b); nm.white.color.setRGB(b, b, b); nm.beacon.color.setRGB(1 * b, 0.03 * b, 0.014 * b);
     // the player's own lights, and the pool of light the landing lamps throw on the ground once it is getting dark
@@ -1013,10 +1006,10 @@
     const K = G.Sky, hdr = !!(g.post && eff().post), space = G.smoothstep(14000, 75000, camera.position.y); daylight(dt, hdr, space);
     const cpg = g.model.userData.cp; if (cpg && cpg.glass) cpg.glass.uniforms.sunV.value.copy(G.SUN).transformDirection(camera.matrixWorldInverse); // sun glint on the canopy
     sky.position.copy(camera.position);
-    sky.material.uniforms.space.value = space; const ch = Math.max(0, camera.position.y); sky.material.uniforms.dip.value = Math.sqrt(1 - Math.pow(6371000 / (6371000 + ch), 2)); G.Lands.anchor(camera.position);
+    sky.material.uniforms.space.value = space; const ch = Math.max(0, camera.position.y); sky.material.uniforms.dip.value = Math.sqrt(1 - Math.pow(6371000 / (6371000 + ch), 2)) + (g.spec.rocket && G.Moon.far > 0 ? 2 : 0); G.Lands.anchor(camera.position);
     const clear = (g.fogBase || 0.000042) * (1 - space) * (1 - space) * Math.exp(-Math.max(0, camera.position.y) / 30000); scene.fog.density = Math.max(g.fogBase || 0.000042, K.inside * K.inside * 0.011); // in the thick of a cloud you see about 150 m
     sun.position.copy(at).addScaledVector(G.SUN, 500); sun.target.position.copy(at);
-    const far = g.farShadow; if (far) { _a.set(0, 0, -1).applyQuaternion(camera.quaternion); if (far.update(dt, camera.position, _a, !!eff().shadows, g.world.farDirty)) g.world.farDirty = false; }
+    const far = g.farShadow; if (far && !(g.spec.rocket && camera.position.y > 60000)) { _a.set(0, 0, -1).applyQuaternion(camera.quaternion); if (far.update(dt, camera.position, _a, !!eff().shadows, g.world.farDirty)) g.world.farDirty = false; }
     g.weather.frame(dt, camera, 2 * Math.tan(camera.fov * 0.008727) / renderer.getDrawingBufferSize(_v2).y, clear, hdr, eff().fx);
     fx.setView(renderer.getDrawingBufferSize(_v2).y, camera, { density: Math.max(clear, K.inside * K.inside * 0.011) }, clamp(g.world.groundHeight(at.x, at.z), G.SEA, 0));
   }
@@ -1053,7 +1046,7 @@
     const f = g.flight;
     if (g.bldHit) g.bldHit = false; // the strike on the building has already made its own fireball and fires
     else {
-      const gh = g.world.groundHeight(f.pos.x, f.pos.z), air = f.pos.y > gh + 14, wet = g.world.surfaceAt(f.pos.x, f.pos.z) === 'water', p = f.pos.clone(); if (!air) p.y = Math.max(p.y, gh + 1);
+      const gh = f.body === 'moon' ? -1e9 : g.world.groundHeight(f.pos.x, f.pos.z), air = f.pos.y > gh + 14, wet = g.world.surfaceAt(f.pos.x, f.pos.z) === 'water', p = f.pos.clone(); if (!air) p.y = Math.max(p.y, gh + 1);
       G.fx.aircraftBlast(p, f.vel, g.spec.span, air ? 'air' : wet ? 'water' : 'ground', camera.position); G.audio.explosion(camera.position.distanceTo(f.pos), 1.6);
       g.model.position.y = Math.max(g.model.position.y, gh + 2); g.deadPart = G.fx.wreck.spawn(g.model, g.spec.span, g.spec.length, { x: f.vel.x, y: air ? f.vel.y : Math.abs(f.vel.y) * 0.12, z: f.vel.z }, air ? 0.8 : 0.42, air ? 24 : 13, air ? 3 : 9);
     }
@@ -1101,11 +1094,8 @@
       f.events.forEach((ev) => {
         G.Story.onEvent(ev);
         if (ev.type === 'flaprelief') { msg('Flap load relief — too fast, flaps retracting', 'bad'); return; }
-        if (ev.type === 'touchdown' && g.spec.rocket) {
-          G.audio.touchdown(ev.sink || 1); fx.shake = Math.max(fx.shake, 0.4);
-          if (ev.body === 'moon') { if (!g.moonLanded) { g.moonLanded = true; earn(5000000, 'You landed on the Moon'); msg('THE EAGLE HAS LANDED', 'big'); } }
-          else if (g.hasFlown) { earn(g.spaceDone ? 600000 : 20000, g.spaceDone ? 'Returned from space and landed' : 'Rocket landed'); f.fuel = 1; msg('Refuelled', ''); }
-        } else if (ev.type === 'touchdown') {
+        if (g.spec.rocket) { G.Space.event(ev); return; }
+        if (ev.type === 'touchdown') {
           G.audio.touchdown(ev.sink); fx.shake = Math.max(fx.shake, 0.2 + ev.sink * 0.1);
           g.bump = ev.sink; // compresses the struts
           if (g.landCh && !g.landCh.td) g.landCh.td = { sink: ev.sink, x: f.pos.x, z: f.pos.z };
@@ -1116,7 +1106,7 @@
           });
           if (!legs.length) for (let i = 0; i < 10; i++) fx.smoke.spawn(f.pos.x + (Math.random() - 0.5) * 6, f.pos.y - g.spec.gearH + 0.4, f.pos.z, f.vel.x * 0.2, 2, f.vel.z * 0.2, 2.5, 2, 14, 0.85, 0.85, 0.85, 0.4, 0.8, 0);
           if (g.hasFlown) g.landing = true;
-        } else if (ev.type === 'liftoff') { g.hasFlown = true; g.landing = false; if (g.spec.rocket) { msg(ev.body === 'moon' ? 'Lift-off from the Moon' : 'LIFT-OFF', 'big'); for (let i = 0; i < 40; i++) { const a = Math.random() * 6.283, sp = 20 + Math.random() * 50; fx.smoke.spawn(f.pos.x, f.pos.y - g.spec.gearH + 2, f.pos.z, Math.cos(a) * sp, 3 + Math.random() * 10, Math.sin(a) * sp, 9 + Math.random() * 8, 20, 110, 0.9, 0.9, 0.9, 0.7, 0.5, -0.3); } } }
+        } else if (ev.type === 'liftoff') { g.hasFlown = true; g.landing = false; }
       });
       f.events.length = 0;
       if (!f.crashed) {
@@ -1124,8 +1114,7 @@
         if (hit) { f.crash('Flew into ' + (hit.name ? 'the ' + hit.name : 'a building')); buildingStrike(hit); }
       }
       if (g.spec.rocket && !f.crashed) {
-        if (!g.spaceDone && f.pos.y > 100000) { g.spaceDone = true; earn(250000, 'Crossed the Kármán line — you are in space'); }
-        if (!g.moonNear && f.moonDist < 40000) { g.moonNear = true; earn(1000000, 'Lunar approach'); msg('Flip around and burn to slow down before the surface', ''); }
+        G.Space.after();
         if (f.fuel <= 0 && !g.fuelOut) { g.fuelOut = true; msg('Propellant exhausted', 'bad'); } if (f.fuel > 0.01) g.fuelOut = false;
       }
       if (g.shock) { g.shock.t -= dt; if (g.shock.t <= 0) { const d = g.shock.dmg; g.shock = null; hurt(d, 'Destroyed by the blast wave'); f.vel.y += 12; } }
@@ -1159,7 +1148,7 @@
     w.update(dt, camera.position); syncModel(dt); updateCamera(dt); fx.update(dt, camera.position);
     const cockpit = g.view === 1 && g.state === 'fly';
     _a.copy(camera.position).sub(f.pos).normalize();
-    G.audio.update({ rpm: f.rpm, ab: f.ab, V: f.V, mach: f.mach, cockpit, rain: g.weather.view.rain, rear: _a.dot(_fwd.set(0, 0, 1).applyQuaternion(f.q)), active: g.state === 'fly', gearMove: g.gearMove, flapMove: g.flapMove, buffet: g.buffet, air: cockpit ? Math.max(0.5, Math.min(1, G.atmosphere(f.pos.y).rho / 0.25)) : Math.min(1, G.atmosphere(f.pos.y).rho / 0.25) }, dt);
+    G.audio.update({ rpm: f.rpm, ab: f.ab, V: f.V, mach: g.spec.rocket ? 0 : f.mach, cockpit, rain: g.weather.view.rain, rear: _a.dot(_fwd.set(0, 0, 1).applyQuaternion(f.q)), active: g.state === 'fly', gearMove: g.gearMove, flapMove: g.flapMove, buffet: g.buffet, air: g.spec.rocket ? Math.max(0.3, Math.min(1, G.atmosphere(f.pos.y).rho / 0.25)) : cockpit ? Math.max(0.5, Math.min(1, G.atmosphere(f.pos.y).rho / 0.25)) : Math.min(1, G.atmosphere(f.pos.y).rho / 0.25) }, dt);
     g.audioTransonic = g.state === 'fly' ? (G.audio.ctx ? G.audio.transonic || 0 : Math.exp(-Math.pow((f.mach - 1) / 0.055, 2))) : 0;
     if (G.audio.boomed) { G.audio.boomed = false; msg('SONIC BOOM — Mach 1', 'big'); fx.shake = Math.max(fx.shake, 0.6); }
     setOp(elFlash, clamp(fx.flash, 0, 1));
@@ -1196,7 +1185,7 @@
   // overlay opacities are only written when they actually change, so an idle overlay costs no style work
   const elObj = $('objective'), elVig = $('vig'), elFlash = $('flash'), setOp = (el, v) => { v = Math.round(v * 200) / 200; if (el._op !== v) { el._op = v; el.style.opacity = v; } };
   function renderWorld() {
-    const cp = g.model && g.model.userData.cockpit; g.world.view(camera, scene.fog.density); if (g.state === 'cine' && cp) cp.visible = false;
+    const cp = g.model && g.model.userData.cockpit; if (!(g.spec && g.spec.rocket && G.Moon.away)) g.world.view(camera, scene.fog.density); if (g.state === 'cine' && cp) cp.visible = false;
     if (cp && cp.visible && g.view === 1) { const P = g.model.userData.cp, S = P.stick.rotation; P.light.move = S.x + S.z * 1.37 + P.thr.position.z * 3; g.cabin.update(cp, P.light, camera, eff().shadows); }
     if (g.post && eff().post) { g.post.render(camera, !!(cp && cp.visible && g.view === 1), G.fx.shocks.map((k) => ({ p: k.p, r: k.r, k: k.k }))); return; }
     if (g.post) g.post.back.visible = false; renderer.setRenderTarget(null); renderer.render(scene, camera);
@@ -1281,6 +1270,7 @@
     G.Walk.init(g, { msg, fade,
       // take a parked aircraft: a flight like any other, but starting where it stood. It is only borrowed: it is not added to the hangar
       fly: (spec, ap, livery) => { g.boarding = spec.id === 'a320' ? { livery } : {}; g.forceSpec = spec; g.forceAp = ap; startFlight(false, true); g.forceSpec = null; g.boarding = null; $('help').classList.add('hidden'); } });
+    G.Space.init(g, { msg, earn, fade, restart });
     G.Story.init(g, { msg, earn, startFlight, setWeather, setObjective, endRound, launchMissile, diffFor, ensureSites, modeUI, owned: (id) => save.owned.indexOf(id) >= 0, own: (id) => { save.owned.push(id); persist(); } });
     $('loading').classList.add('hidden');
     toHangar();

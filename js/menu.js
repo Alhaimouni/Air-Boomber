@@ -84,7 +84,7 @@
       show('help', on); if (!on) return; const g = api.g, s = g.spec || {}; let rows, tip = '';
       if (g.state === 'walk') {
         rows = G.Car.driving ? [['W / S', 'Drive / brake'], ['A / D', 'Steer'], ['Space', 'Handbrake'], ['V', 'Change view'], ['L / F', 'Headlights / horn'], ['E', 'Get out']] : [['W A S D', 'Walk'], ['Shift', 'Run'], ['Space', 'Jump'], ['V', 'Change view'], ['E', 'Get in']];
-      } else if (s.rocket) { rows = [['Shift / Z', 'Engines up / down'], ['W / S', 'Pitch'], ['A / D', 'Yaw'], ['Q / E', 'Roll'], ['V', 'Change view']]; tip = 'Hold Shift to lift off.'; }
+      } else if (s.rocket) { rows = [['T', 'Launch, autopilot, park it, fly home'], ['W A S D', 'Fly or park it yourself'], ['Shift / Z', 'Engine up / down'], ['V', 'Landing camera']]; tip = 'Press T and it flies to the Moon and lands. Touch W A S D whenever you want to fly.'; }
       else {
         rows = [['Shift / Z', 'Throttle up / down'], ['S / W', 'Nose up / down'], ['A / D', 'Roll left / right'], ['G', 'Landing gear'], ['F', 'Flaps'], ['B', 'Brakes']];
         if (s.weapons && s.weapons.length) rows.push(['Space', 'Drop a bomb']); if (s.flares) rows.push(['C', 'Flares']); rows.push(['V', 'Change view']);

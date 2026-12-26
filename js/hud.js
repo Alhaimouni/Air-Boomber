@@ -220,6 +220,7 @@
     x.lineWidth = 1.6; x.strokeStyle = GREEN; x.fillStyle = GREEN; x.font = '13px Consolas, monospace'; x.textBaseline = 'middle';
     // (the dark halo that keeps the symbology readable over bright ground is a single CSS drop-shadow on the canvas,
     // set in game.js: one GPU pass a frame instead of a blurred shadow behind each of several hundred strokes)
+    if (g.spec.rocket) { if (f.pos.y < 20000) mapOverlay(g, x, H, f, yaw); G.Space.hud(x, W, H, proj); return; } // the same in both views
     // From outside the aircraft the picture stays clean: speed and height in the corners, the map, the aircraft's controls,
     // the bomb aim point and incoming missiles. Flight lines and target markers are read in the cockpit view (V).
     if (g.view !== 1) {
