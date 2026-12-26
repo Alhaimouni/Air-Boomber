@@ -234,7 +234,7 @@
       v.sp += (clamp(d < 500 ? 285 : d > 2200 ? 165 : 285 - (d - 500) * 0.07, 165, 285) - v.sp) * Math.min(1, dt * 0.6); // he waits for you a little, and runs when you are on top of him
       const y = Math.max(g.world.groundHeight(v.pos.x, v.pos.z), g.world.groundHeight(v.pos.x - Math.sin(v.h) * 900, v.pos.z - Math.cos(v.h) * 900)) + 620 + Math.sin(S.t * 0.23) * 240; const vy = clamp((y - v.pos.y) * 0.25, -60, 60);
       v.pos.x -= Math.sin(v.h) * v.sp * dt; v.pos.z -= Math.cos(v.h) * v.sp * dt; v.pos.y += vy * dt; v.bank += (Math.atan(v.w * v.sp / 9.81) - v.bank) * Math.min(1, dt * 2.5);
-      _e.set(Math.atan2(vy, v.sp), v.h, v.bank, 'YXZ'); v.m.position.copy(v.pos); v.m.quaternion.setFromEuler(_e); const ab = v.sp > 240; (v.m.userData.flames || []).forEach((q) => { q.visible = ab; q.scale.set(1, 1, 0.8 + Math.random() * 0.3); });
+      _e.set(Math.atan2(vy, v.sp), v.h, v.bank, 'YXZ'); v.m.position.copy(v.pos); v.m.quaternion.setFromEuler(_e); const ab = v.sp > 240; (v.m.userData.flames || []).forEach((q) => { q.visible = ab; q.scale.set(1, 1, 1); });
       if (Math.abs(v.w) > 0.12) (v.m.userData.tips || []).forEach((q) => { _b.set(q[0], q[1], q[2]).applyQuaternion(v.m.quaternion).add(v.pos); G.fx.trail(_b.x, _b.y, _b.z, 1, 0.35, 1.6); });
       _a.copy(v.pos).sub(f.pos).normalize(); _b.set(0, 0, -1).applyQuaternion(f.q); const on = d < s.dist && _a.dot(_b) > 0.72; if (on) S.p += dt; S.mark = { x: v.pos.x, y: v.pos.y, z: v.pos.z, n: on ? 'READING CODES' : 'STRAKE', c: on ? '#6dff8f' : '#ff4b3a' };
       if (on && Math.random() < dt * 5) G.audio.beep(1800 + Math.random() * 900, 0.03, 0.025, 'square'); if (S.midN < (s.mid || []).length && S.p > s.secs * (S.midN + 1) / 3) this.mid();

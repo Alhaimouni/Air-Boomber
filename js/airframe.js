@@ -368,6 +368,10 @@
     else if (kind === 'armee') { disc(110, '#c22a30'); disc(76, '#f1f1ee'); disc(42, '#20407f'); }
     else if (kind === 'raf') { disc(110, '#2c4a7d'); disc(52, '#b2363c'); }
     else if (kind === 'plaaf') { x.fillStyle = '#b01f24'; x.fillRect(8, 104, 240, 52); x.fillStyle = '#d9b03a'; x.fillRect(8, 122, 240, 16); x.fillStyle = '#d9b03a'; star(128, 134, 88); x.fillStyle = '#b01f24'; star(128, 133, 74); }
+    else if (kind === 'flag') { x.fillStyle = '#2f7fd0'; x.fillRect(0, 0, 256, 128); x.fillStyle = '#f5cf1f'; x.fillRect(0, 128, 256, 128); }
+    else if (kind === 'antonov') { // the roundel of Antonov Airlines
+      disc(62, '#1f4a9c'); x.strokeStyle = '#f3f5f7'; x.lineWidth = 7; x.beginPath(); x.moveTo(128, 78); x.lineTo(128, 178); x.moveTo(78, 122); x.lineTo(178, 122); x.moveTo(108, 164); x.lineTo(148, 164); x.stroke(); x.fillStyle = '#1f4a9c'; x.font = 'bold 30px Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+      [['ANTONOV', -1], ['AIRLINES', 1]].forEach((w) => { const n = w[0].length; for (let i = 0; i < n; i++) { const a = (i - (n - 1) / 2) * 0.36; x.save(); x.translate(128, 128); x.rotate(w[1] < 0 ? a : -a); x.fillText(w[0][i], 0, w[1] * 92); x.restore(); } }); }
     else if (kind === 'warn') { x.strokeStyle = col || '#7a2a24'; x.lineWidth = 12; x.strokeRect(20, 20, 216, 216); x.fillStyle = col || '#7a2a24'; x.beginPath(); x.moveTo(128, 210); x.lineTo(56, 70); x.lineTo(200, 70); x.closePath(); x.fill(); }
     else if (kind === 'eject') { x.fillStyle = '#c9c4ba'; x.beginPath(); x.moveTo(128, 246); x.lineTo(10, 20); x.lineTo(246, 20); x.closePath(); x.fill(); x.fillStyle = '#b3261f'; x.beginPath(); x.moveTo(128, 220); x.lineTo(34, 34); x.lineTo(222, 34); x.closePath(); x.fill(); x.fillStyle = '#f1efe9'; x.font = 'bold 40px Arial, sans-serif'; x.textAlign = 'center'; x.fillText('DANGER', 128, 84, 140); x.font = 'bold 24px Arial, sans-serif'; x.fillText('EJECTION', 128, 114, 104); x.fillText('SEAT', 128, 140, 70); }
     else if (kind === 'shark') { // gums, teeth and eye of the 23rd Fighter Group, nose to the left

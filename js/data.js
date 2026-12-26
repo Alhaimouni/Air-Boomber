@@ -134,6 +134,18 @@ window.G = {};
       stats: 'Mach 2.25 · 9 g · supercruise · 2 × F119-PW-100'
     },
     {
+      id: 'su47', name: 'Sukhoi Su-47 Berkut', role: 'Forward-swept wing fighter', origin: 'Russia', price: 450000,
+      mass: 26000, S: 62, span: 16.7, length: 22.6,
+      thrustDry: 176000, thrustAB: 304000, machThrust: 0.12,
+      CL0: 0.12, CLa: 4.3, alphaStall: 0.68, flapCL: 0.4, CD0: 0.021, k: 0.105, CDw: 0.028,
+      maxG: 9, minG: -3, rollRate: 3.7, pitchRate: 1.2, yawRate: 0.42, tauRoll: 0.16, tauPitch: 0.19,
+      qRef: 4800, machLimit: 2.2, ceiling: 18800, gearH: 2.3, maxRot: 0.21, sinkLimit: 6, spool: 0.6,
+      weapons: [{ type: 'fab500', count: 8 }, { type: 'kab1500', count: 2 }], flares: 36,
+      cam: { dist: 35, height: 6.5, cockpit: [0, 1.36, -6.1] },
+      sound: { whine: [600, 2400, 0.045, 'sawtooth'], roar: [630, 0.58], rumble: [125, 0.65], ab: 1.0 },
+      stats: 'Mach 2.2 · 9 g · 2 × D-30F6'
+    },
+    {
       id: 'su57', name: 'Sukhoi Su-57 Felon', role: 'Stealth multirole', origin: 'Russia', price: 650000,
       mass: 26000, S: 78.8, span: 14.1, length: 20.1,
       thrustDry: 176000, thrustAB: 294000, machThrust: 0.12,

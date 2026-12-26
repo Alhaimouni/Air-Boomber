@@ -158,7 +158,7 @@
       Object.keys(this.actors).forEach((n) => {
         const o = this.actors[n], a = o.a, A = v3(a.from), B = v3(a.to), kk = a.ease ? ease(k) : k; at(_p, A, B, kk); _p.y += Math.sin(this.t * 0.9 + (a.ph || 0)) * (a.bob === undefined ? 0.6 : a.bob); o.pos.copy(_p); o.m.position.copy(_p);
         const dx = B[0] - A[0], dy = B[1] - A[1], dz = B[2] - A[2], h = Math.hypot(dx, dz); _e.set(Math.atan2(dy, h) + (a.pitch || 0), Math.atan2(-dx, -dz), (a.bank || 0) + (a.bank1 !== undefined ? (a.bank1 - (a.bank || 0)) * ease(k) : 0) + Math.sin(this.t * 0.7 + (a.ph || 0)) * 0.02, 'YXZ'); o.m.quaternion.setFromEuler(_e);
-        if (a.ab) (o.m.userData.flames || []).forEach((f) => f.scale.set(1, 1, 0.85 + Math.random() * 0.3));
+        if (a.ab) (o.m.userData.flames || []).forEach((f) => f.scale.set(1, 1, 1));
         if (a.trail && dt) (o.m.userData.tips || []).forEach((q) => { _l.set(q[0], q[1], q[2]).applyQuaternion(o.m.quaternion).add(_p); G.fx.trail(_l.x, _l.y, _l.z, 0.8, 0.35, 2.2); });
         if (a.smoke && dt) { _l.set(0, 0, o.spec.length * 0.4).applyQuaternion(o.m.quaternion).add(_p); G.fx.darkTrail(_l.x, _l.y, _l.z, 2.5); }
       });
