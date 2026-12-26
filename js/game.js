@@ -184,7 +184,7 @@
   }
   function buildHangarModel() {
     const s = hSpec();
-    hModel = G.buildAircraft(s, { noCockpit: true, detail: true, paint: paintOf(s.id) }); hModel.position.y = s.gearH; if (s.rocket) { hModel.rotation.x = Math.PI / 2; hModel.scale.setScalar(0.8); hModel.position.y = s.gearH * 0.8; } hangar.setModel(hModel); hangar.fit(s);
+    hModel = G.buildAircraft(s, { noCockpit: true, detail: true, paint: paintOf(s.id) }); hModel.position.y = s.gearH; hMaks = s.id === 'an225' && maksOn(); if (hMaks) G.Maks.hangar(hModel); if (s.rocket) { hModel.rotation.x = Math.PI / 2; hModel.scale.setScalar(0.8); hModel.position.y = s.gearH * 0.8; } hangar.setModel(hModel); hangar.fit(s);
     const same = hShown === s.id; hShown = s.id; g.hModel = hModel; wing.model(hModel, s, same); $('btnTest').classList.toggle('hidden', !!s.rocket); if (s.rocket) wing.toggle(false);
     if (!same) wing.view('all');
   }
@@ -209,7 +209,8 @@
   function setPaint(k, v) {
     const id = G.AIRCRAFT[hIdx].id; save.paint[id] = Object.assign({}, save.paint[id]); save.paint[id][k] = v; persist(); buildHangarModel(); paintUI();
   }
-  let hShown = '';
+  let hShown = '', hMaks = false;
+  const maksOn = () => !!save.maks && save.mode === 'free'; // the spaceplane rides along in free flight only
   function toHangar() {
     G.Walk.reset(); g.state = 'hangar'; save.weather = 'random'; /* a chosen weather lasts for one flight and its restarts */ G.Story.clear(); g.weather.off_(); G.Sky.indoor(); persist(); if (document.pointerLockElement) document.exitPointerLock();
     ['pause', 'summary', 'help'].forEach((id) => $(id).classList.add('hidden'));
@@ -220,16 +221,17 @@
   // ---------- flight setup
   function startFlight(air, quiet) {
     if (!g.boarding) G.Walk.reset();
-    const s = g.spec = g.forceSpec || G.AIRCRAFT[hIdx]; wing.toggle(false);
+    const s = g.spec = G.Maks.spec(g.forceSpec || G.AIRCRAFT[hIdx], !g.forceSpec && g.mode === 'free' && maksOn()); wing.toggle(false);
     G.audio.init(); G.audio.setAircraft(s);
     if (g.model) scene.remove(g.model);
     g.model = G.buildAircraft(s, { paint: g.boarding || paintOf(s.id) }); scene.add(g.model);
     g.flight = s.rocket ? new G.RocketFlight(s) : new G.Flight(s);
     if (s.rocket) { air = false; G.Moon.init(scene, moon, g.world); }
     if (!s.rocket) G.Space.stop();
+    G.Maks.start(s);
     const ct = g.targetCity = g.forceCity || G.CITIES[save.startCity] || G.CITIES[0]; g.forceCity = null;
     g.defence = g.mode === 'free' ? save.defence : false;
-    if (air) g.flight.reset(new V3(ct.x, 1800, ct.z + (ct.rz || ct.r) + 7000), 0, Math.min(230, s.machLimit * 300));
+    if (air) g.flight.reset(new V3(ct.x, s.carry ? G.Maks.GO - 900 : 1800, ct.z + (ct.rz || ct.r) + 7000), 0, Math.min(230, s.machLimit * 300));
     const apIdx = g.forceAp != null ? g.forceAp : save.startAp; g.forceAp = null;
     let ap = g.homeAp = G.AIRPORTS[apIdx] || G.AIRPORTS[0];
     const CV = G.CARRIER; let fromCarrier = !air && apIdx === G.AIRPORTS.length;
@@ -284,6 +286,7 @@
     if (g.state === 'walk') { G.Walk.press(code); return; }
     if (g.state !== 'fly') return;
     const f = g.flight;
+    if (G.Maks.key(code)) return;
     if (code === 'Enter') { if (!G.Jobs.accept()) G.Walk.leave(); return; }
     if (g.spec.rocket && G.Space.key(code)) return;
     if (code === 'KeyG') { if (f.onGround) msg('Gear stays down on the ground'); else if (!g.spec.rocket) { f.gearTarget = f.gearTarget ? 0 : 1; G.audio.clunk(); msg('Gear ' + (f.gearTarget ? 'coming down' : 'retracting') + (f.gearTarget && f.ias * G.KTS > f.vle ? ' — above the ' + G.units.limit(f.vle) + ' gear limit' : ''), f.gearTarget && f.ias * G.KTS > f.vle ? 'bad' : ''); } }
@@ -349,6 +352,7 @@
   $('pPat').onchange = (e) => setPaint('pat', e.target.value);
   $('pC1').onchange = (e) => setPaint('c1', e.target.value); $('pC2').onchange = (e) => setPaint('c2', e.target.value);
   $('btnTest').onclick = $('wtClose').onclick = () => wing.toggle(!wing.open);
+  $('maks').onchange = (e) => { save.maks = e.target.checked; persist(); modeUI(); };
   $('sandbox').onchange = (e) => { save.sandbox = e.target.checked; persist(); showHangarAircraft(); };
   $('defence').onchange = (e) => { save.defence = e.target.checked; persist(); modeUI(); };
   $('startAp').innerHTML = G.AIRPORTS.map((a, i) => `<option value="${i}">${a.name}${G.CITIES.some((c) => a.name.indexOf(c.name) >= 0) ? '' : ' (' + G.CITIES.reduce((p, c) => Math.hypot(c.x - a.x, c.z - a.z) < Math.hypot(p.x - a.x, p.z - a.z) ? c : p).name + ')'}</option>`).join('') + `<option value="${G.AIRPORTS.length}">${G.CARRIER.name} (at sea)</option>`;
@@ -366,11 +370,11 @@
   function setMode(md) { if (MODES.indexOf(md) < 0) return; save.mode = md; persist(); modeUI(); }
   function modeUI() {
     const s = G.AIRCRAFT[hIdx], own = owns(s.id), md = MODES.indexOf(save.mode) >= 0 ? save.mode : 'free', e = enemyCities();
-    if (g.state === 'hangar' && hShown !== hSpec().id) buildHangarModel(); // moving between the story and the other modes
+    if (g.state === 'hangar' && (hShown !== hSpec().id || hMaks !== (hShown === 'an225' && maksOn()))) buildHangarModel(); // moving between the story and the other modes
     document.querySelectorAll('.opts').forEach((o) => o.classList.toggle('on', o.dataset.for === md));
     $('sandbox').checked = save.sandbox;
     document.querySelectorAll('#freeStart button').forEach((b) => { const on = (b.dataset.s === 'air') === (save.freeStart === 'air'); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); $('rowAp').classList.toggle('hidden', save.freeStart === 'air'); $('rowCity').classList.toggle('hidden', save.freeStart !== 'air');
-    $('defence').checked = save.defence; $('startAp').value = String(save.startAp); $('startCity').value = String(save.startCity);
+    $('rowMaks').classList.toggle('hidden', s.id !== 'an225'); $('maks').checked = !!save.maks; $('defence').checked = save.defence; $('startAp').value = String(save.startAp); $('startCity').value = String(save.startCity);
     $('mCities').innerHTML = e.map((c, i) => `<option value="${i + 1}">${i + 1} ${i ? 'cities' : 'city'}</option>`).join(''); $('mCities').value = String(clamp(save.mCities, 1, e.length));
     $('mLevel').innerHTML = `<option value="0">Auto — next is level ${clamp(save.mLevel, 1, 10)}</option>` + [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((l) => `<option value="${l}">Level ${l} — ${LEVEL_NAMES[l]}</option>`).join('');
     $('mLevel').value = String(save.mLevelSel);
@@ -617,7 +621,7 @@
     const ap = t.ap, sp = t.spec, f = g.flight, m = t.model, vApp = sp.civil ? 72 : 82;
     const on = (p) => Math.abs(p.x - ap.x) < 70 && Math.abs(p.z - ap.z) < 1950, playerOnRw = (g.state === 'fly' && f.onGround && on(f.pos)) || (g.state === 'walk' && (on(G.Walk.pos) || G.Walk.left.some(on)));
     if (t.phase === 'wait') {
-      t.wait -= dt; if (t.wait > 0) return;
+      t.wait -= dt; if (t.wait > 0 || G.Maks.clears(ap)) return;
       const others = g.traffic.filter((o) => o !== t && o.kind === 'ap' && o.ap === ap && o.phase !== 'wait');
       if (t.mode === 'land') {
         if (others.some((o) => o.mode === 'land' && o.s > 6000)) { t.wait = 12; return; }
@@ -629,6 +633,7 @@
       t.xoff = 0; t.yaw = 0; t.pitch = 0; m.visible = true;
     }
     const done = (w) => { t.phase = 'wait'; t.wait = w; m.visible = false; };
+    if (G.Maks.clears(ap)) { if (t.phase !== 'wait') done(40 + Math.random() * 30); return; }
     if (t.phase === 'approach') {
       t.v += (vApp - t.v) * Math.min(1, dt * 0.25); t.s -= t.v * dt;
       t.alt = Math.max(0, (t.s + 320) * 0.0524); t.pitch += ((t.alt < 14 ? 0.1 : 0.045) - t.pitch) * Math.min(1, dt * 1.5);
@@ -904,7 +909,7 @@
     if (ud.legs) { m.position.y += A.dy; if (A.dip) { _q.setFromAxisAngle(X, -A.dip); m.quaternion.multiply(_q); } } // strut travel and brake dive
     if (ud.stores && g.ammo && g.ammo.length) { const a = g.ammo[0], left = Math.ceil(a.count / a.max * ud.stores.length); ud.stores.forEach((b, i) => { b.visible = i < left; }); }
     (ud.flames || []).forEach((fl) => { fl.visible = f.ab > 0.03; const k = f.ab * (1 + 0.025 * Math.sin(g.time * 23)); fl.scale.set(1, 1, Math.max(0.05, k)); });
-    if (g.spec.rocket) G.Space.sync(dt); fx.cone.visible = false; if (g.state !== 'fly') return;
+    if (g.spec.rocket) G.Space.sync(dt); G.Maks.sync(dt); fx.cone.visible = false; if (g.state !== 'fly') return;
     const eng = ud.engines, world = (p, zoff) => _a.set(p[0], p[1], p[2] + (zoff || 0)).applyQuaternion(f.q).add(f.pos);
     if (!g.spec.rocket) {
       const kias = f.ias * G.KTS, gearMove = f.gear > 0.001 && f.gear < 0.999;
@@ -984,7 +989,7 @@
   }
   // the time of day: moves the sun and the moon, and sets every light by them
   function daylight(dt, hdr, space) {
-    const K = G.Sky, rk = !!g.spec.rocket; K.update(dt, camera, g.weather, G.fx, rk, hdr); reflections(); if (rk) G.Moon.light(K, camera.position.y);
+    const K = G.Sky, rk = !!g.spec.rocket; K.update(dt, camera, g.weather, G.fx, rk, hdr); reflections(); if (rk || g.spec.space) G.Moon.light(K, camera.position.y);
     const h = renderer.getDrawingBufferSize(_v2).y, px = Math.max(0.7, h / 1080), a = K.amb, l = K.light, su = stars.material.uniforms; scene.fog.color.copy(K.U.uFogD.value);
     hemi.color.setRGB(hemiS.r * a[0], hemiS.g * a[1], hemiS.b * a[2]); hemi.groundColor.setRGB(hemiG.r * a[0], hemiG.g * a[1], hemiG.b * a[2]); sun.color.setRGB(sunBase.r * l[0], sunBase.g * l[1], sunBase.b * l[2]); if (rk) G.Moon.fill(hemi, g.flight); else hemi.position.set(0, 1, 0);
     su.on.value = Math.max(K.dark * (1 - 0.3 * K.moonUp), G.smoothstep(0.35, 1, space)); su.space.value = space; su.px.value = px; su.time.value = g.time % 1000; stars.visible = su.on.value > 0.004; if (stars.visible) stars.turn(K.lst);
@@ -1012,7 +1017,7 @@
     sky.material.uniforms.space.value = space; const ch = Math.max(0, camera.position.y); sky.material.uniforms.dip.value = Math.sqrt(1 - Math.pow(6371000 / (6371000 + ch), 2)) + (g.spec.rocket && G.Moon.far > 0 ? 2 : 0); G.Lands.anchor(camera.position);
     const clear = (g.fogBase || 0.000042) * (1 - space) * (1 - space) * Math.exp(-Math.max(0, camera.position.y) / 30000); scene.fog.density = Math.max(g.fogBase || 0.000042, K.inside * K.inside * 0.011); // in the thick of a cloud you see about 150 m
     sun.position.copy(at).addScaledVector(G.SUN, 500); sun.target.position.copy(at);
-    const far = g.farShadow; if (far && !(g.spec.rocket && camera.position.y > 60000)) { _a.set(0, 0, -1).applyQuaternion(camera.quaternion); if (far.update(dt, camera.position, _a, !!eff().shadows, g.world.farDirty)) g.world.farDirty = false; }
+    const far = g.farShadow; if (far && !((g.spec.rocket || g.spec.space) && camera.position.y > 60000)) { _a.set(0, 0, -1).applyQuaternion(camera.quaternion); if (far.update(dt, camera.position, _a, !!eff().shadows, g.world.farDirty)) g.world.farDirty = false; }
     g.weather.frame(dt, camera, 2 * Math.tan(camera.fov * 0.008727) / renderer.getDrawingBufferSize(_v2).y, clear, hdr, eff().fx);
     fx.setView(renderer.getDrawingBufferSize(_v2).y, camera, { density: Math.max(clear, K.inside * K.inside * 0.011) }, clamp(g.world.groundHeight(at.x, at.z), G.SEA, 0));
   }
@@ -1097,7 +1102,7 @@
       f.events.forEach((ev) => {
         G.Story.onEvent(ev);
         if (ev.type === 'flaprelief') { msg('Flap load relief — too fast, flaps retracting', 'bad'); return; }
-        if (g.spec.rocket) { G.Space.event(ev); return; }
+        if (g.spec.rocket) { G.Space.event(ev); return; } if (ev.type === 'maks') { G.Maks.event(ev); return; }
         if (ev.type === 'touchdown') {
           G.audio.touchdown(ev.sink, f.V); fx.shake = Math.max(fx.shake, 0.2 + ev.sink * 0.1);
           g.bump = ev.sink; // compresses the struts
@@ -1111,7 +1116,7 @@
           if (g.hasFlown) g.landing = true;
         } else if (ev.type === 'liftoff') { g.hasFlown = true; g.landing = false; }
       });
-      f.events.length = 0;
+      f.events.length = 0; if (!f.crashed) G.Maks.update(dt);
       if (!f.crashed) {
         const hit = w.collide(f.pos, g.spec.span * 0.28);
         if (hit) { f.crash('Flew into ' + (hit.name ? 'the ' + hit.name : 'a building')); buildingStrike(hit); }
@@ -1137,7 +1142,7 @@
           const onRw = f.surface === 'paved' && G.AIRPORTS.some((a) => Math.abs(f.pos.x - a.x) < 600 && Math.abs(f.pos.z - a.z) < 1900);
           const onCv = w.onDeck(f.pos.x, f.pos.z);
           if (onCv) { earn(35000, 'Carrier landing'); f.health = 100; g.ammo.forEach((a) => { a.count = a.max; }); g.flares = g.spec.flares; g.cat = true; g.catFired = false; msg('Repaired and rearmed — full throttle to launch again', ''); }
-          else if (onRw) { earn(g.spec.civil ? g.spec.landPay || 40000 : 12000, g.spec.cargo ? 'Cargo delivered safely' : g.spec.civil ? 'Passengers delivered safely' : 'Safe landing'); f.health = 100; g.ammo.forEach((a) => { a.count = a.max; }); g.flares = g.spec.flares; msg('Aircraft repaired and rearmed', ''); }
+          else if (onRw) { earn(g.spec.civil ? g.spec.landPay || 40000 : 12000, g.spec.landText || (g.spec.cargo ? 'Cargo delivered safely' : g.spec.civil ? 'Passengers delivered safely' : 'Safe landing')); f.health = 100; g.ammo.forEach((a) => { a.count = a.max; }); g.flares = g.spec.flares; msg('Aircraft repaired and rearmed', ''); }
           else earn(3000, 'Off-field landing');
         }
         g.pullUp = !f.onGround && f.vel.y < -12 && f.agl / -f.vel.y < 4.5 && f.gear < 0.9;
@@ -1271,7 +1276,7 @@
     G.Walk.init(g, { msg, fade,
       // take a parked aircraft: a flight like any other, but starting where it stood. It is only borrowed: it is not added to the hangar
       fly: (spec, ap, livery) => { g.boarding = spec.id === 'a320' ? { livery } : {}; g.forceSpec = spec; g.forceAp = ap; startFlight(false, true); g.forceSpec = null; g.boarding = null; $('help').classList.add('hidden'); } });
-    G.Space.init(g, { msg, earn, fade, restart });
+    G.Space.init(g, { msg, earn, fade, restart }); G.Maks.init(g, { msg, earn, fade, restart });
     G.Jobs.init(g, { msg, earn, box: (l) => { if (l) setObjective(l); else $('objective').classList.add('hidden'); } });
     G.Story.init(g, { msg, earn, startFlight, setWeather, setObjective, endRound, launchMissile, diffFor, ensureSites, modeUI, owned: (id) => save.owned.indexOf(id) >= 0, own: (id) => { save.owned.push(id); persist(); } });
     $('loading').classList.add('hidden');

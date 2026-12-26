@@ -307,8 +307,8 @@
       if (g.state !== 'fly') return; const f = g.flight, p = f.pos, fly = !f.onGround;
       if (f.mach > 1 && !g.spec.rocket) this.job('boom', 1);
       if (fly && g.time > 20 && f.V > 50 && f.agl < 150 && near([G.DEVHOUSE.x, G.DEVHOUSE.z], 260)) this.job('home', 1);
-      if (fly && !g.spec.rocket) { if (p.y > 14000) this.job('high', 1); if (f.agl < 60 && f.ias * G.KTS > 300) this.job('low', dt, true); }
-      if (g.spec.rocket && p.y > 100000 && f.moonDist > 0) this.job('space', 1);
+      if (fly && !g.spec.rocket && !g.spec.space) { if (p.y > 14000) this.job('high', 1); if (f.agl < 60 && f.ias * G.KTS > 300) this.job('low', dt, true); }
+      if (p.y > 100000 && (g.spec.space || g.spec.rocket && f.moonDist > 0)) this.job('space', 1);
       const a = g.weather.air; if (fly && a && a.kind === 'storm' && a.cloud > 0.3) this.job('storm', dt, true);
       if (f.onGround && f.V < 2 && g.hasFlown) { const i = G.AIRPORTS.findIndex((q) => Math.abs(p.x - q.x) < 600 && Math.abs(p.z - q.z) < 1900); if (i >= 0) this.once('airports', i); else if (g.world.onDeck(p.x, p.z)) this.job('carrier', 1); }
       if (fly && g.balloons) for (let i = 0; i < g.balloons.length; i++) { const b = g.balloons[i]; if (b.alive && Math.abs(b.m.position.x - p.x) < 130 && b.m.position.distanceTo(p) < 130) this.once('balloons', i); }
