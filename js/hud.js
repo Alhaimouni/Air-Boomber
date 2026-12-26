@@ -199,6 +199,20 @@
   const GQ = [[0, 0], [0, 0], [0, 0], [0, 0]];
   function glassQuad(g, cp) { const ck = g.model.userData.cockpit; g.model.updateMatrix(); ck.updateWorldMatrix(true, false); for (let i = 0; i < 4; i++) { _v.copy(cp.hud[i]).applyMatrix4(ck.matrixWorld).applyMatrix4(g.camera.matrixWorldInverse); if (_v.z > -0.05) return false; _v.applyMatrix4(g.camera.projectionMatrix); GQ[i][0] = (_v.x * 0.5 + 0.5) * g.W; GQ[i][1] = (-_v.y * 0.5 + 0.5) * g.H; } return true; }
 
+  // Markers for things on the ground belong outside the aircraft. When the coaming or a sill hides the point, the marker waits on the edge
+  // of the window above it (with a down arrow) instead of being painted over the instruments. Leaves the screen place in `out`;
+  // returns 0 not in the picture, 1 in plain view, 2 waiting on the edge.
+  const _k = new THREE.Vector3(), _iq = new THREE.Quaternion();
+  function outside(g, p, sill, out) {
+    if (!sill) return proj(g, p, out) ? 1 : 0;
+    _k.copy(p).sub(g.camera.position).applyQuaternion(_iq.copy(g.model.quaternion).invert());
+    const t = Math.min((_k.x < 0 ? sill.x0 : sill.x1) / (_k.x || 1e-9), (_k.z < 0 ? sill.z : 0.7) / (_k.z || 1e-9));
+    if (_k.y * t >= sill.y) return proj(g, p, out) ? 1 : 0;
+    _k.set(_k.x * t, sill.y + 0.022, _k.z * t).applyQuaternion(g.model.quaternion).multiplyScalar(1000).add(g.camera.position);
+    return proj(g, _k, out) ? 2 : 0;
+  }
+  const aimAt = [0, 0], below = (x, px, py) => { x.beginPath(); x.moveTo(px - 8, py - 7); x.lineTo(px, py + 1); x.lineTo(px + 8, py - 7); x.stroke(); };
+
   G.drawHUD = function (g) {
     const x = g.hctx, W = g.W, H = g.H, f = g.flight, e = f.euler();
     const pitch = e.x, yaw = e.y, roll = e.z;
@@ -216,20 +230,23 @@
     }
     const pd = pitch * 57.3;
     // From the pilot's seat the flight symbols are on the head-up display glass, and the rest is read off the panel. The F-35 has no such
-    // glass: its helmet shows the symbols everywhere, so it keeps the overlay, as does anyone who turns it on with J.
-    const cpt = g.view === 1 && g.model && g.model.userData.cp, real = !!cpt && !g.fullHud && g.spec.id !== 'f35', glass = real && cpt.hud && glassQuad(g, cpt);
+    // glass: its helmet shows the same symbols in the same place. J turns the full overlay on.
+    const cpt = g.view === 1 && g.model && g.model.userData.cp, real = !!cpt && !g.fullHud, glass = real && cpt.hud && glassQuad(g, cpt);
     if (glass) { x.save(); x.beginPath(); GQ.forEach((q, i) => (i ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1]))); x.closePath(); x.clip(); }
-    const sym = !real || glass, inner10 = glass ? 0.03 : 0.05, outer10 = glass ? 0.062 : 0.13;
+    const sym = !real || glass, inner10 = glass ? 0.012 : 0.05, outer10 = glass ? 0.03 : 0.13, sill = cpt && cpt.sill, lw = glass ? 0.04 * g.H / 2 / Math.tan(g.camera.fov * 0.008727) : 0; // on the glass the ladder keeps to the middle, clear of the figures at the sides
 
+    const AIM = aimAt, aim = g.impact && g.ammoCount() > 0 ? outside(g, g.impact, sill, AIM) : 0;
     // pitch ladder (world-conformal)
     if (sym) for (let p = -80; p <= 80; p += 10) {
       if (Math.abs(p - pd) > 26) continue;
+      if (glass && aim === 2 && p && projDir(g, yaw, p / 57.3, A) && Math.abs(A[1] - AIM[1]) < 24) continue; // the bomb time stands there
       const pr = p / 57.3, inner = p === 0 ? 0.035 : inner10, outer = p === 0 ? 0.42 : outer10;
       x.setLineDash(p < 0 ? [7, 5] : []);
       for (let s = -1; s <= 1; s += 2) {
         if (projDir(g, yaw + s * inner, pr, A) && projDir(g, yaw + s * outer, pr, B)) {
           x.beginPath(); x.moveTo(A[0], A[1]); x.lineTo(B[0], B[1]); x.stroke();
-          if (p !== 0) { x.textAlign = s < 0 ? 'left' : 'right'; x.fillText(String(Math.abs(p)), B[0] - s * 4 + (s < 0 ? -26 : 26), B[1]); }
+          if (p !== 0 && glass) { if (s < 0) continue; /* the stores are listed on the right */  const a = Math.atan2(B[1] - A[1], B[0] - A[0]), q = lw * 0.25; x.textAlign = 'center'; x.font = 'bold ' + clamp(lw * 0.4, 9, 16).toFixed(1) + 'px Consolas, monospace'; x.fillText(String(Math.abs(p)), B[0] + Math.cos(a) * q, B[1] + Math.sin(a) * q); }
+          else if (p !== 0) { x.textAlign = s < 0 ? 'left' : 'right'; x.fillText(String(Math.abs(p)), B[0] - s * 4 + (s < 0 ? -26 : 26), B[1]); }
         }
       }
     }
@@ -248,10 +265,11 @@
     }
     if (glass) { glassData(g, x, GQ, g.H / 2 / Math.tan(g.camera.fov * 0.008727)); x.restore(); x.lineWidth = 1.6; x.font = '13px Consolas, monospace'; }
     // bomb impact pipper
-    if (g.impact && g.ammoCount() > 0 && proj(g, g.impact, A)) {
+    if (aim) {
+      A[0] = AIM[0]; A[1] = AIM[1];
       x.strokeStyle = AMBER; x.fillStyle = AMBER;
-      if (fpm) { x.beginPath(); x.moveTo(P[0], P[1] + 8); x.lineTo(A[0], A[1] - 12); x.stroke(); }
-      pipper(x, A[0], A[1], g.impactT);
+      if (fpm && (aim === 1 || !real || glass) && A[1] - P[1] > 26) { x.beginPath(); x.moveTo(P[0], P[1] + 8); x.lineTo(A[0], A[1] - 12); x.stroke(); }
+      if (aim === 1) pipper(x, A[0], A[1], g.impactT); else { below(x, A[0], A[1]); x.textAlign = 'right'; x.fillText(g.impactT.toFixed(1) + 's', A[0] - 13, A[1] - 4); }
       x.strokeStyle = GREEN; x.fillStyle = GREEN;
     }
 
@@ -296,17 +314,18 @@
       pts.forEach((t) => {
         const d = Math.hypot(t.x - f.pos.x, t.z - f.pos.z); if (d < bd) { bd = d; best = t; }
         _d.set(t.x, t.y, t.z);
-        if (proj(g, _d, A) && A[0] > 0 && A[0] < W && A[1] > 0 && A[1] < H) {
+        const seen = outside(g, _d, sill, A); if (seen && A[0] > 0 && A[0] < W && A[1] > 0 && A[1] < H) {
           const c = ms.phase === 'attack' ? RED : GREEN, s = 11; x.strokeStyle = c; x.fillStyle = c; x.lineWidth = 1.8;
+          if (seen === 2) { below(x, A[0], A[1]); x.textAlign = 'center'; x.fillText(t.n + ' ' + (d / 1000).toFixed(1) + 'km', A[0], A[1] - 16); return; }
           x.beginPath(); x.moveTo(A[0] - s, A[1] - s + 5); x.lineTo(A[0] - s, A[1] - s); x.lineTo(A[0] - s + 5, A[1] - s); x.moveTo(A[0] + s - 5, A[1] - s); x.lineTo(A[0] + s, A[1] - s); x.lineTo(A[0] + s, A[1] - s + 5);
           x.moveTo(A[0] + s, A[1] + s - 5); x.lineTo(A[0] + s, A[1] + s); x.lineTo(A[0] + s - 5, A[1] + s); x.moveTo(A[0] - s + 5, A[1] + s); x.lineTo(A[0] - s, A[1] + s); x.lineTo(A[0] - s, A[1] + s - 5); x.stroke();
           x.textAlign = 'center'; x.fillText(t.n + ' ' + (d / 1000).toFixed(1) + 'km', A[0], A[1] - s - 8);
         }
       });
       if (best) { // arrow toward the nearest objective when it is off-screen
-        _d.set(best.x, best.y, best.z); const on = proj(g, _d, A) && A[0] > 40 && A[0] < W - 40 && A[1] > 40 && A[1] < H - 40;
+        _d.set(best.x, best.y, best.z); const on = outside(g, _d, sill, A) && A[0] > 40 && A[0] < W - 40 && A[1] > 40 && A[1] < H - 40;
         if (!on) {
-          _d.set(best.x, best.y, best.z).applyMatrix4(g.camera.matrixWorldInverse); const ang = Math.atan2(-_d.y, _d.x), rr = Math.min(W, H) * 0.36, px = W / 2 + Math.cos(ang) * rr, py = H / 2 + Math.sin(ang) * rr, c = ms.phase === 'attack' ? RED : GREEN;
+          _d.set(best.x, best.y, best.z).applyMatrix4(g.camera.matrixWorldInverse); const ang = Math.atan2(-_d.y, _d.x), cA = Math.abs(Math.cos(ang)), sA = Math.abs(Math.sin(ang)), rr = sill ? Math.min((W / 2 - 70) / Math.max(1e-6, cA), (H / 2 - 48) / Math.max(1e-6, sA)) : Math.min(W, H) * 0.36, px = W / 2 + Math.cos(ang) * rr, py = H / 2 + Math.sin(ang) * rr, c = ms.phase === 'attack' ? RED : GREEN;
           x.save(); x.translate(px, py); x.rotate(ang); x.strokeStyle = c; x.lineWidth = 2.4; x.beginPath(); x.moveTo(-10, -9); x.lineTo(8, 0); x.lineTo(-10, 9); x.stroke(); x.restore();
           x.fillStyle = c; x.textAlign = 'center'; x.fillText(best.n + ' ' + (bd / 1000).toFixed(1) + 'km', px, py + 24);
         }
