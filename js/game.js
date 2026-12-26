@@ -6,9 +6,9 @@
 
   // ---------- save
   const SAVE_KEY = 'airboomber.v1';
-  let save = { money: 0, owned: ['f16', 'a320'], sandbox: false, last: 0, defence: true, startAp: 0, startCity: 0, mLevel: 1, mLevelSel: 0, mTarget: -1, assist: 2, flareRefill: true, paint: {}, mode: 'free', freeStart: 'rw', mCities: 1, rTime: 180, rCity: 0, rDef: false, weather: 'random', tod: 'clock', dayLen: 24, clock: 9, lights: null, lWhere: 0, lDist: 9000, best: {} };
+  let save = { money: 0, owned: ['f16', 'a320'], sandbox: false, last: 0, defence: true, startAp: 0, startCity: 0, mLevel: 1, mLevelSel: 0, mTarget: -1, assist: 2, flareRefill: true, paint: {}, mode: 'free', freeStart: 'rw', units: 'aviation', mute: false, mCities: 1, rTime: 180, rCity: 0, rDef: false, weather: 'random', tod: 'clock', dayLen: 24, clock: 9, lights: null, lWhere: 0, lDist: 9000, best: {} };
   try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s && s.owned) save = Object.assign(save, s); } catch (e) { /* no save */ }
-  g.fullHud = !!save.fullHud;
+  g.fullHud = !!save.fullHud; G.units.metric = save.units === 'metric'; G.audio.muted = !!save.mute;
   if (!save.lights) save.lights = G.Lights.fresh();
   const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* ignore */ } };
   if (!save.paint || typeof save.paint !== 'object') save.paint = {};
@@ -92,11 +92,12 @@
   g.hView = (a, p, z) => { hAng = a; hPitch = p; hZoom = z || 1; hGo = null; };
   // camera places for the wing test: where to look, from which side, and how close (as a share of the usual distance)
   wing.onView = (v) => {
-    const s = G.AIRCRAFT[hIdx], w = s.rocket ? 0 : s.span / 2; hZoom = 1; hDistK = v === 'all' ? 1 : v === 'top' ? 1.05 : v === 'tail' ? 0.55 : 0.62; hOff.set(v === 'left' ? -w * 0.5 : v === 'right' ? w * 0.5 : 0, v === 'tail' ? s.gearH * 0.6 : 0, v === 'tail' ? s.length * 0.36 : v === 'top' || v === 'all' ? 0 : s.length * 0.08);
+    const s = hSpec(), w = s.rocket ? 0 : s.span / 2; hZoom = 1; hDistK = v === 'all' ? 1 : v === 'top' ? 1.05 : v === 'tail' ? 0.55 : 0.62; hOff.set(v === 'left' ? -w * 0.5 : v === 'right' ? w * 0.5 : 0, v === 'tail' ? s.gearH * 0.6 : 0, v === 'tail' ? s.length * 0.36 : v === 'top' || v === 'all' ? 0 : s.length * 0.08);
     hGo = v === 'all' ? [wing.open ? 0.62 : 2.55, wing.open ? 0.42 : 0.16] : v === 'top' ? [0, 1.35] : v === 'tail' ? [0.5, 0.42] : [v === 'left' ? -0.62 : 0.62, 0.62];
     hGo[0] = hAng + Math.atan2(Math.sin(hGo[0] - hAng), Math.cos(hGo[0] - hAng)); // the short way round
   };
-  const hOff = new V3();
+  const hOff = new V3(), hSh = [0, 0];
+  const hSpec = () => (G.Menu.view === 'story' ? G.aircraftById(G.Story.plane()) : G.AIRCRAFT[hIdx]); // the story lends its own aircraft
 
   function resize() {
     const W = g.W = window.innerWidth, H = g.H = window.innerHeight, dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -152,9 +153,6 @@
   $('gShowFps').onchange = (e) => setGfx('showFps', e.target.checked);
   $('gPower').onchange = (e) => setGfx('power', e.target.value);
   $('gReload').onclick = () => location.reload();
-  const openSettings = () => { syncGfxUI(); $('settings').classList.remove('hidden'); };
-  $('btnSettings').onclick = openSettings; $('btnSettings2').onclick = openSettings;
-  $('btnSettingsClose').onclick = () => $('settings').classList.add('hidden');
 
   // ---------- UI helpers
   function msg(text, cls) {
@@ -171,40 +169,40 @@
   function showHangarAircraft() {
     const s = G.AIRCRAFT[hIdx];
     buildHangarModel(); paintUI();
-    $('hName').textContent = s.name; $('hRole').textContent = s.role + ' · ' + s.origin; $('hStats').textContent = s.stats;
+    $('hName').textContent = s.name; $('hRole').textContent = s.role + ' · ' + s.origin;
     const tw = (s.thrustAB || s.thrustDry) / (s.mass * 9.81);
-    const bars = [['Top speed', s.machLimit / 2.35, 'Mach ' + s.machLimit], ['Thrust / weight', tw / 1.25, tw.toFixed(2)], ['Agility', s.rollRate / 4.2 * 0.6 + s.maxG / 9 * 0.4, s.maxG + ' g'],
-      ['Mass', s.mass / 150000, (s.mass / 1000).toFixed(1) + ' t'], ['Wingspan', s.span / 52.4, s.span.toFixed(1) + ' m']];
+    const bars = [['Speed', s.machLimit / 2.35, 'Mach ' + s.machLimit], ['Power', tw / 1.25, tw.toFixed(2)], ['Agility', s.rollRate / 4.2 * 0.6 + s.maxG / 9 * 0.4, s.maxG + ' g']];
     $('hBars').innerHTML = bars.map((b) => `<div class="bar"><span>${b[0]}</span><i><b style="width:${clamp(b[1], 0.03, 1) * 100}%"></b></i><em>${b[2]}</em></div>`).join('');
-    $('hWeapons').innerHTML = s.weapons.length ? s.weapons.map((w) => `<li>${w.count} × ${G.WEAPONS[w.type].name}</li>`).join('') + (s.flares ? `<li>${s.flares} × flares</li>` : '') : s.cargo ? `<li>Unarmed — ${s.cargo} t of cargo; earns money by landing safely</li>` : s.id === 'sr71' ? '<li>Unarmed reconnaissance — outruns what it cannot fight</li><li>' + s.flares + ' × flares</li>' : '<li>Unarmed — earns money by landing safely</li>';
+    $('hWeapons').textContent = (s.weapons.length ? s.weapons.map((w) => w.count + ' × ' + G.WEAPONS[w.type].name).join(', ') + (s.flares ? ', ' + s.flares + ' flares' : '') : s.cargo ? `Unarmed. Carries ${s.cargo} t of cargo and earns money by landing safely` : s.id === 'sr71' ? 'Unarmed reconnaissance, ' + s.flares + ' flares' : 'Unarmed. Earns money by landing safely') + '. ' + (s.mass / 1000).toFixed(1) + ' t, ' + s.span.toFixed(1) + ' m wingspan.';
     const own = owns(s.id);
-    $('hPrice').textContent = own ? 'In your hangar' : 'Price ' + G.money(s.price);
-    $('btnBuy').style.display = own ? 'none' : ''; $('btnBuy').disabled = save.money < s.price;
+    $('btnBuy').classList.toggle('hidden', own); $('btnBuy').disabled = save.money < s.price;
     $('btnBuy').textContent = save.money < s.price ? 'Need ' + G.money(s.price - save.money) + ' more' : 'Buy for ' + G.money(s.price);
-    $('hCount').textContent = (hIdx + 1) + ' / ' + G.AIRCRAFT.length;
     save.last = hIdx; persist(); refreshMoney(); modeUI();
   }
   function buildHangarModel() {
-    const s = G.AIRCRAFT[hIdx];
+    const s = hSpec();
     hModel = G.buildAircraft(s, { noCockpit: true, detail: true, paint: paintOf(s.id) }); hModel.position.y = s.gearH; if (s.rocket) { hModel.rotation.x = Math.PI / 2; hModel.scale.setScalar(0.8); hModel.position.y = s.gearH * 0.8; } hangar.setModel(hModel); hangar.fit(s);
     const same = hShown === s.id; hShown = s.id; g.hModel = hModel; wing.model(hModel, s, same); $('btnTest').classList.toggle('hidden', !!s.rocket); if (s.rocket) wing.toggle(false);
     if (!same) wing.view('all');
   }
   // paint shop: scheme, custom colours and pattern, finish, canopy tint (airliner: livery only)
   const opts = (list, sel) => list.map((o) => `<option value="${o[0]}"${String(o[0]) === String(sel) ? ' selected' : ''}>${o[1]}</option>`).join('');
+  const FACTORY = { sr71: '#1c1d20', b2: '#3b3f45', b52: '#4d534f', tu160: '#e4e5e2' }, LIVERY = ['#1d4fa8', '#c22a2a', '#e07a1c', '#2c8a4a', '#6a3fa0'];
   function paintUI() {
     const s = G.AIRCRAFT[hIdx], p = paintOf(s.id), air = s.id === 'a320';
-    const noPaint = !!s.rocket || (s.civil && s.id !== 'a320'); // civil types other than the airliner fly in their own colours
+    const noPaint = !!(s.rocket || (s.civil && !air)); // civil types other than the airliner fly in their own colours
     $('paintBox').classList.toggle('hidden', noPaint);
     if (noPaint) return;
-    const sc = air ? null : (G.PAINTS.find((q) => q.id === p.scheme) || G.PAINTS[0]);
-    $('pScheme').innerHTML = air ? opts(G.LIVERIES.map((n, i) => [i, n + ' livery']), p.livery || 0) : opts(G.PAINTS.map((q) => [q.id, q.name]), sc.id);
-    $('pCustom').classList.toggle('hidden', air || sc.id !== 'custom');
-    $('pFinishRow').classList.toggle('hidden', air); $('pGlassRow').classList.toggle('hidden', air);
-    $('pPat').innerHTML = opts(G.PATTERNS, p.pat || 'solid'); $('pC1').value = p.c1 || '#7c858e'; $('pC2').value = p.c2 || '#3f4a55';
-    $('pFinish').innerHTML = opts(G.FINISHES, p.finish || 'std'); $('pGlass').innerHTML = opts(G.GLASSES, p.glass || 'def');
-    const cols = air ? [] : sc.id === 'custom' ? ((p.pat || 'solid') === 'solid' ? [p.c1 || '#7c858e'] : [p.c1 || '#7c858e', p.c2 || '#3f4a55']) : (sc.cols || []);
-    $('pSw').innerHTML = cols.map((c) => `<i style="background:${c}"></i>`).join('') + (cols.length ? `<span>${sc.id === 'custom' ? (G.PATTERNS.find((q) => q[0] === (p.pat || 'solid')) || [0, ''])[1] : ({ solid: 'Solid colour', blotch: 'Blotch camouflage', splinter: 'Splinter camouflage', digital: 'Digital camouflage', stripes: 'Stripe camouflage' })[sc.pat]}</span>` : (air ? '' : '<span>Original service colours</span>'));
+    const sc = air ? null : (G.PAINTS.find((q) => q.id === p.scheme) || G.PAINTS[0]), own = G.AF.SCHEMES[s.id], hex = (c) => '#' + c.toString(16).padStart(6, '0');
+    const look = (q) => (q.id === 'custom' ? null : q.cols || (own ? own.c.map(hex) : [FACTORY[s.id] || '#868f96']));
+    const list = air ? G.LIVERIES.map((n, i) => ({ v: i, name: n + ' livery', cols: ['#eef1f4', LIVERY[i]], on: i === (p.livery || 0) })) : G.PAINTS.map((q) => ({ v: q.id, name: q.id === 'custom' ? 'Your own colours' : q.name, cols: look(q), on: q === sc }));
+    const fill = (c) => (c ? c.length > 1 ? `linear-gradient(135deg, ${c.slice(0, 3).map((k, i, a) => `${k} ${i * 100 / a.length}% ${(i + 1) * 100 / a.length}%`).join(', ')})` : c[0] : 'conic-gradient(#e2574c, #e0a93a, #58b368, #3b8cf0, #9a5fd0, #e2574c)');
+    $('pSw').innerHTML = list.map((q) => `<button data-v="${q.v}" class="${q.on ? 'on' : ''}" aria-pressed="${q.on}" aria-label="${q.name}" title="${q.name}" style="background:${fill(q.cols)}"></button>`).join('');
+    $('pSw').querySelectorAll('button').forEach((b) => { b.onclick = () => { const v = b.dataset.v; setPaint(air ? 'livery' : 'scheme', air ? +v : v); const n = $('pSw').querySelector('.on'); if (n) n.focus({ focusVisible: false }); }; });
+    $('pName').textContent = list.find((q) => q.on).name;
+    $('pCustom').classList.toggle('hidden', air || sc.id !== 'custom'); $('pFinishRow').parentNode.classList.toggle('hidden', air);
+    $('pPat').innerHTML = opts(G.PATTERNS, p.pat || 'solid'); $('pC1').value = p.c1 || '#7c858e'; $('pC2').value = p.c2 || '#3f4a55'; $('pC2').classList.toggle('hidden', (p.pat || 'solid') === 'solid');
+    $('pFinish').innerHTML = opts(G.FINISHES, p.finish || 'std'); $('pGlass').innerHTML = opts(G.GLASSES.map((q, i) => (i ? q : ['def', 'Standard'])), p.glass || 'def');
   }
   function setPaint(k, v) {
     const id = G.AIRCRAFT[hIdx].id; save.paint[id] = Object.assign({}, save.paint[id]); save.paint[id][k] = v; persist(); buildHangarModel(); paintUI();
@@ -214,7 +212,7 @@
     G.Walk.reset(); g.state = 'hangar'; save.weather = 'random'; /* a chosen weather lasts for one flight and its restarts */ G.Story.clear(); g.weather.off_(); G.Sky.indoor(); persist(); if (document.pointerLockElement) document.exitPointerLock();
     ['pause', 'summary', 'help'].forEach((id) => $(id).classList.add('hidden'));
     $('hangar').classList.remove('hidden'); $('flightUI').classList.add('hidden'); g.hctx.clearRect(0, 0, g.W, g.H);
-    G.audio.silence(); $('objective').classList.add('hidden'); hShown = ''; showHangarAircraft();
+    G.audio.silence(); $('objective').classList.add('hidden'); hShown = ''; showHangarAircraft(); G.Menu.go(!g.mode ? 'home' : g.mode === 'story' ? 'story' : 'plane');
   }
 
   // ---------- flight setup
@@ -249,7 +247,7 @@
     if (!quiet) msg(s.name + (air ? ' — air start, ' + ct.name + ' is 7 km ahead' : (s.rocket ? ' — on the pad at the Space Center. Hold Shift to ignite; the Moon is high to the north-east' : fromCarrier ? ' — on the catapult. Full throttle to launch' : ' — cleared for take-off, ' + ap.name + ' runway 36')), '');
     if (g.tooBig) msg(s.name + ' is too large for the carrier — starting at ' + ap.name, 'bad');
     if (g.mode === 'free' && !g.defence && !s.civil) msg('City air defence is switched off', '');
-    if (!air) $('help').classList.remove('hidden');
+    if (!air) G.Menu.help(true);
   }
   g.assistLevel = () => save.assist;
   g.currentWeapon = () => (g.ammo && g.ammo.length ? g.ammo[g.weaponIdx] : null);
@@ -258,36 +256,36 @@
   // ---------- input
   const keys = {};
   window.addEventListener('keydown', (e) => {
-    if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'PageUp', 'PageDown'].indexOf(e.code) >= 0 && !(g.state === 'hangar' && (e.code === 'Tab' || (e.target && e.target.type === 'range')))) e.preventDefault();
+    if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'PageUp', 'PageDown'].indexOf(e.code) >= 0 && !((g.state === 'hangar' || g.state === 'pause') && (e.code === 'Tab' || e.code === 'Space' || (e.target && /^(SELECT|INPUT)$/.test(e.target.tagName))))) e.preventDefault(); // menus keep the browser's own keys
     if (e.code === 'Enter' && (g.state === 'fly' || g.state === 'walk') && $('padSetup').classList.contains('hidden')) e.preventDefault(); // not a click on whatever button had the focus
     if (e.repeat) return;
     if (G.pad.setupOpen()) { if (e.code === 'Escape') $('padClose').click(); return; }
     keys[e.code] = true; press(e.code, e.target);
   });
+  const mute = () => { save.mute = G.audio.toggleMute(); persist(); return save.mute; };
   // one key press, or the joystick button that stands for it
   function press(code, target) {
-    if (cutTo) return; // the screen is going dark: getting in or out
+    if (cutTo || g.state === 'loading') return; // the screen is going dark: getting in or out
+    if (!$('quests').classList.contains('hidden')) { if (code === 'Escape') $('qClose').click(); return; }
+    if (G.Menu.settingsOpen()) { if (code === 'Escape') $('btnSettingsClose').click(); return; }
     if (g.state === 'hangar') {
-      if (target && target.type === 'range' && code.startsWith('Arrow')) return; // the arrows move the slider in focus
-      if (wing.open && wing.key(code)) return;
+      if (target && /^(SELECT|INPUT)$/.test(target.tagName) && target.type !== 'checkbox' && code !== 'Escape') return; // the keys belong to the control in focus
+      if (wing.open) { if (code === 'Escape') wing.toggle(false); if (code === 'Escape' || wing.key(code)) return; }
       if (code === 'KeyL') { G.Lights.press(code, save.lights, hModel, 1); persist(); return; }
-      if (code === 'ArrowLeft') $('btnPrev').click(); if (code === 'ArrowRight') $('btnNext').click(); if (code === 'Enter' && !$('btnStart').disabled && !(target && /^(SELECT|BUTTON|INPUT|SUMMARY)$/.test(target.tagName))) $('btnStart').click();
-      const mi = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].indexOf(code); if (mi >= 0) setMode(MODES[mi]);
-      return;
+      G.Menu.key(code, target); return;
     }
-    if (g.state === 'cine') { if (code === 'Escape') G.Story.skip(true); else if (code === 'Enter') G.Story.skip(); else if (code === 'KeyM') G.audio.toggleMute(); return; }
-    if (code === 'Escape' && !$('quests').classList.contains('hidden')) { $('qClose').click(); return; }
+    if (g.state === 'cine') { if (code === 'Escape') G.Story.skip(true); else if (code === 'Enter') G.Story.skip(); else if (code === 'KeyM') mute(); return; }
     if (code === 'KeyP' || code === 'Escape') { if (g.state === 'fly' || g.state === 'walk') { g.paused = g.state; g.state = 'pause'; $('pause').classList.remove('hidden'); $('pauseNote').classList.add('hidden'); G.audio.silence(); G.Car.silence(); if (document.pointerLockElement) document.exitPointerLock(); } else if (g.state === 'pause') resume(); return; }
-    if (code === 'KeyM') msg(G.audio.toggleMute() ? 'Sound off' : 'Sound on');
-    if (code === 'KeyH') $('help').classList.toggle('hidden');
+    if (code === 'KeyM') msg(mute() ? 'Sound off' : 'Sound on');
+    if (code === 'KeyH') G.Menu.help($('help').classList.contains('hidden'));
     if (g.state === 'walk') { G.Walk.press(code); return; }
     if (g.state !== 'fly') return;
     const f = g.flight;
     if (code === 'Enter') { G.Walk.leave(); return; }
-    if (code === 'KeyG') { if (f.onGround) msg('Gear stays down on the ground'); else if (!g.spec.rocket) { f.gearTarget = f.gearTarget ? 0 : 1; G.audio.clunk(); msg('Gear ' + (f.gearTarget ? 'coming down' : 'retracting') + (f.gearTarget && f.ias * G.KTS > f.vle ? ' — above the ' + f.vle + ' kt gear limit' : ''), f.gearTarget && f.ias * G.KTS > f.vle ? 'bad' : ''); } }
+    if (code === 'KeyG') { if (f.onGround) msg('Gear stays down on the ground'); else if (!g.spec.rocket) { f.gearTarget = f.gearTarget ? 0 : 1; G.audio.clunk(); msg('Gear ' + (f.gearTarget ? 'coming down' : 'retracting') + (f.gearTarget && f.ias * G.KTS > f.vle ? ' — above the ' + G.units.limit(f.vle) + ' gear limit' : ''), f.gearTarget && f.ias * G.KTS > f.vle ? 'bad' : ''); } }
     if (code === 'KeyF' && !g.spec.rocket) { // three flap settings: up -> take-off -> landing
       f.flapsTarget = f.flapsTarget >= 1 ? 0 : f.flapsTarget + 0.5;
-      if (f.flapsTarget > 0 && f.ias * G.KTS > f.vfe * 1.12) { f.flapsTarget = 0; msg('Too fast for flaps — slow below ' + f.vfe + ' kt', 'bad'); }
+      if (f.flapsTarget > 0 && f.ias * G.KTS > f.vfe * 1.12) { f.flapsTarget = 0; msg('Too fast for flaps — slow below ' + G.units.limit(f.vfe), 'bad'); }
       else msg('Flaps ' + (f.flapsTarget >= 1 ? 'full — landing' : f.flapsTarget > 0 ? 'half — take-off' : 'up'));
     }
     if (g.view !== 1 && code === 'KeyJ') { msg('The full flight data is in the cockpit view. Press V'); return; }
@@ -305,10 +303,7 @@
     if (g.state === 'cine') { if (what === 'ok') G.Story.skip(); else if (what === 'back') G.Story.skip(true); return; }
     if (!$('quests').classList.contains('hidden')) { if (what === 'back') $('qClose').click(); return; }
     if (g.state === 'hangar') {
-      if (what === 'left') $('btnPrev').click(); else if (what === 'right') $('btnNext').click();
-      else if (wing.open) { if (what === 'back') wing.toggle(false); }
-      else if (what === 'ok') { if (!$('btnStart').disabled) $('btnStart').click(); }
-      else if (what !== 'back') setMode(MODES[(MODES.indexOf(save.mode) + (what === 'down' ? 1 : MODES.length - 1)) % MODES.length]);
+      if (wing.open) { if (what === 'back') wing.toggle(false); else if (what === 'left') $('btnPrev').click(); else if (what === 'right') $('btnNext').click(); } else G.Menu.pad(what);
     } else if (!$('summary').classList.contains('hidden')) { if (what === 'ok') $('btnAgain').click(); else if (what === 'back') toHangar(); } else if (g.state === 'pause' && (what === 'ok' || what === 'back')) resume();
   }
   let padNames = null;
@@ -322,7 +317,7 @@
     padNames = n; padCount = G.pad.list.length; $('btnPad').textContent = 'Joystick setup' + (n ? ' (' + n + ')' : '');
   }
   let padCount = 0;
-  $('btnPad').onclick = $('btnPad2').onclick = () => G.pad.openSetup();
+  $('btnPad').onclick = () => G.pad.openSetup();
   window.addEventListener('keyup', (e) => { keys[e.code] = false; });
   window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
   let mouseDown = false;
@@ -341,13 +336,12 @@
       if (g.view === 1) g.camYaw = clamp(g.camYaw, -2.7, 2.7);
     }
   });
-  window.addEventListener('wheel', (e) => { if (g.state === 'hangar') { if (!e.target.closest || !e.target.closest('.card, .panel')) hZoom = clamp(hZoom * (e.deltaY > 0 ? 1.1 : 0.9), 0.35, 1.5); return; } g.zoom = clamp((g.zoom || 1) * (e.deltaY > 0 ? 1.12 : 0.89), 0.45, 4); }, { passive: true });
+  window.addEventListener('wheel', (e) => { if (g.state === 'hangar') { if (!e.target.closest || !e.target.closest('.card, .panel, .overlay')) hZoom = clamp(hZoom * (e.deltaY > 0 ? 1.1 : 0.9), 0.35, 1.5); return; } g.zoom = clamp((g.zoom || 1) * (e.deltaY > 0 ? 1.12 : 0.89), 0.45, 4); }, { passive: true });
   function resume() { g.state = g.paused || 'fly'; g.paused = null; $('pause').classList.add('hidden'); }
 
   $('btnPrev').onclick = () => { hIdx = (hIdx + G.AIRCRAFT.length - 1) % G.AIRCRAFT.length; showHangarAircraft(); };
   $('btnNext').onclick = () => { hIdx = (hIdx + 1) % G.AIRCRAFT.length; showHangarAircraft(); };
   $('btnBuy').onclick = () => { const s = G.AIRCRAFT[hIdx]; if (save.money >= s.price) { save.money -= s.price; save.owned.push(s.id); persist(); G.audio.init(); G.audio.cash(); showHangarAircraft(); } };
-  $('pScheme').onchange = (e) => setPaint(G.AIRCRAFT[hIdx].id === 'a320' ? 'livery' : 'scheme', G.AIRCRAFT[hIdx].id === 'a320' ? +e.target.value : e.target.value);
   $('pPat').onchange = (e) => setPaint('pat', e.target.value);
   $('pC1').onchange = (e) => setPaint('c1', e.target.value); $('pC2').onchange = (e) => setPaint('c2', e.target.value);
   $('pFinish').onchange = (e) => setPaint('finish', e.target.value); $('pGlass').onchange = (e) => setPaint('glass', e.target.value);
@@ -369,7 +363,7 @@
   function setMode(md) { if (MODES.indexOf(md) < 0) return; save.mode = md; persist(); modeUI(); }
   function modeUI() {
     const s = G.AIRCRAFT[hIdx], own = owns(s.id), md = MODES.indexOf(save.mode) >= 0 ? save.mode : 'free', e = enemyCities();
-    document.querySelectorAll('.mode').forEach((b) => { const on = b.dataset.mode === md; b.classList.toggle('on', on); b.setAttribute('aria-checked', on ? 'true' : 'false'); });
+    if (g.state === 'hangar' && hShown !== hSpec().id) buildHangarModel(); // moving between the story and the other modes
     document.querySelectorAll('.opts').forEach((o) => o.classList.toggle('on', o.dataset.for === md));
     $('sandbox').checked = save.sandbox;
     $('freeStart').value = save.freeStart; $('rowAp').classList.toggle('hidden', save.freeStart === 'air'); $('rowCity').classList.toggle('hidden', save.freeStart !== 'air');
@@ -382,34 +376,45 @@
     $('mAssist').value = String(save.assist); $('mFlares').checked = save.flareRefill;
     $('rTime').value = String(save.rTime); $('rCity').innerHTML = e.map((c, i) => `<option value="${i}">${c.name}</option>`).join(''); $('rCity').value = String(save.rCity); $('rDef').checked = save.rDef;
     $('lWhere').innerHTML = landSites().map((n, i) => `<option value="${i}">${n}</option>`).join(''); $('lWhere').value = String(save.lWhere); $('lDist').value = String(save.lDist);
-    ['rowTod', 'rowDay'].forEach((q) => $(q).classList.toggle('hidden', md === 'story')); $('tod').value = save.tod; $('dayLen').value = String(save.dayLen); $('tod').options[0].textContent = 'Clock (now ' + String(Math.floor(save.clock % 24)).padStart(2, '0') + ':' + String(Math.floor(save.clock % 1 * 60)).padStart(2, '0') + ')';
-    $('rowWx').classList.toggle('hidden', md === 'story'); // the story brings its own weather
-    let brief = '', best = '', why = ''; G.Story.menu();
-    if (md === 'story') brief = G.Story.brief();
+    $('tod').value = save.tod; $('dayLen').value = String(save.dayLen); $('tod').options[0].textContent = 'Clock (now ' + String(Math.floor(save.clock % 24)).padStart(2, '0') + ':' + String(Math.floor(save.clock % 1 * 60)).padStart(2, '0') + ')';
+    let brief = '', best = '', trip = ''; G.Story.menu(); $('storyBrief').textContent = G.Story.brief();
+    if (md === 'story') brief = '';
     else if (md === 'free') {
       brief = save.freeStart === 'air' ? `Start in the air 7 km from ${(G.CITIES[save.startCity] || G.CITIES[0]).name}.` : `Take off from ${landSites()[save.startAp] || landSites()[0]}.`;
+      trip = save.freeStart === 'air' ? 'In the air near ' + (G.CITIES[save.startCity] || G.CITIES[0]).name : 'From ' + (landSites()[save.startAp] || landSites()[0]);
       brief += ' No objectives: explore, bomb, land where you like. ' + (save.defence ? 'Missile sites will shoot at armed aircraft.' : 'Air defence is off.');
     } else if (md === 'mission') {
       const L = curLevel(), d = diffFor(L), cs = missionCities(L, save.mCities), n = cs.length;
       brief = `Level ${L} (${LEVEL_NAMES[L]}): destroy ${d.sites} defence sites around ${cs.map((c) => c.name).join(', then ')}. ` + (n > 1 ? 'After each city, land at the airfield you are given to refuel and rearm. ' : 'Then land at the airfield you are given. ') +
         `The clock runs the whole time. Up to ${d.maxMsl} missile${d.maxMsl > 1 ? 's' : ''} in the air${d.flak ? ', plus anti-aircraft guns' : ''}. Reward ${G.money(d.reward * n)}.`;
+      trip = 'Level ' + L + ', ' + cs.map((c) => c.name).join(', ');
       const bt = save.best['m' + L + 'x' + n]; best = bt ? 'Best time ' + fmtT(bt) : '';
     } else if (md === 'rush') {
       brief = `Air start next to ${(e[save.rCity] || e[0]).name} with ${save.rTime / 60} minutes on the clock. Every building you destroy adds to your score; bombs are reloaded when you run out. ` + (save.rDef ? 'The city shoots back.' : 'Air defence is off.');
+      trip = (e[save.rCity] || e[0]).name + ', ' + save.rTime / 60 + ' minutes';
       const bs = save.best['r' + save.rTime]; best = bs ? 'Best score ' + G.money(bs) : '';
     } else {
       brief = `Start lined up ${save.lDist / 1000} km out from ${landSites()[save.lWhere]}. Lower the gear and flaps, touch down softly on the centreline near the touchdown zone, then stop. You are graded out of 100.`;
+      trip = landSites()[save.lWhere] + ', from ' + save.lDist / 1000 + ' km';
       const bl = save.best['l' + save.lWhere]; best = bl ? 'Best landing ' + bl + ' / 100' : '';
     }
-    if (md === 'story') why = '';
-    else if (!own) why = 'Buy this aircraft first, or switch on Sandbox';
-    else if (s.rocket && md !== 'free') why = 'The rocket only flies in Free flight';
-    else if ((md === 'mission' || md === 'rush') && (s.civil || !s.weapons.length)) why = 'This mode needs an armed aircraft';
-    else if (md === 'landing' && save.lWhere === G.AIRPORTS.length && s.span > 22) why = 'This aircraft is too large for the carrier';
-    $('mBrief').textContent = brief; $('modeBest').textContent = best;
-    $('btnStart').disabled = !!why; $('startNote').textContent = why; $('btnStart').textContent = md === 'story' ? G.Story.label() : 'Start — ' + MODE_NAMES[md];
+    const why = md === 'story' ? '' : own ? unfit(s, md) : '';
+    if (md !== 'story') trip += ' · ' + [$('weather'), $('tod')].map((q) => q.options[q.selectedIndex].textContent.replace(/^Random$/, 'Random weather').replace(/^Clock \(now (.*)\)$/, '$1')).join(' · ');
+    $('mBrief').textContent = brief; $('modeBest').textContent = best; $('trip').textContent = trip; $('tripRow').classList.toggle('hidden', md === 'story');
+    $('btnStart').classList.toggle('hidden', md !== 'story' && !own); $('btnBuy').classList.toggle('hidden', md === 'story' || own);
+    $('btnStart').disabled = !!why || (md !== 'story' && !own); $('startNote').textContent = why; $('btnStart').textContent = md === 'story' ? G.Story.label() : 'Start ' + MODE_NAMES[md].toLowerCase(); G.Menu.refresh();
   }
-  document.querySelectorAll('.mode').forEach((b) => { b.onclick = () => setMode(b.dataset.mode); });
+  // why this aircraft cannot fly this mode
+  function unfit(s, md) {
+    if (s.rocket && md !== 'free') return 'The rocket only flies in Free flight';
+    if ((md === 'mission' || md === 'rush') && (s.civil || !s.weapons.length)) return 'This mode needs an armed aircraft';
+    if (md === 'landing' && save.lWhere === G.AIRPORTS.length && s.span > 22) return 'This aircraft is too large for the carrier';
+    return '';
+  }
+  G.Menu.init({
+    g, save, owns, unfit, setMode, modeUI, mute, press, syncGfxUI, get idx() { return hIdx; }, select(i) { hIdx = (i + G.AIRCRAFT.length) % G.AIRCRAFT.length; showHangarAircraft(); },
+    wingOff: () => wing.toggle(false), units(u) { save.units = u; G.units.metric = u === 'metric'; persist(); }
+  });
   const bind = (id, key, num, chk) => { $(id).onchange = (e) => { save[key] = chk ? e.target.checked : num ? +e.target.value : e.target.value; persist(); modeUI(); }; };
   $('weather').innerHTML = opts(G.WX.MODES, save.weather); bind('weather', 'weather');
   $('tod').innerHTML = opts([['clock', 'Clock keeps running']].concat(G.Sky.PHASES.map((q) => [q[0], q[1]])), save.tod); bind('tod', 'tod'); $('dayLen').innerHTML = opts([[12, '12 minutes'], [24, '24 minutes'], [48, '48 minutes'], [120, '2 hours'], [1440, 'Real time'], [0, 'Stopped']], save.dayLen); bind('dayLen', 'dayLen', true);
@@ -436,7 +441,6 @@
     $('objective').classList.add('hidden'); $('sumTitle').textContent = title; $('sumText').textContent = text; $('btnAgain').textContent = again || 'Play again'; $('summary').classList.remove('hidden');
   }
   const newBest = (key, v, lower) => { const o = save.best[key]; if (o == null || (lower ? v < o : v > o)) { save.best[key] = v; persist(); return true; } return false; };
-  $('btnHelpClose').onclick = () => $('help').classList.add('hidden');
 
   // ---------- temp vectors
   const _a = new V3(), _b = new V3(), _c = new V3(), _fwd = new V3(), _up = new V3(), _right = new V3(), _q = new T.Quaternion(), _q2 = new T.Quaternion(), _e = new T.Euler(0, 0, 0, 'YXZ');
@@ -896,7 +900,7 @@
     if (Math.floor(c.t * 2) !== c.shown) {
       c.shown = Math.floor(c.t * 2);
       const dz = f.pos.z - c.endZ;
-      setObjective(['LANDING CHALLENGE — ' + c.ap.name.toUpperCase(), '<span class="tm">TIME ' + fmtT(c.t) + '</span> · ' + (c.td ? 'TOUCHDOWN ' + Math.round(c.td.sink * 196.85) + ' FT/MIN' : dz > 0 ? 'THRESHOLD ' + (dz / 1000).toFixed(1) + ' KM' : 'OVER THE ' + (c.cv ? 'DECK' : 'RUNWAY')),
+      setObjective(['LANDING CHALLENGE — ' + c.ap.name.toUpperCase(), '<span class="tm">TIME ' + fmtT(c.t) + '</span> · ' + (c.td ? 'TOUCHDOWN ' + G.units.sink(c.td.sink).toUpperCase() : dz > 0 ? 'THRESHOLD ' + (dz / 1000).toFixed(1) + ' KM' : 'OVER THE ' + (c.cv ? 'DECK' : 'RUNWAY')),
         c.td ? 'Brake [B] and stop' : 'Gear ' + (f.gearTarget ? 'down ✓' : 'UP — press G') + ' · flaps ' + (f.flapsTarget >= 1 ? 'full ✓' : 'press F'), 'Soft touchdown, on the centreline, in the touchdown zone']);
     }
     if (c.td && f.onGround && f.V < 2) {
@@ -905,7 +909,7 @@
       const sc = soft + line + spot, grade = sc >= 90 ? 'S' : sc >= 75 ? 'A' : sc >= 55 ? 'B' : sc >= 35 ? 'C' : 'D', rec = sc > 0 && newBest('l' + save.lWhere, sc);
       if (sc > 0) earn(sc * 600, 'Landing grade ' + grade);
       endRound(on ? 'Landing grade ' + grade + ' — ' + sc + ' / 100' : 'Missed the ' + (c.cv ? 'deck' : 'runway'),
-        on ? 'Touchdown ' + Math.round(c.td.sink * 196.85) + ' ft/min: ' + soft + ' / 40.  Centreline, ' + Math.abs(c.td.x - c.ap.x).toFixed(1) + ' m off: ' + line + ' / 30.  Touchdown point, ' + Math.abs(c.td.z - c.idealZ).toFixed(0) + ' m from the zone: ' + spot + ' / 30.  Time ' + fmtT(c.t) + '.' + (rec ? '  A new best landing.' : '')
+        on ? 'Touchdown ' + G.units.sink(c.td.sink) + ': ' + soft + ' / 40.  Centreline, ' + Math.abs(c.td.x - c.ap.x).toFixed(1) + ' m off: ' + line + ' / 30.  Touchdown point, ' + Math.abs(c.td.z - c.idealZ).toFixed(0) + ' m from the zone: ' + spot + ' / 30.  Time ' + fmtT(c.t) + '.' + (rec ? '  A new best landing.' : '')
           : 'You came down away from ' + c.ap.name + '. Line up with the marker and try again.', 'Fly it again');
     }
   }
@@ -961,7 +965,7 @@
         if (hot && !g.hotBrakes) { g.hotBrakes = true; msg('Hot brakes — ' + Math.round(f.brakeTemp) + ' °C, braking is fading', 'bad'); }
       }
       if (f.brakeTemp < 380) g.hotBrakes = false;
-      if (f.flapOver && !g.flapOverMsg) { g.flapOverMsg = true; msg('Flap overspeed — limit ' + f.vfe + ' kt', 'bad'); } if (!f.flapOver) g.flapOverMsg = false;
+      if (f.flapOver && !g.flapOverMsg) { g.flapOverMsg = true; msg('Flap overspeed — limit ' + G.units.limit(f.vfe), 'bad'); } if (!f.flapOver) g.flapOverMsg = false;
       // gear warning horn: low, slow, throttled back and the wheels are still up
       g.gearWarn = !f.onGround && f.gearTarget < 1 && f.agl < 240 && f.vel.y < -1 && kias < 230 && f.throttle < 0.5 && g.time > 6;
     }
@@ -1099,7 +1103,7 @@
   function update(dt) {
     const f = g.flight, w = g.world, fx = G.fx;
     g.time += dt;
-    if (g.time > 9 && !g.helpHidden) { g.helpHidden = true; $('help').classList.add('hidden'); }
+    if (g.time > 20 && !g.helpHidden) { g.helpHidden = true; $('help').classList.add('hidden'); }
     if (g.state === 'fly') {
       const k = keys, J = G.pad, rocket = g.spec.rocket, add = (a, b) => clamp(a + b, -1, 1); // keyboard and joystick work together
       const side = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0), rud = (k.KeyE ? 1 : 0) - (k.KeyQ ? 1 : 0);
@@ -1279,9 +1283,10 @@
     G.navMats.white.visible = nt < 0.07 || (nt > 0.18 && nt < 0.25); G.navMats.beacon.visible = (navT % 1.0) < 0.5;
     G.Story.tick(dt);
     if (g.state === 'hangar') {
-      const s = G.AIRCRAFT[hIdx], e = 1 - Math.exp(-dt * 5);
+      const s = hSpec(), e = 1 - Math.exp(-dt * 5), sh = G.Menu.shift[G.Menu.view];
       if (hGo) { hAng += (hGo[0] - hAng) * e; hPitch += (hGo[1] - hPitch) * e; if (Math.abs(hGo[0] - hAng) < 0.004) hGo = null; } else if (!hDrag && !wing.open) hAng += dt * 0.09;
       hTgtTo.set(hOff.x, s.gearH * (s.rocket ? 0.9 : 1.05) + hOff.y, hOff.z); hTgt.lerp(hTgtTo, e); hDist += ((Math.max(s.span, s.length) * (s.length > 26 ? 1.24 : 1.1) + 7) * hZoom * hDistK - hDist) * Math.min(1, e * 1.6);
+      sh.forEach((v, i) => { hSh[i] += (v - hSh[i]) * e; }); hcam.setViewOffset(g.W, g.H, -hSh[0] * g.W, hSh[1] * g.H, g.W, g.H); // the aircraft stands clear of the menu
       hangar.look(hTgt, hAng, hPitch, hDist); G.Lights.frame(hModel, save.lights, navT, 0.35, 0.8, 1, renderer.getDrawingBufferSize(_v2).y, hcam.fov); wing.update(dt, keys, G.pad); hangar.render(eff().post ? g.post : null, raw);
     } else if (g.state === 'cine') { updateCine(dt); renderWorld(); }
     else if (g.state === 'walk') { updateWalk(dt); renderWorld(); }

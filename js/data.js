@@ -4,6 +4,17 @@ window.G = {};
   'use strict';
   G.KTS = 1.94384;
   G.FT = 3.28084;
+  // The units the player reads, chosen in Settings: knots with feet, or km/h with metres. Everything inside the game stays in SI.
+  const U = G.units = {
+    metric: false,
+    get spdU() { return U.metric ? 'km/h' : 'kt'; }, get altU() { return U.metric ? 'm' : 'ft'; },
+    spd: (ms) => ms * (U.metric ? 3.6 : G.KTS),
+    alt: (m) => (U.metric ? Math.round(m) : Math.round(m * G.FT / 10) * 10),
+    vs: (ms) => (U.metric ? ms.toFixed(1) : String(Math.round(ms * 196.85 / 10) * 10)), // m/s, or feet a minute
+    sink: (ms) => (U.metric ? ms.toFixed(1) + ' m/s' : Math.round(ms * 196.85) + ' ft/min'),
+    limit: (kt) => (U.metric ? Math.round(kt * 0.1852) * 10 + ' km/h' : kt + ' kt'), // a limit or target given in knots
+    text: (s) => (U.metric ? s.replace(/(\d+) kt\b/g, (q, n) => U.limit(+n)).replace(/(\d+) ft\/min/g, (q, n) => (n / 196.85).toFixed(1) + ' m/s') : s) // the same inside a written sentence
+  };
   G.clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   G.lerp = (a, b, t) => a + (b - a) * t;
   G.smoothstep = (a, b, x) => { const t = G.clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };

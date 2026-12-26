@@ -8,7 +8,7 @@
       if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
       const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
       const c = this.ctx = new AC();
-      this.master = c.createGain(); this.master.gain.value = 0.8;
+      this.master = c.createGain(); this.master.gain.value = this.muted ? 0 : 0.8;
       const comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 6;
       this.master.connect(comp); comp.connect(c.destination);
       const mk = (brown) => {

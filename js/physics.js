@@ -225,7 +225,7 @@
           if (agl < -3.5) return this.crash(deck ? 'Struck the carrier below deck level' : 'Crashed into terrain');
           if (surf === 'water') return this.crash('Crashed into the sea');
           if (this.gear < 0.95) return this.crash('Belly landing — gear was up');
-          if (sink > s.sinkLimit * (deck ? 1.9 : 1)) return this.crash('Hard landing — ' + Math.round(sink * 196.85) + ' ft/min');
+          if (sink > s.sinkLimit * (deck ? 1.9 : 1)) return this.crash('Hard landing — ' + G.units.sink(sink));
           if (Math.abs(_e.z) > 0.3) return this.crash('Wing strike');
           if (_e.x < -0.14 || _e.x > 0.5) return this.crash('Bad landing attitude');
           if (slope > 6 && !deck) return this.crash('Crashed into terrain');
