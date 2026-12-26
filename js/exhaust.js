@@ -167,11 +167,10 @@
       #include <logdepthbuf_fragment>
       vec3 d = normalize(vP - vC); float A = dot(d.xy, d.xy), B = dot(vP.xy, d.xy), C = dot(vP.xy, vP.xy) - 1.0;
       float L = A > 1e-7 ? (-B + sqrt(max(0.0, B * B - A * C))) / A : 1e3; if (d.z > 1e-5) L = min(L, (1.0 - vP.z) / d.z); if (d.z < -1e-5) L = min(L, -vP.z / d.z); L = max(L, 0.0);
-      const float N = 16.0; float dt = L / N, w = dt * length(vec3(d.xy, d.z * asp)); vec3 sum = vec3(0.0); float j = h(gl_FragCoord.xy + fract(t) * 37.0);
-      float a = atan(vP.y, vP.x);
+      const float N = 16.0; float dt = L / N, w = dt * length(vec3(d.xy, d.z * asp)); vec3 sum = vec3(0.0); float j = h(gl_FragCoord.xy);
       for (float i = 0.0; i < N; i++) {
         vec3 p = vP + d * dt * (i + j); float z = p.z, r = length(p.xy) * 1.5, s = z * asp * 1.5; // r and s in nozzle radii
-        float fl = ns(vec2(s * 1.1 - t * 34.0, r * 2.4 + a * 1.3)) * 0.65 + ns(vec2(s * 3.1 - t * 61.0, r * 5.0 - a * 2.0)) * 0.35;
+        float fl = mix(ns(vec2(s * 0.8 - t * 16.0, r * 1.6)), 0.5, smoothstep(0.1, 0.6, z)); // the tail burns steady: nothing flickers or glints there
         float R = 0.86 * (1.0 + fire * 0.35 * smoothstep(0.0, 0.3, z)) * (1.0 + 0.10 * sin(min(s, 3.14))) * (1.0 - 0.55 * z) * (0.90 + 0.2 * fl), sheath = exp(-pow(r / R, 4.0) * 1.6) * pow(1.0 - z, 1.5);
         float rc = 0.56 * (1.0 - 0.5 * z);
         float core = exp(-pow(r / (rc * 0.95), 2.0) * 1.8) * pow(1.0 - z, 1.6);
