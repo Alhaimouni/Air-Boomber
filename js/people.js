@@ -12,12 +12,13 @@
   'use strict';
   const T = THREE, V3 = T.Vector3, clamp = G.clamp, PI = Math.PI, ss = G.smoothstep, D = G.PEOPLE;
   const A0 = 0.49, EY = [0.0312, 0.0125, 0.0705]; // arms are modelled held a little away from the body; where the glasses expect the eyes
-  const LOOK = { pilot: { him: true, scale: 1 }, haimouni: { him: true, scale: 1 }, yoshi: { him: false, scale: 0.935 } };
+  const LOOK = { pilot: { him: true, scale: 1 }, haimouni: { him: true, scale: 1 }, yoshi: { him: false, scale: 0.935 }, crew: { him: true, scale: 1 }, aircrew: { him: true, scale: 1 } }; // the last two sit on the flight deck (js/crewdata.js, js/copilot.js)
+  const BIN = [D.bin, G.CREW && G.CREW.bin], BUF = []; D.bin = null; if (G.CREW) { Object.assign(D.who, G.CREW.who); Object.assign(D.img, G.CREW.img); G.CREW = null; }
   const PARENT = { hips: null, spine: 'hips', chest: 'spine', neck: 'chest', head: 'neck' }; ['L', 'R'].forEach((s) => Object.assign(PARENT, { ['arm' + s]: 'chest', ['fore' + s]: 'arm' + s, ['hand' + s]: 'fore' + s, ['thigh' + s]: 'hips', ['shin' + s]: 'thigh' + s, ['foot' + s]: 'shin' + s, ['toe' + s]: 'foot' + s, ['fing' + s]: 'hand' + s, ['tip' + s]: 'fing' + s, ['thumb' + s]: 'hand' + s }));
 
   // ---------- reading the figures
-  let BUF = null; const MAT = {}, GEO = {}, TEX = {}, once = (o, k, f) => o[k] || (o[k] = f());
-  const arr = (r, C) => { if (!BUF) { const s = atob(D.bin), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); BUF = u.buffer; D.bin = null; } return new C(BUF, r[0], r[1]); };
+  const MAT = {}, GEO = {}, TEX = {}, once = (o, k, f) => o[k] || (o[k] = f());
+  const arr = (r, C) => { const f = r[2] || 0; if (!BUF[f]) { const s = atob(BIN[f]), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); BUF[f] = u.buffer; BIN[f] = null; } return new C(BUF[f], r[0], r[1]); };
   const part = (who, n) => { let w = D.who[who], p = w.parts[n]; return typeof p === 'string' ? D.who[p].parts[n] : p; };
   const tex = (k, srgb) => once(TEX, k, () => { const t = new T.Texture(), im = new Image(); if (srgb) t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; im.onload = () => { t.image = im; t.needsUpdate = true; }; im.src = D.img[k]; return t; });
   const MORPH = ['blink', 'talk', 'smile'];
@@ -84,7 +85,7 @@
       this.body = skin('cloth', in_, 1.7, 0.9); skin('shoes', in_, 1.7, 0.9); skin('skin', in_, 1.7, 0.9); this.face = [skin('head', head, 0.6, 0), skin('fur', head, 0.6, 0)]; const hair = skin('hair', head, 0.8, 0), soft = skin('hair', head, 0.8, 0); soft.material = once(MAT, 'soft' + part(look, 'hair').img, () => { const m = mat('hair', part(look, 'hair')); m.alphaTest = 0.02; m.transparent = true; m.depthWrite = false; return m; }); soft.castShadow = false; soft.renderOrder = 2; this.face[1].renderOrder = 1; // the solid strands, then their soft ends
       this.rest = { L: b.armL.position.clone(), R: b.armR.position.clone() };
       // the eyes turn on their own
-      const E = W.eye, H = at.head, ep = part(look, 'eyes'); this.eyes = [1, -1].map((s) => { const g = once(GEO, ep.img + s, () => { const q = geo(ep), P = q.attributes.position, I = q.index.array, ix = []; for (let i = 0; i < I.length; i += 3) if (P.getX(I[i]) * s > 0) ix.push(I[i], I[i + 1], I[i + 2]); q.setIndex(ix); q.deleteAttribute('skinIndex'); q.deleteAttribute('skinWeight'); q.translate(-E[0] * s, -E[1], -E[2]); return q; }), e = new T.Mesh(g, once(MAT, ep.img, () => mat('eyes', ep))); e.position.set(E[0] * s, E[1] - H[1] - 0.055, E[2] - H[2] - 0.012); e.receiveShadow = true; head.add(e); return e; });
+      const E = W.eye, E0 = (D.who[W.parts.eyes] || W).eye, H = at.head, ep = part(look, 'eyes'); this.eyes = [1, -1].map((s) => { const g = once(GEO, ep.img + s, () => { const q = geo(ep), P = q.attributes.position, I = q.index.array, ix = []; for (let i = 0; i < I.length; i += 3) if (P.getX(I[i]) * s > 0) ix.push(I[i], I[i + 1], I[i + 2]); q.setIndex(ix); q.deleteAttribute('skinIndex'); q.deleteAttribute('skinWeight'); q.translate(-E0[0] * s, -E0[1], -E0[2]); return q; }), e = new T.Mesh(g, once(MAT, ep.img, () => mat('eyes', ep))); e.position.set(E[0] * s, E[1] - H[1] - 0.055, E[2] - H[2] - 0.012); e.receiveShadow = true; head.add(e); return e; });
       if (look === 'pilot') this.glasses();
       this.hw = at.thighL[0]; this.gw = 0; this.vg = 0; this.va = 0; this.low = 0; this.ball_ = [at.toeL[0] - at.footL[0], at.toeL[1] - at.footL[1] - 0.012, this.ball]; this.bone = { shin: at.shinL.map((x, i) => x - at.thighL[i]), foot: at.footL.map((x, i) => x - at.shinL[i]) };
       this.ph = Math.random(); this.t = Math.random() * 20; this.v = 0; this.w = {}; this.lean = 0; this.turn = 0; this.reach = {}; this.lk = [0, 0]; this.blink = 2; this.gz = [0, 0]; this.gT = 0; this.mouth = 0; this.sm = 0; this.gr = [0, 0]; this.pl = [0, 1].map(() => ({ on: false, x: 0, z: 0, ex: 0, ez: 0, w: 0 })); this.update(0.001, {});

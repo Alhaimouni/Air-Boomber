@@ -26,6 +26,25 @@ def cloth(kind,f,n,o):
             r=np.hypot(y-c[1]-.05,z-c[2]); hit=(np.sign(x)==s)&(np.abs(x)>c[0]-.1)&(r<.36); top=hit&(np.abs(x)>c[0]+.0)
             sh(top.astype(float),lin(0x8d2b2b if s>0 else 0x2a3c66),1); sh((top&(r>.31)).astype(float),lin(0xd6c070),1); sh((top&(np.abs(y-c[1]-.05+(z-c[2])*.4*s)<.06)&(r<.25)).astype(float),lin(0xe8e2d0),1)
         nrm='outfit_male_casualsuit01_normal.jpg'
+    elif kind=='crew': # an airline shirt with black tie, wings and epaulettes; navy trousers with a belt
+        sd=L(load('outfit_male_casualsuit03_solid.jpg',S)); c=comps(F); leg=np.zeros(len(F)); 
+        for k in np.unique(c): leg[c==k]=R[F[c==k][:,:,0]][...,1].min()<-3
+        fl,_=raster(u[F[:,:,1]],F,S,np.repeat(leg[:,None,None],3,1)); fl=fl[...,0]>.5; sh1=np.clip(sd/np.median(sd[m&~fl]),.55,1.25); sh2=np.clip(sd/np.median(sd[m&fl]),.6,1.3)
+        im=np.where(fl[...,None],lin(0x20263a)*sh2[...,None],lin(0xe3e6ea)*(sh1**.25)[...,None])*(1+.4*(weave-1))[...,None]
+        sh=lambda a,q,k: im.__setitem__(Ellipsis,im*(1-k*a[...,None])+np.array(q)*k*a[...,None]); front=(z>.2)&~fl; e=lambda d,w:np.clip(1-np.abs(d)/w,0,1); ch=neck[1]-1.75
+        top=neck[1]-.02; hw=np.interp(y,[hip+.2,hip+.55,top-.55,top-.32,top],[0,.30,.17,.115,.15]); tie=(np.abs(x)<hw)&front&(y<top)&(y>hip+.2) # the tie
+        sh(np.clip(1-(np.abs(x)-hw)/.07,0,1)*front*(y<top)*(y>hip+.2)*~tie,lin(0x8a9098),.55); sh(tie.astype(float),lin(0x14161c),1); sh((tie&(np.sin((x+y)*42)>.2)).astype(float),lin(0x1e222c),1); sh(((np.abs(y-(top-.32))<.02)&tie).astype(float),lin(0x050608),.8); sh(((np.abs(y-(ch-.75))<.03)&(np.abs(x)<hw+.03)&front).astype(float),lin(0xc9b25a),1)
+        box=lambda x0,x1,y0,y1:np.maximum(np.maximum(x0-x,x-x1),np.maximum(y0-y,y-y1))
+        for s in(-1,1):
+            b=box(*sorted((s*.5,s*1.3)),ch-.75,ch+.2); sh(e(b,.03)*front,lin(0x8f959d),.6); sh(e(y-(ch-.03),.02)*front*(b<0),lin(0x8f959d),.6)
+        wx,wy=x-.9,y-(ch+.42); w_=(np.abs(wx)<.42)&(np.abs(wy-.10*np.abs(wx))<.075*(1-np.abs(wx)/.5))|(np.hypot(wx,wy)<.1); sh((w_&front).astype(float),lin(0xc9a94a),1) # wings
+        col=np.zeros(len(F)); 
+        for k in np.unique(c): col[c==k]=R[F[c==k][:,:,0]][...,1].min()>neck[1]-.9
+        col=raster(u[F[:,:,1]],F,S,np.repeat(col[:,None,None],3,1))[0][...,0]>.5; SHX=Pp[J['upperarm01.L____head']].mean(0); ax=np.abs(x); zc=SHX[2]+.02; ep=(ax>.95)&(ax<SHX[0]-.02)&(np.abs(z-zc)<.27)&(y>SHX[1]+.05)&~fl&~col # epaulettes, three bars
+        sh(ep.astype(float),lin(0x141827),1); 
+        for k in range(3): sh((ep&(np.abs(ax-(SHX[0]-.16-k*.15))<.04)).astype(float),lin(0xcdaa45),1)
+        bl=(np.abs(y-(hip+.55))<.11)&fl; sh(bl.astype(float),lin(0x101012),1); sh((bl&(np.abs(x)<.14)&(z>0)).astype(float),lin(0xb8a868),1)
+        nrm='outfit_male_casualsuit03_normal.jpg'
     elif kind=='haimouni':
         c=comps(F); jmp=np.zeros(len(F))
         for k in np.unique(c): jmp[c==k]=R[F[c==k][:,:,0]][...,1].mean()>hip+.6
@@ -42,7 +61,7 @@ def skin(kind,f,o,head):
     im,N=repack(F,o['uv'],src,1024 if head else 768,.9 if head else .62)
     H,Wd=im.shape[:2]; S=1024
     if f['him']:
-        im=im*np.array([.86,.80,.74]); 
+        im=im*(np.array([.93,.87,.82]) if kind=='crew' else np.array([.86,.80,.74])); 
     else: im=im*np.array([.985,.94,.90])
     if head and f['him']: # the shaved scalp of the source picture is grey: give it the colour of the forehead
         lum=im@np.array([.3,.59,.11]); hi=np.median(im.reshape(-1,3)[(lum.ravel()>np.percentile(lum[lum>5],55))],0); hi=hi/(hi@np.array([.3,.59,.11])); sat=(im.max(2)-im.min(2))/(im.max(2)+1); k=(1-ss(.18,.42,sat))[...,None]; im=im*(1-k)+(np.maximum(lum,95)[...,None]*hi)*k
@@ -50,7 +69,7 @@ def skin(kind,f,o,head):
         q=N.copy(); pp=f['P'][F[:,:,0]]; pos=np.zeros((H,Wd,3))
         U2=np.stack([q[...,0],q[...,1]],-1); Smax=max(H,Wd); sc=np.array([Wd/Smax,H/Smax]); pr,mk=raster(U2*sc,F,Smax,pp); off=Smax-H; pos=pr[off:,:Wd]; mk=mk[off:,:Wd]
         x,y,z=np.abs(pos[...,0]),pos[...,1],pos[...,2]; P=f['P']; mouth=P[J['oris05____head']].mean(0) if 'oris05____head' in J else None; eye=P[J['eye.L____head']].mean(0); my=eye[1]-.78
-        a=ss(eye[1]-.62,eye[1]-.85,y+np.clip(.62-z*.45,0,.4)*-.5)*ss(eye[1]-1.5,eye[1]-1.2,y)*ss(.12,.4,z-eye[2]+1.15); lips=np.exp(-((x/.3)**2+((y-my)/.1)**2)*1.2); a=a*(1-np.clip(lips*1.6,0,1)); r=np.random.RandomState(2).rand(H,Wd); d=a*(.30+.34*(r>.55)); im=np.where(mk[...,None],im*(1-d[...,None])+np.array([48,36,30])*d[...,None],im)
+        a=ss(eye[1]-.62,eye[1]-.85,y+np.clip(.62-z*.45,0,.4)*-.5)*ss(eye[1]-1.5,eye[1]-1.2,y)*ss(.12,.4,z-eye[2]+1.15); lips=np.exp(-((x/.3)**2+((y-my)/.1)**2)*1.2); a=a*(1-np.clip(lips*1.6,0,1)); r=np.random.RandomState(2).rand(H,Wd); d=a*(.30+.34*(r>.55))*(.45 if kind=='crew' else 1); im=np.where(mk[...,None],im*(1-d[...,None])+np.array([48,36,30])*d[...,None],im)
         f['dbg']=(mouth,eye)
     if head: # the hair grows out of the skin: short soft strands fade in towards the edge of the hair
         from scipy.spatial import cKDTree
@@ -79,7 +98,7 @@ def finish(kind,preview=None):
         q=np.asarray(si).astype(float); g=q.mean(2,keepdims=True); sat=(q.max(2,keepdims=True)-q.min(2,keepdims=True)); w=np.clip((g-105)/30,0,1)*np.clip((60-sat)/25,0,1); si=Image.fromarray((q*(1-w)+g*np.array([.17,.18,.2])*w).astype(np.uint8))
     add('shoes',F,o['uv'][F[:,:,1]],o,si)
     for h in(True,False): im,F,N=skin(kind,f,O['body'],h); add('head' if h else 'skin',F,N,O['body'],im,md=h)
-    o=O[f['names'][2]]; hi=load(o['mat']['diffuse'],1024); A=np.asarray(hi).astype(float); g=A[...,:3].mean(2,keepdims=True); hc=np.array([.30,.235,.20])*g*1.15+np.array([10,8,7]) if f['him'] else A[...,:3]*np.array([.95,.86,.80])
+    o=O[f['names'][2]]; hi=load(o['mat']['diffuse'],1024); A=np.asarray(hi).astype(float); g=A[...,:3].mean(2,keepdims=True); hc=np.array([.42,.34,.27])*g*1.15+np.array([14,11,9]) if kind=='crew' else np.array([.30,.235,.20])*g*1.15+np.array([10,8,7]) if f['him'] else A[...,:3]*np.array([.95,.86,.80])
     hi=Image.fromarray(np.concatenate([np.clip(hc,0,255),A[...,3:]],2).astype(np.uint8)); add('hair',o['F'],o['uv'][o['F'][:,:,1]],o,hi,alpha=1)
     # brows and lashes share one small sheet
     a,b=O[f['names'][3]],O[f['names'][4]]; sh=Image.new('RGBA',(512,512),(0,0,0,0)); UU=[]

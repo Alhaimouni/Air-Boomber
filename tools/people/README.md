@@ -10,6 +10,7 @@ data files of the npm package `ara3d-data` (`npm pack ara3d-data`, then unpack; 
     mkdir -p tex
     for k in pilot haimouni yoshi; do python3 pack.py $k; done
     python3 export.py ../../js/peopledata.js
+    python3 pack.py crew && python3 export.py - ../../js/crewdata.js   # the co-pilot, in a file of their own
 
 - `people.py`: the shape of each face and body, and which clothes, shoes and hair they wear
 - `pack.py`: colours of the clothes, patches on the flight suit, stubble and hairline
