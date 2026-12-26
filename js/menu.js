@@ -19,7 +19,7 @@
       $('goStory').onclick = () => { api.setMode('story'); M.go('story'); }; $('goModes').onclick = () => M.go('modes'); $('goSettings').onclick = $('btnSettings').onclick = $('btnSettings2').onclick = () => M.settings();
       $('btnBack').onclick = () => M.back();
       document.querySelectorAll('.mode').forEach((b) => { b.onclick = () => M.mode(b.dataset.mode); });
-      $('tabPlanes').onclick = () => M.tab(false); $('tabOpts').onclick = () => M.tab(true); $('btnTrip').onclick = () => { api.wingOff(); M.tab(true); };
+      $('btnOptsDone').onclick = () => M.more(false); $('btnTrip').onclick = () => { api.wingOff(); M.more($('optsPane').classList.contains('hidden')); };
       // after a mouse click the keys go back to the menu, instead of pressing the same button again
       $('hangar').addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('button'); if (b && e.detail > 0) b.blur(); });
       document.querySelectorAll('#setTabs button').forEach((b) => { b.onclick = () => M.settings(b.dataset.tab); });
@@ -30,16 +30,17 @@
     },
     go(v) {
       api.wingOff(); M.view = v; $('hangar').dataset.view = v; $('viewTitle').textContent = TITLES[v] || ''; $('keysNote').textContent = KEYS[v];
-      (v === 'story' ? $('storyPanel') : $('planeCard')).append($('go')); M.tab(false); if (api.g.state === 'hangar') api.modeUI();
+      (v === 'story' ? $('storyPanel') : $('planeCard')).append($('go')); M.more(false); if (api.g.state === 'hangar') api.modeUI();
       if (v === 'home') $('goStory').focus({ preventScroll: true }); else if (v === 'modes') { const b = document.querySelector('.mode[data-mode="' + api.save.mode + '"]') || document.querySelector('.mode'); b.focus({ preventScroll: true }); } else if (document.activeElement) document.activeElement.blur();
     },
-    back() { if (BACK[M.view]) M.go(BACK[M.view]); },
+    back() { if (M.view === 'plane' && !$('optsPane').classList.contains('hidden')) M.more(false); else if (BACK[M.view]) M.go(BACK[M.view]); },
     // a mode was chosen: on to the aircraft, with one that can fly it
     mode(md) {
       api.setMode(md); M.go('plane'); const ok = (s) => api.owns(s.id) && !api.unfit(s, md);
       if (!ok(G.AIRCRAFT[api.idx])) { const i = G.AIRCRAFT.findIndex(ok); if (i >= 0) api.select(i); }
     },
-    tab(opts) { show('planesPane', !opts); show('optsPane', opts); $('tabPlanes').classList.toggle('on', !opts); $('tabOpts').classList.toggle('on', opts); if (!opts) M.reveal(); },
+    // the few flight options, in place of the aircraft grid; nobody has to open them
+    more(on) { show('planesPane', !on); show('optsPane', on); $('btnTrip').textContent = on ? 'Less' : 'More'; if (!on) M.reveal(); },
     reveal() { if (M.view === 'plane' && tiles[api.idx]) tiles[api.idx].scrollIntoView({ block: 'nearest' }); },
     refresh() {
       const md = api.save.mode;

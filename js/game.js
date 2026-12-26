@@ -6,13 +6,16 @@
 
   // ---------- save
   const SAVE_KEY = 'airboomber.v1';
-  let save = { money: 0, owned: ['f16', 'a320'], sandbox: false, last: 0, defence: true, startAp: 0, startCity: 0, mLevel: 1, mLevelSel: 0, mTarget: -1, assist: 2, flareRefill: true, paint: {}, mode: 'free', freeStart: 'rw', units: 'aviation', mute: false, mCities: 1, rTime: 180, rCity: 0, rDef: false, weather: 'random', tod: 'clock', dayLen: 24, clock: 9, lights: null, lWhere: 0, lDist: 9000, best: {} };
+  let save = { money: 0, owned: ['f16', 'a320'], sandbox: false, last: 0, defence: true, startAp: 0, startCity: 0, mLevel: 1, mLevelSel: 0, assist: 2, paint: {}, mode: 'free', freeStart: 'rw', units: 'aviation', mute: false, mCities: 1, tod: 'clock', clock: 9, lights: null, lWhere: 0, lDist: 9000, best: {} };
   try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s && s.owned) save = Object.assign(save, s); } catch (e) { /* no save */ }
   g.fullHud = !!save.fullHud; G.units.metric = save.units === 'metric'; G.audio.muted = !!save.mute;
   if (!save.lights) save.lights = G.Lights.fresh();
   const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* ignore */ } };
   if (!save.paint || typeof save.paint !== 'object') save.paint = {};
   if (!save.best || typeof save.best !== 'object') save.best = {};
+  // settings that older versions had: the finish and canopy paint, the demolition mode, and options the game now decides by itself
+  Object.values(save.paint).forEach((p) => { if (p) { delete p.finish; delete p.glass; } }); if (save.mode === 'rush') save.mode = 'free';
+  ['mTarget', 'flareRefill', 'rTime', 'rCity', 'rDef', 'weather', 'dayLen'].forEach((k) => { delete save[k]; });
   const paintOf = (id) => save.paint[id] || {};
   const owns = (id) => save.sandbox || save.owned.indexOf(id) >= 0 || G.aircraftById(id).price === 0;
 
@@ -185,7 +188,7 @@
     const same = hShown === s.id; hShown = s.id; g.hModel = hModel; wing.model(hModel, s, same); $('btnTest').classList.toggle('hidden', !!s.rocket); if (s.rocket) wing.toggle(false);
     if (!same) wing.view('all');
   }
-  // paint shop: scheme, custom colours and pattern, finish, canopy tint (airliner: livery only)
+  // paint shop: scheme, custom colours and pattern (airliner: livery only)
   const opts = (list, sel) => list.map((o) => `<option value="${o[0]}"${String(o[0]) === String(sel) ? ' selected' : ''}>${o[1]}</option>`).join('');
   const FACTORY = { sr71: '#1c1d20', b2: '#3b3f45', b52: '#4d534f', tu160: '#e4e5e2' }, LIVERY = ['#1d4fa8', '#c22a2a', '#e07a1c', '#2c8a4a', '#6a3fa0'];
   function paintUI() {
@@ -200,16 +203,15 @@
     $('pSw').innerHTML = list.map((q) => `<button data-v="${q.v}" class="${q.on ? 'on' : ''}" aria-pressed="${q.on}" aria-label="${q.name}" title="${q.name}" style="background:${fill(q.cols)}"></button>`).join('');
     $('pSw').querySelectorAll('button').forEach((b) => { b.onclick = () => { const v = b.dataset.v; setPaint(air ? 'livery' : 'scheme', air ? +v : v); const n = $('pSw').querySelector('.on'); if (n) n.focus({ focusVisible: false }); }; });
     $('pName').textContent = list.find((q) => q.on).name;
-    $('pCustom').classList.toggle('hidden', air || sc.id !== 'custom'); $('pFinishRow').parentNode.classList.toggle('hidden', air);
+    $('pCustom').classList.toggle('hidden', air || sc.id !== 'custom');
     $('pPat').innerHTML = opts(G.PATTERNS, p.pat || 'solid'); $('pC1').value = p.c1 || '#7c858e'; $('pC2').value = p.c2 || '#3f4a55'; $('pC2').classList.toggle('hidden', (p.pat || 'solid') === 'solid');
-    $('pFinish').innerHTML = opts(G.FINISHES, p.finish || 'std'); $('pGlass').innerHTML = opts(G.GLASSES.map((q, i) => (i ? q : ['def', 'Standard'])), p.glass || 'def');
   }
   function setPaint(k, v) {
     const id = G.AIRCRAFT[hIdx].id; save.paint[id] = Object.assign({}, save.paint[id]); save.paint[id][k] = v; persist(); buildHangarModel(); paintUI();
   }
   let hShown = '';
   function toHangar() {
-    G.Walk.reset(); g.state = 'hangar'; save.weather = 'random'; /* a chosen weather lasts for one flight and its restarts */ G.Story.clear(); g.weather.off_(); G.Sky.indoor(); persist(); if (document.pointerLockElement) document.exitPointerLock();
+    G.Walk.reset(); g.state = 'hangar'; G.Story.clear(); g.weather.off_(); G.Sky.indoor(); persist(); if (document.pointerLockElement) document.exitPointerLock();
     ['pause', 'summary', 'help'].forEach((id) => $(id).classList.add('hidden'));
     $('hangar').classList.remove('hidden'); $('flightUI').classList.add('hidden'); g.hctx.clearRect(0, 0, g.W, g.H);
     G.audio.silence(); $('objective').classList.add('hidden'); hShown = ''; showHangarAircraft(); G.Menu.go(!g.mode ? 'home' : g.mode === 'story' ? 'story' : 'plane');
@@ -225,7 +227,7 @@
     g.flight = s.rocket ? new G.RocketFlight(s) : new G.Flight(s);
     if (s.rocket) air = false;
     const ct = g.targetCity = g.forceCity || G.CITIES[save.startCity] || G.CITIES[0]; g.forceCity = null;
-    g.defence = g.mode === 'free' ? save.defence : g.mode === 'rush' ? save.rDef : false;
+    g.defence = g.mode === 'free' ? save.defence : false;
     if (air) g.flight.reset(new V3(ct.x, 1800, ct.z + (ct.rz || ct.r) + 7000), 0, Math.min(230, s.machLimit * 300));
     const apIdx = g.forceAp != null ? g.forceAp : save.startAp; g.forceAp = null;
     let ap = g.homeAp = G.AIRPORTS[apIdx] || G.AIRPORTS[0];
@@ -344,7 +346,6 @@
   $('btnBuy').onclick = () => { const s = G.AIRCRAFT[hIdx]; if (save.money >= s.price) { save.money -= s.price; save.owned.push(s.id); persist(); G.audio.init(); G.audio.cash(); showHangarAircraft(); } };
   $('pPat').onchange = (e) => setPaint('pat', e.target.value);
   $('pC1').onchange = (e) => setPaint('c1', e.target.value); $('pC2').onchange = (e) => setPaint('c2', e.target.value);
-  $('pFinish').onchange = (e) => setPaint('finish', e.target.value); $('pGlass').onchange = (e) => setPaint('glass', e.target.value);
   $('btnTest').onclick = $('wtClose').onclick = () => wing.toggle(!wing.open);
   $('sandbox').onchange = (e) => { save.sandbox = e.target.checked; persist(); showHangarAircraft(); };
   $('defence').onchange = (e) => { save.defence = e.target.checked; persist(); modeUI(); };
@@ -356,9 +357,9 @@
   $('btnResume').onclick = resume; $('btnHangar').onclick = toHangar; $('btnSumHangar').onclick = toHangar; $('btnAgain').onclick = () => restart(); $('btnRestart').onclick = () => restart();
   $('btnResetCity').onclick = () => location.reload();
   // ---------- game modes and the hangar menu
-  const MODES = ['free', 'mission', 'rush', 'landing', 'story'], MODE_NAMES = { story: 'Story', free: 'Free flight', mission: 'Strike mission', rush: 'Demolition rush', landing: 'Landing challenge' };
+  const MODES = ['free', 'mission', 'landing', 'story'], MODE_NAMES = { story: 'Story', free: 'Free flight', mission: 'Strike mission', landing: 'Landing challenge' };
   const fmtT = (t) => { t = Math.max(0, Math.floor(t)); return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'); };
-  const missionCities = (L, n) => { const e = enemyCities(), i0 = save.mTarget >= 0 && e[save.mTarget] ? save.mTarget : (L + 2) % e.length, out = []; for (let i = 0; i < clamp(n, 1, e.length); i++) out.push(e[(i0 + i) % e.length]); return out; };
+  const missionCities = (L, n) => { const e = enemyCities(), i0 = (L + 2) % e.length, out = []; for (let i = 0; i < clamp(n, 1, e.length); i++) out.push(e[(i0 + i) % e.length]); return out; };
   const landSites = () => G.AIRPORTS.map((a) => a.name).concat([G.CARRIER.name + ' (at sea)']);
   function setMode(md) { if (MODES.indexOf(md) < 0) return; save.mode = md; persist(); modeUI(); }
   function modeUI() {
@@ -367,16 +368,13 @@
     document.querySelectorAll('.opts').forEach((o) => o.classList.toggle('on', o.dataset.for === md));
     $('sandbox').checked = save.sandbox;
     $('freeStart').value = save.freeStart; $('rowAp').classList.toggle('hidden', save.freeStart === 'air'); $('rowCity').classList.toggle('hidden', save.freeStart !== 'air');
-    $('weather').value = G.WX.MODES.some((q) => q[0] === save.weather) ? save.weather : 'random';
     $('defence').checked = save.defence; $('startAp').value = String(save.startAp); $('startCity').value = String(save.startCity);
     $('mCities').innerHTML = e.map((c, i) => `<option value="${i + 1}">${i + 1} ${i ? 'cities' : 'city'}</option>`).join(''); $('mCities').value = String(clamp(save.mCities, 1, e.length));
     $('mLevel').innerHTML = `<option value="0">Auto — next is level ${clamp(save.mLevel, 1, 10)}</option>` + [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((l) => `<option value="${l}">Level ${l} — ${LEVEL_NAMES[l]}</option>`).join('');
     $('mLevel').value = String(save.mLevelSel);
-    $('mTarget').innerHTML = '<option value="-1">Auto</option>' + e.map((c, i) => `<option value="${i}">${c.name}</option>`).join(''); $('mTarget').value = String(save.mTarget);
-    $('mAssist').value = String(save.assist); $('mFlares').checked = save.flareRefill;
-    $('rTime').value = String(save.rTime); $('rCity').innerHTML = e.map((c, i) => `<option value="${i}">${c.name}</option>`).join(''); $('rCity').value = String(save.rCity); $('rDef').checked = save.rDef;
+    $('mAssist').value = String(save.assist);
     $('lWhere').innerHTML = landSites().map((n, i) => `<option value="${i}">${n}</option>`).join(''); $('lWhere').value = String(save.lWhere); $('lDist').value = String(save.lDist);
-    $('tod').value = save.tod; $('dayLen').value = String(save.dayLen); $('tod').options[0].textContent = 'Clock (now ' + String(Math.floor(save.clock % 24)).padStart(2, '0') + ':' + String(Math.floor(save.clock % 1 * 60)).padStart(2, '0') + ')';
+    $('tod').value = save.tod; $('tod').options[0].textContent = 'Automatic (now ' + String(Math.floor(save.clock % 24)).padStart(2, '0') + ':' + String(Math.floor(save.clock % 1 * 60)).padStart(2, '0') + ')';
     let brief = '', best = '', trip = ''; G.Story.menu(); $('storyBrief').textContent = G.Story.brief();
     if (md === 'story') brief = '';
     else if (md === 'free') {
@@ -389,17 +387,13 @@
         `The clock runs the whole time. Up to ${d.maxMsl} missile${d.maxMsl > 1 ? 's' : ''} in the air${d.flak ? ', plus anti-aircraft guns' : ''}. Reward ${G.money(d.reward * n)}.`;
       trip = 'Level ' + L + ', ' + cs.map((c) => c.name).join(', ');
       const bt = save.best['m' + L + 'x' + n]; best = bt ? 'Best time ' + fmtT(bt) : '';
-    } else if (md === 'rush') {
-      brief = `Air start next to ${(e[save.rCity] || e[0]).name} with ${save.rTime / 60} minutes on the clock. Every building you destroy adds to your score; bombs are reloaded when you run out. ` + (save.rDef ? 'The city shoots back.' : 'Air defence is off.');
-      trip = (e[save.rCity] || e[0]).name + ', ' + save.rTime / 60 + ' minutes';
-      const bs = save.best['r' + save.rTime]; best = bs ? 'Best score ' + G.money(bs) : '';
     } else {
       brief = `Start lined up ${save.lDist / 1000} km out from ${landSites()[save.lWhere]}. Lower the gear and flaps, touch down softly on the centreline near the touchdown zone, then stop. You are graded out of 100.`;
       trip = landSites()[save.lWhere] + ', from ' + save.lDist / 1000 + ' km';
       const bl = save.best['l' + save.lWhere]; best = bl ? 'Best landing ' + bl + ' / 100' : '';
     }
     const why = md === 'story' ? '' : own ? unfit(s, md) : '';
-    if (md !== 'story') trip += ' · ' + [$('weather'), $('tod')].map((q) => q.options[q.selectedIndex].textContent.replace(/^Random$/, 'Random weather').replace(/^Clock \(now (.*)\)$/, '$1')).join(' · ');
+    if (save.tod !== 'clock') trip += ' · ' + $('tod').options[$('tod').selectedIndex].textContent;
     $('mBrief').textContent = brief; $('modeBest').textContent = best; $('trip').textContent = trip; $('tripRow').classList.toggle('hidden', md === 'story');
     $('btnStart').classList.toggle('hidden', md !== 'story' && !own); $('btnBuy').classList.toggle('hidden', md === 'story' || own);
     $('btnStart').disabled = !!why || (md !== 'story' && !own); $('startNote').textContent = why; $('btnStart').textContent = md === 'story' ? G.Story.label() : 'Start ' + MODE_NAMES[md].toLowerCase(); G.Menu.refresh();
@@ -407,7 +401,7 @@
   // why this aircraft cannot fly this mode
   function unfit(s, md) {
     if (s.rocket && md !== 'free') return 'The rocket only flies in Free flight';
-    if ((md === 'mission' || md === 'rush') && (s.civil || !s.weapons.length)) return 'This mode needs an armed aircraft';
+    if (md === 'mission' && (s.civil || !s.weapons.length)) return 'This mode needs an armed aircraft';
     if (md === 'landing' && save.lWhere === G.AIRPORTS.length && s.span > 22) return 'This aircraft is too large for the carrier';
     return '';
   }
@@ -416,20 +410,19 @@
     wingOff: () => wing.toggle(false), units(u) { save.units = u; G.units.metric = u === 'metric'; persist(); }
   });
   const bind = (id, key, num, chk) => { $(id).onchange = (e) => { save[key] = chk ? e.target.checked : num ? +e.target.value : e.target.value; persist(); modeUI(); }; };
-  $('weather').innerHTML = opts(G.WX.MODES, save.weather); bind('weather', 'weather');
-  $('tod').innerHTML = opts([['clock', 'Clock keeps running']].concat(G.Sky.PHASES.map((q) => [q[0], q[1]])), save.tod); bind('tod', 'tod'); $('dayLen').innerHTML = opts([[12, '12 minutes'], [24, '24 minutes'], [48, '48 minutes'], [120, '2 hours'], [1440, 'Real time'], [0, 'Stopped']], save.dayLen); bind('dayLen', 'dayLen', true);
-  bind('freeStart', 'freeStart'); bind('mCities', 'mCities', true); bind('mLevel', 'mLevelSel', true); bind('mTarget', 'mTarget', true); bind('mAssist', 'assist', true); bind('mFlares', 'flareRefill', false, true);
-  bind('rTime', 'rTime', true); bind('rCity', 'rCity', true); bind('rDef', 'rDef', false, true); bind('lWhere', 'lWhere', true); bind('lDist', 'lDist', true);
+  $('tod').innerHTML = opts([['clock', 'Automatic']].concat(G.Sky.PHASES.map((q) => [q[0], q[1]])), save.tod); bind('tod', 'tod');
+  bind('freeStart', 'freeStart'); bind('mCities', 'mCities', true); bind('mLevel', 'mLevelSel', true); bind('mAssist', 'assist', true);
+  bind('lWhere', 'lWhere', true); bind('lDist', 'lDist', true);
   function startGame(md) {
     if (g.state === 'hangar' && $('btnStart').disabled) return;
     g.mode = md;
     if (md === 'story') { const fresh = g.state === 'hangar' && $('storyFrom').value === 'new'; $('storyFrom').value = 'cp'; G.Story.start(fresh); return; }
-    setClock(); if (md === 'mission') startMission(); else if (md === 'rush') startRush(); else if (md === 'landing') startLanding(); else startFlight(save.freeStart === 'air');
-    setWeather(save.weather);
+    setClock(); if (md === 'mission') startMission(); else if (md === 'landing') startLanding(); else startFlight(save.freeStart === 'air');
+    setWeather('random');
   }
   // new weather for this flight, placed round the action: the airport when landing, the city when attacking, otherwise the start
   function setWeather(mode) {
-    const f = g.flight; if (!f) return; const t = g.landCh ? g.landCh.ap : g.mission ? g.mission.city : g.rush ? g.rush.city : null, at = t && (g.landCh || Math.hypot(t.x - f.pos.x, t.z - f.pos.z) < 25000) ? t : f.pos;
+    const f = g.flight; if (!f) return; const t = g.landCh ? g.landCh.ap : g.mission ? g.mission.city : null, at = t && (g.landCh || Math.hypot(t.x - f.pos.x, t.z - f.pos.z) < 25000) ? t : f.pos;
     const c = g.targetCity, d = at === f.pos ? (t || (g.state === 'fly' && f.V > 60 ? { x: at.x + f.vel.x, z: at.z + f.vel.z } : c)) : g.landCh ? { x: at.x + (Math.random() < 0.5 ? -1 : 1), z: at.z - 0.3 } : { x: at.x * 2 - f.pos.x, z: at.z * 2 - f.pos.z }; // storms beside the approach, or beyond the city, not on top of the start
     g.weather.setup(mode, at, { x: d.x - at.x || 1e-3, z: d.z - at.z || -1 }); G.fx._sortClouds(camera.position); msg('Weather: ' + g.weather.report(f.pos), '');
   }
@@ -479,7 +472,7 @@
       const mult = b.def.nuke ? 0.04 : Math.min(2.5, 1 + 0.06 * Math.max(0, res.destroyed - 1));
       const txt = res.destroyed ? res.destroyed + (res.destroyed === 1 ? ' building' : ' buildings') + ' destroyed' + (mult > 1.01 ? '  ×' + mult.toFixed(2) + ' combo' : '') : res.damaged + ' damaged';
       earn(Math.round(res.money * mult * (b.ally ? 0.3 : 1) / 100) * 100, txt + (b.ally ? ' by your wingman' : ''));
-      if (!b.ally && save.flareRefill && g.spec.flares && res.names.indexOf('SAM site') >= 0 && g.flares < g.spec.flares) { g.flares = g.spec.flares; msg('Flares refilled', ''); }
+      if (!b.ally && g.spec.flares && res.names.indexOf('SAM site') >= 0 && g.flares < g.spec.flares) { g.flares = g.spec.flares; msg('Flares refilled', ''); }
       res.names.slice(0, 3).forEach((n) => msg(n + ' destroyed', 'big'));
     } else if (!storyHit && !res.penalty && !res.shield && !(g.subs || []).some((s) => !s.alive && s.m.position.distanceTo(p) < Math.max(80, R))) msg('No effect on target', '');
   }
@@ -752,11 +745,11 @@
   }
   const curLevel = () => clamp(save.mLevelSel > 0 ? save.mLevelSel : save.mLevel, 1, 10);
   const enemyCities = () => G.CITIES.filter((c) => !c.town);
-  const missionTarget = (L) => { const e = enemyCities(); return save.mTarget >= 0 && e[save.mTarget] ? e[save.mTarget] : e[(L + 2) % e.length]; };
+  const missionTarget = (L) => { const e = enemyCities(); return e[(L + 2) % e.length]; };
   g.diff = diffFor(3);
   function clearMission() {
     if (g.wing) g.wing.forEach((wm) => scene.remove(wm.model));
-    g.wing = []; g.mission = null; g.rush = null; g.landCh = null; g.landNav = null; g.hotCity = null; $('objective').classList.add('hidden'); G.Story.clear();
+    g.wing = []; g.mission = null; g.landCh = null; g.landNav = null; g.hotCity = null; $('objective').classList.add('hidden'); G.Story.clear();
   }
   function ensureSites(city, n) {
     const w = g.world, R = (city.rx || city.r);
@@ -858,28 +851,6 @@
       }
     }
     if (!f.onGround) g.hasFlownMission = true;
-  }
-
-  // ---------- demolition rush: a fixed time to do as much damage as possible
-  function startRush() {
-    const e = enemyCities(), city = e[save.rCity] || e[0];
-    g.forceCity = city; startFlight(true, true);
-    g.rush = { t: save.rTime, total: save.rTime, city, shown: -1, rearmT: 0 };
-    msg('DEMOLITION RUSH — ' + city.name + ' is 7 km ahead', 'big'); updateRush(0);
-  }
-  function updateRush(dt) {
-    const r = g.rush; if (!r || g.state !== 'fly') return;
-    r.t -= dt;
-    if (Math.ceil(r.t) !== r.shown) {
-      r.shown = Math.ceil(r.t);
-      setObjective(['DEMOLITION RUSH — ' + r.city.name.toUpperCase(), '<span class="tm">TIME LEFT ' + fmtT(r.shown) + '</span>', 'Damage score ' + G.money(Math.max(0, g.sortie || 0)), 'Bombs reload when you run out']);
-      if (r.shown <= 10 && r.shown > 0) G.audio.beep(880, 0.08, 0.12);
-    }
-    if (g.ammo.length && g.ammo.every((a) => a.count <= 0)) { r.rearmT += dt; if (r.rearmT > 5) { r.rearmT = 0; g.ammo.forEach((a) => { a.count = a.max; }); msg('Bombs reloaded', ''); } }
-    if (r.t <= 0) {
-      const sc = Math.max(0, Math.round(g.sortie || 0)), rec = sc > 0 && newBest('r' + r.total, sc);
-      endRound("Time's up", 'You did ' + G.money(sc) + ' of damage to ' + r.city.name + ' in ' + fmtT(r.total) + (rec ? ' — a new best score.' : '. Best: ' + G.money(save.best['r' + r.total] || 0) + '.'), 'Rush again');
-    }
   }
 
   // ---------- landing challenge: start on final approach, graded on the touchdown
@@ -1035,7 +1006,7 @@
   }
   // set the clock for a new flight
   function setClock() {
-    const K = G.Sky, p = K.PHASES.find((q) => q[0] === save.tod); K.lutEl = 99; K.hours = p ? Math.floor((save.clock || 0) / 24) * 24 + p[2] : save.clock; K.rate = save.dayLen > 0 ? 24 / (save.dayLen * 60) : 0;
+    const K = G.Sky, p = K.PHASES.find((q) => q[0] === save.tod); K.lutEl = 99; K.hours = p ? Math.floor((save.clock || 0) / 24) * 24 + p[2] : save.clock; K.rate = 1 / 60; // a day lasts 24 minutes
   }
   // the rest of the picture follows the camera: sky, haze, sun, shadows, weather. at: what the shadows are centred on
   function finishCamera(dt, at) {
@@ -1092,9 +1063,9 @@
     if (g.mission) g.mission.phase = 'failed'; if (g.mode === 'story') G.Story.failed();
     const md = g.mode;
     $('objective').classList.add('hidden');
-    $('btnAgain').textContent = md === 'mission' ? 'Retry mission' : md === 'rush' ? 'Rush again' : md === 'landing' ? 'Fly it again' : md === 'story' ? 'Try again from the checkpoint' : 'Fly again';
-    $('sumTitle').textContent = md === 'mission' || md === 'story' ? 'Mission failed' : md === 'rush' ? 'Rush over — aircraft lost' : md === 'landing' ? 'Landing failed' : 'Aircraft lost';
-    $('sumText').textContent = reason + '.  ' + (md === 'rush' ? 'A crash does not count toward your best score. ' : '') + 'Sortie earnings kept: ' + G.money(g.sortie || 0) + '.';
+    $('btnAgain').textContent = md === 'mission' ? 'Retry mission' : md === 'landing' ? 'Fly it again' : md === 'story' ? 'Try again from the checkpoint' : 'Fly again';
+    $('sumTitle').textContent = md === 'mission' || md === 'story' ? 'Mission failed' : md === 'landing' ? 'Landing failed' : 'Aircraft lost';
+    $('sumText').textContent = reason + '.  ' + 'Sortie earnings kept: ' + G.money(g.sortie || 0) + '.';
     setTimeout(() => { if (g.state === 'dead') $('summary').classList.remove('hidden'); }, 2800);
   }
 
@@ -1185,7 +1156,7 @@
       predT -= dt; if (predT <= 0) { predT = 0.05; predictImpact(); }
     } else if (g.state === 'dead') { g.weather.update(dt, null); g.deadT += dt; g.camYaw += dt * 0.15; g.impact = null; if (g.deadPart && !g.deadCam && g.deadPart.pos.y > -20) f.pos.lerp(g.deadPart.pos, 1 - Math.exp(-1.7 * dt)); } // the view follows the main piece down
 
-    updateBombs(dt); updateThreats(dt); updateTraffic(dt); updateNaval(dt); updateBalloons(dt); updateMission(dt); updateRush(dt); updateLanding(dt); G.Story.update(dt); if (g.state === 'cine') return;
+    updateBombs(dt); updateThreats(dt); updateTraffic(dt); updateNaval(dt); updateBalloons(dt); updateMission(dt); updateLanding(dt); G.Story.update(dt); if (g.state === 'cine') return;
     w.lodK = (g.H || 1080) * renderer.getPixelRatio() / 1080 * 0.5774 / Math.tan(camera.fov * 0.008727); // pixels per metre against 1080p at 60°
     w.update(dt, camera.position); syncModel(dt); updateCamera(dt); fx.update(dt, camera.position);
     const cockpit = g.view === 1 && g.state === 'fly';
