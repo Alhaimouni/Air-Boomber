@@ -125,8 +125,6 @@ button.buy { width: 100%; padding: 14px; font-size: 16px; font-weight: 600; back
 @media (max-width: 1100px) { .panel, .card { width: 290px; } .panel { left: 12px; } .card { right: 12px; } #btnPrev { left: 314px; } #btnNext { right: 314px; } .pl b { font-size: 12px; } }
 @media (max-height: 700px) { .opts .sand { margin-top: 7px; } #hangar header.big { top: 8vh; } #home { top: calc(8vh + 153px); } #home .item { padding: 12px 20px; } #hangar footer { display: none; } .panel, .card { top: 68px; bottom: 16px; } }
 #objective.ext::after { content: "V: cockpit view, with markers and flight data"; display: block; color: #9fd0ff; }
-/* the outside view has the speed and altitude boxes in the top corners */
-body.outside #topbar { top: 46px; } body.outside #objective { top: 46px; } body.outside #fps { left: 150px; }
 #objective .tm { color: #6dff8f; font-weight: 700; }
 
 /* joystick setup */
