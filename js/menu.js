@@ -7,6 +7,7 @@
   const KEYS = { home: '↑ ↓ and Enter to choose · drag to look around', modes: '← → and Enter to choose · Esc back', plane: 'Arrows change the aircraft · Enter starts · Esc back · drag to look around · L lights', story: '↑ ↓ chapter · Enter starts · Esc back' };
   const SHORT = { f16: 'F-16', a320: 'A320', su27: 'Su-27', a10: 'A-10', f35: 'F-35', f22: 'F-22', su47: 'Su-47', su57: 'Su-57', mig29: 'MiG-29', rafale: 'Rafale', typhoon: 'Typhoon', j20: 'J-20', b52: 'B-52', b1: 'B-1B', tu160: 'Tu-160', b2: 'B-2', sr71: 'SR-71', an225: 'An-225', rocket: 'Moon rocket', beluga: 'BelugaXL' };
   const COLS = 3;
+  G.flag = (s) => 'img/flags/' + s.origin.toLowerCase() + '.svg'; // a new country needs its flag there (4 x 3)
   let api = null, tiles = [];
   const show = (id, on) => $(id).classList.toggle('hidden', !on);
   const M = G.Menu = {
@@ -14,7 +15,7 @@
     shift: { home: [0.17, 0.02], modes: [0, 0.13], story: [0.13, 0], plane: [0, 0] }, // how far the aircraft moves right and up, in screens, to stand clear of each menu
     init(a) {
       api = a;
-      $('planes').innerHTML = G.AIRCRAFT.map((s, i) => `<button class="pl" data-i="${i}"><img src="img/planes/${s.id}.webp" alt="" width="240" height="132" draggable="false"><b>${SHORT[s.id] || s.name}</b><em></em></button>`).join('');
+      $('planes').innerHTML = G.AIRCRAFT.map((s, i) => `<button class="pl" data-i="${i}"><img src="img/planes/${s.id}.webp" alt="" width="240" height="132" draggable="false"><img class="flag" src="${G.flag(s)}" alt="${s.origin}" draggable="false"><b>${SHORT[s.id] || s.name}</b><em></em></button>`).join('');
       tiles = Array.from($('planes').children); tiles.forEach((b, i) => { b.onclick = () => api.select(i); });
       $('goStory').onclick = () => { api.setMode('story'); M.go('story'); }; $('goModes').onclick = () => M.go('modes'); $('goSettings').onclick = $('btnSettings').onclick = $('btnSettings2').onclick = () => M.settings();
       $('btnBack').onclick = () => M.back();
@@ -47,7 +48,7 @@
       const md = api.save.mode;
       tiles.forEach((b, i) => {
         const s = G.AIRCRAFT[i], own = api.owns(s.id), no = md !== 'story' && api.unfit(s, md);
-        b.classList.toggle('on', i === api.idx); b.setAttribute('aria-pressed', i === api.idx); b.classList.toggle('lock', !own); b.classList.toggle('no', !!no); b.title = s.name + (no ? '. ' + no : ''); b.querySelector('em').textContent = own ? '' : s.price >= 1e6 ? '$' + s.price / 1e6 + 'M' : '$' + s.price / 1e3 + 'K';
+        b.classList.toggle('on', i === api.idx); b.setAttribute('aria-pressed', i === api.idx); b.classList.toggle('lock', !own); b.classList.toggle('no', !!no); b.title = s.name + ', ' + s.origin + (no ? '. ' + no : ''); b.querySelector('em').textContent = own ? '' : s.price >= 1e6 ? '$' + s.price / 1e6 + 'M' : '$' + s.price / 1e3 + 'K';
       });
       M.reveal();
     },

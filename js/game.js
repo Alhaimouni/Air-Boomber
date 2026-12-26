@@ -172,14 +172,14 @@
   function showHangarAircraft() {
     const s = G.AIRCRAFT[hIdx];
     buildHangarModel(); paintUI();
-    $('hName').textContent = s.name; $('hRole').textContent = s.role + ' · ' + s.origin;
+    $('hName').textContent = s.name; $('hRole').textContent = s.role; $('hFlag').src = G.flag(s); $('hFlag').alt = $('hFlag').title = s.origin;
     const tw = (s.thrustAB || s.thrustDry) / (s.mass * 9.81);
     const bars = [['Speed', s.machLimit / 2.35, 'Mach ' + s.machLimit], ['Power', tw / 1.25, tw.toFixed(2)], ['Agility', s.rollRate / 4.2 * 0.6 + s.maxG / 9 * 0.4, s.maxG + ' g']];
     $('hBars').innerHTML = bars.map((b) => `<div class="bar"><span>${b[0]}</span><i><b style="width:${clamp(b[1], 0.03, 1) * 100}%"></b></i><em>${b[2]}</em></div>`).join('');
     $('hWeapons').textContent = (s.weapons.length ? s.weapons.map((w) => w.count + ' × ' + G.WEAPONS[w.type].name).join(', ') + (s.flares ? ', ' + s.flares + ' flares' : '') : s.cargo ? `Unarmed. Carries ${s.cargo} t of cargo and earns money by landing safely` : s.id === 'sr71' ? 'Unarmed reconnaissance, ' + s.flares + ' flares' : 'Unarmed. Earns money by landing safely') + '. ' + (s.mass / 1000).toFixed(1) + ' t, ' + s.span.toFixed(1) + ' m wingspan.';
     const own = owns(s.id);
     $('btnBuy').classList.toggle('hidden', own); $('btnBuy').disabled = save.money < s.price;
-    $('btnBuy').textContent = save.money < s.price ? 'Need ' + G.money(s.price - save.money) + ' more' : 'Buy for ' + G.money(s.price);
+    $('btnBuy').textContent = 'Buy for ' + G.money(s.price);
     save.last = hIdx; persist(); refreshMoney(); modeUI();
   }
   function buildHangarModel() {
@@ -385,10 +385,11 @@
       brief = `Start lined up ${save.lDist / 1000} km out from ${landSites()[save.lWhere]}. Lower the gear and flaps, touch down softly on the centreline near the touchdown zone, then stop. You are graded out of 100.`;
       const bl = save.best['l' + save.lWhere]; best = bl ? 'Best landing ' + bl + ' / 100' : '';
     }
-    const why = md === 'story' ? '' : own ? unfit(s, md) : '';
+    const why = md === 'story' ? '' : own ? unfit(s, md) : save.money < s.price ? 'You need ' + G.money(s.price - save.money) + ' more' : '';
     const said = (id) => $(id).options[$(id).selectedIndex].textContent, more = [['tod', 'clock'], ['weather', 'random'], ['dayLen', 24]].filter((q) => save[q[0]] !== q[1]).map((q) => said(q[0]));
     $('moreSum').textContent = more.join(' · ') || 'Time, weather, day length';
     $('mBrief').textContent = brief; $('mBrief').classList.toggle('hidden', md === 'free'); $('modeBest').textContent = best;
+    $('planeCard').classList.toggle('locked', !own); if (!own) wing.toggle(false); // an aircraft that is not owned yet shows what it is and what it costs, nothing to set
     $('btnStart').classList.toggle('hidden', md !== 'story' && !own); $('btnBuy').classList.toggle('hidden', md === 'story' || own);
     $('btnStart').disabled = !!why || (md !== 'story' && !own); $('startNote').textContent = why; $('btnStart').textContent = md === 'story' ? G.Story.label() : 'Start ' + MODE_NAMES[md].toLowerCase(); G.Menu.refresh();
   }
