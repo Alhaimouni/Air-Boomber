@@ -299,7 +299,7 @@
           else c = base * 0.8;
           c *= mix(1.0, 0.35, z); return mix(c, base * 0.42, far); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-        float gGlass = 0.0, gRough = -1.0, gLod = 0.0, gHot = 0.0; vec3 gSpec = vec3(0.04); vec2 gTilt = vec2(0.0);
+        vec3 gPool = vec3(-1.0); float gGlass = 0.0, gRough = -1.0, gLod = 0.0, gHot = 0.0; vec3 gSpec = vec3(0.04); vec2 gTilt = vec2(0.0);
         {
           float st = vFacade.z, dmg = 0.0, hole = 0.0, soot = 0.0, hot = 0.0, dist = length(vWp - cameraPosition);
           vec2 tp = st > 0.5 ? vFuv : vWo.xz; float tex = fnoise(tp * 0.4), big = fnoise(vWo.xz * 0.05 + vWo.y * 0.09);
@@ -339,10 +339,20 @@
             vec3 refl = curtain ? mix(vec3(0.42), tint * 1.5, 0.6) * 0.95 + 0.06 : vec3(0.16, 0.18, 0.2);
             vec3 voidC = inside * 0.42 * (1.0 - 0.6 * soot); voidC = mix(voidC, vec3(0.2,0.195,0.185) * (0.7 + 0.5 * tex), step(f.y, 0.09) * lod * step(st, 3.5)); // floor slab showing in an empty frame
             vec3 c = mix(wall, g, wmA); c = mix(c, voidC, wmA * open); c += vec3(0.55,0.62,0.64) * lines * wm;
+            vec3 shopGlow = vec3(0.0);
+            float shopK = floor(st * 4.0 + 0.5) * 0.25; shopK -= floor(shopK); float shopS = floor(vFacade.w + 0.5);
+            if (shopK > 0.2 && vWo.y < 4.6 && tl > 0.3) { // the ground floor of the bigger buildings: shop windows, doors and signs
+              float bw = 8.5, bi = floor(vFuv.x / bw), bx = fract(vFuv.x / bw) * bw, hs = fhash(vec2(bi, shopS)), hs2 = fract(hs * 17.3), pw = max(fwidth(vFuv.x), fwidth(vWo.y)), nt = uWx[${G.WX.S0}].y, y = vWo.y;
+              vec3 stone = mix(vec3(0.24, 0.23, 0.215), tint, 0.3) * (0.8 + 0.3 * tex), sign = hs2 < 0.2 ? vec3(0.35, 0.03, 0.03) : hs2 < 0.4 ? vec3(0.03, 0.10, 0.26) : hs2 < 0.55 ? vec3(0.03, 0.17, 0.08) : hs2 < 0.7 ? vec3(0.42, 0.29, 0.04) : hs2 < 0.85 ? vec3(0.05) : vec3(0.42, 0.40, 0.36);
+              vec2 rs = vec2(bw, 3.4); vec3 rm = tl > 0.3 ? room(vec2(bx / bw, clamp(y / 3.4, 0.0, 1.0)), vec3(dot(V, Tn) / rs.x * 5.0, V.y / rs.y * 5.0, max(-dot(V, N), 0.02)), hs, clamp(dist / 260.0 - 0.3, 0.0, 1.0)) : vec3(0.05);
+              float pane = aab(bx, 0.45, bw - 0.45, pw) * aab(y, 0.45, 3.15, pw), frame = 0.0; frame = aab(abs(fract((bx - 0.45) / 1.9 + 0.5) - 0.5) * 1.9, -1.0, 0.05, pw); float door = aab(bx, 3.3, 5.2, pw) * aab(y, -1.0, 2.6, pw); pane = max(pane, door); pane *= 1.0 - frame * 0.85;
+              float band = aab(y, 3.25, 4.15, pw) * aab(bx, 0.2, bw - 0.2, pw), let2 = band * aab(y, 3.5, 3.9, pw) * aab(bx, 1.6, bw - 1.6, pw) * step(0.35, fhash(vec2(floor(bx * 2.6), bi + shopS))) * clamp(1.5 - pw * 5.0, 0.0, 1.0);
+              vec3 sc = mix(stone, rm * (0.9 + hs) + 0.015, pane); sc = mix(sc, sign, band); sc = mix(sc, vec3(0.6), let2 * step(hs2, 0.85)); float shut = step(0.86, hs); sc = mix(sc, vec3(0.2, 0.2, 0.19) * (0.8 + 0.25 * step(0.5, fract(y * 6.0)) * clamp(1.0 - pw * 8.0, 0.0, 1.0)), shut * aab(bx, 0.45, bw - 0.45, pw) * aab(y, -1.0, 3.15, pw));
+              float mid2 = 1.0 - smoothstep(4.25, 4.6, y); c = mix(c, sc, mid2 * (1.0 - open)); glassA = mix(glassA, pane * (1.0 - shut) * 0.75, mid2); if (nt > 0.0 && dmg < 0.1) shopGlow = nt * mid2 * (1.0 - shut) * (vec3(1.0, 0.78, 0.5) * pane * (0.25 + rm * 2.2) * step(0.3, hs2 + 0.15) + (sign * 1.6 + let2 * 0.7) * band * step(0.25, fract(hs * 5.0))); }
             diffuseColor.rgb = c; gGlass = glassA;
             { // rooms with the lights on after dark: single windows in houses, whole stretches of floor in offices
               vec4 sk = uWx[${G.WX.S0}]; if (sk.z > 0.0) { float who = curtain || st > 2.5 ? fhash(floor(vec2(id.x / 5.0 + h3 * 0.7, id.y)) + vFacade.w * 2.3) * 0.75 + hsh * 0.25 : hsh; float grp = fhash(floor(id / vec2(7.0, 3.0)) + vFacade.w * 3.1), far2 = 1.0 - smoothstep(0.12, 0.3, max(fw.x / 7.0, fw.y / 3.0)); float lit = mix(sk.z * mix(0.45, 0.25 + 1.1 * grp * grp, far2), step(who, sk.z), lod); vec3 lamp = mix(vec3(1.0, 0.62, 0.30), curtain ? vec3(0.86, 0.94, 1.0) : vec3(1.0, 0.80, 0.55), curtain ? step(0.35, h2) : h2);
-                gWin = lamp * lit * glassA * (1.0 - span) * (1.0 - min(1.0, dmg * 1.6)) * step(uLv, 0.01) * mix(0.34 + inside * 2.6, vec3(0.62), near) * (curtain ? 0.5 : 0.95) * (0.65 + 0.7 * fhash(id.yx + 5.5)); } } gSpec = refl * (1.0 - 0.35 * span) ; gRough = mix(0.17, 0.07, lod) + crack * 0.2;
+                gWin = lamp * lit * glassA * (1.0 - span) * (1.0 - min(1.0, dmg * 1.6)) * step(uLv, 0.01) * mix(0.34 + inside * 2.6, vec3(0.62), near) * (curtain ? 0.5 : 0.95) * (0.65 + 0.7 * fhash(id.yx + 5.5)); } } gWin = mix(gWin, shopGlow, shopK > 0.2 && vWo.y < 4.4 && tl > 0.3 ? 1.0 : 0.0); gSpec = refl * (1.0 - 0.35 * span) ; gRough = mix(0.17, 0.07, lod) + crack * 0.2;
             gTilt = ((vec2(hsh, h2) - 0.5) * 0.011 + (wf - 0.5) * vec2(0.004, 0.006) + crack * (vec2(fhash(id + floor(wf * 3.0)), pr) - 0.5) * 0.16) * lod;
           } else if (st < -0.5) { // the ground of a city block: see kerbed() in city.js
             float kind = floor(0.5 - st), hw = vFacade.w; vec2 q = vWo.xz - vFacade.xy, aq = abs(q), f2 = fwidth(q); float w = max(f2.x, f2.y), rim = hw - max(aq.x, aq.y), fine = clamp(1.3 - w, 0.0, 1.0), blk = fhash(floor(vFacade.xy / 10.0 + 0.5)); // rounded, because a value handed across a triangle is never quite constant
@@ -368,6 +378,7 @@
               float r1 = length(q), wob = 5.0 * (fnoise(q * 0.05 + blk * 9.0) - 0.5), path = max(aab(abs(r1 - 40.0 + wob), -1.0, 1.7, w), max(aab(abs(q.x - q.y + wob * 2.0), -1.0, 2.2, w), aab(abs(q.x + q.y + wob * 2.0), -1.0, 2.2, w)) * step(15.0, r1)); c = mix(c, vec3(0.36, 0.31, 0.23) * (0.85 + 0.3 * tex), path);
               float pond = r1 - 14.0 - 5.0 * fnoise(q * 0.09 + blk * 20.0); c = mix(c, vec3(0.24, 0.21, 0.15), smoothstep(1.8, 0.8, pond)); c = mix(c, vec3(0.03, 0.075, 0.09), smoothstep(w * 0.5 + 0.2, -w * 0.5 - 0.2, pond)); }
             else { vec2 t6 = floor(q / 6.0); c = base * (0.82 + 0.13 * mod(t6.x + t6.y, 2.0) * fine + 0.2 * (big - 0.5)); c *= 1.0 - 0.16 * seam * fine; float ring = aab(abs(max(aq.x, aq.y) - hw + 14.0), -1.0, 1.2, w); c = mix(c, vec3(0.2, 0.17, 0.14), ring * 0.7); }
+            gPool = vec3(0.0); if (uWx[${G.WX.S0}].y > 0.0) { float al2 = aq.x > aq.y ? vWo.z - vFacade.y : vWo.x - vFacade.x; vec2 lp = vec2(rim + 1.5, mod(al2, 42.5) - 21.25); gPool = vec3(1.0, 0.62, 0.30) * mix(exp(-dot(lp, lp) / 110.0) * 2.2 + 0.05, 0.2, smoothstep(6.0, 34.0, w)) * uWx[${G.WX.S0}].y; }
             float side = kind > 3.5 && kind < 4.5 ? 3.0 : 4.6; vec3 pv = pave * (0.86 + 0.2 * tex) * (1.0 - 0.2 * seam * fine); c = mix(c, pv, aab(rim, -1.0, side, w) * (1.0 - alley)); c = mix(c, vec3(0.38, 0.37, 0.35), aab(rim, -1.0, 0.35, w) * (1.0 - alley)); diffuseColor.rgb = c;
           } else { diffuseColor.rgb *= 0.86 + 0.16 * big + 0.16 * (tex - 0.5) * clamp(1.0 - dist / 900.0, 0.0, 1.0); }
           soot = clamp(soot, 0.0, 1.0); float sk = smoothstep(0.0, 0.75, soot * (0.75 + 0.6 * tex)); diffuseColor.rgb *= mix(1.0, 0.13, sk); gGlass *= 1.0 - sk * 0.7;
@@ -379,7 +390,7 @@
         }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif (gRough > 0.0) roughnessFactor = mix(roughnessFactor, gRough, gGlass);')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (gGlass > 0.05) { vec3 bU = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz), bT = cross(bU, normal); normal = normalize(normal + bT * gTilt.x + bU * gTilt.y); }')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(3.6, 0.75, 0.1) * gHot + gWin; if (uWx[' + G.WX.S0 + '].y > 0.0 && vWo.y < 40.0) totalEmissiveRadiance += diffuseColor.rgb * (vWo.y < 1.2 && vFacade.z < 0.5 ? lampPool(vWo.xz) * 0.8 : vec3(1.0, 0.62, 0.30) * 0.16 * uWx[' + G.WX.S0 + '].y * exp(-max(vWo.y - 2.0, 0.0) / 9.0));')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(3.6, 0.75, 0.1) * gHot + gWin; if (uWx[' + G.WX.S0 + '].y > 0.0 && vWo.y < 40.0) totalEmissiveRadiance += diffuseColor.rgb * (vWo.y < 1.2 && vFacade.z < 0.5 ? (gPool.x < 0.0 ? lampPool(vWo.xz) : gPool) * 0.8 : vec3(1.0, 0.62, 0.30) * 0.16 * uWx[' + G.WX.S0 + '].y * exp(-max(vWo.y - 2.0, 0.0) / 9.0));')
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor = mix(material.specularColor, gSpec, gGlass);');
   };
   // paved ground that shows the pools of light under the street lamps
@@ -395,33 +406,40 @@
     G.lampLit(m); const lamp = m.onBeforeCompile;
     m.onBeforeCompile = (sh) => { lamp(sh); sh.uniforms.uNow = HU.uNow;
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSt;' + (attr ? ' attribute vec3 lay;' : '')).replace('#include <begin_vertex>', '#include <begin_vertex>\nvSt = ' + (attr ? 'lay' : 'vec3(position.xz, 0.0)') + ';');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vSt; uniform float uNow; vec3 gGlow = vec3(0.0);\n' + NOISE + CARS + pars)
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vSt; uniform float uNow; vec3 gGlow = vec3(0.0), gPool = vec3(-1.0);\n' + NOISE + CARS + pars)
         .replace('#include <color_fragment>', '#include <color_fragment>\n{ vec2 p = vSt.xy; vec2 fw2 = fwidth(p); float w = max(fw2.x, fw2.y), dist = length(vLp - cameraPosition); vec3 c = diffuseColor.rgb;\n' + body + '\ndiffuseColor.rgb = c; }')
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += gGlow;'); };
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += gGlow;').replace('lampPool(vLp.xz)', '(gPool.x < 0.0 ? lampPool(vLp.xz) : gPool)'); };
     G.sunShadow(m); m.customProgramCacheKey = () => 'ground|' + name; return m;
   }
-  G.streetMaterial = (hex) => paintGround(new T.MeshStandardMaterial({ color: hex, roughness: 0.93 }), 'street', '', `
-      vec2 r = mod(p, 170.0) - 85.0, s = abs(r), id = floor(p / 170.0); float n1 = fnoise(p * 0.07), n2 = fnoise(p * 0.9);
-      c *= 0.82 + 0.3 * n1 + 0.16 * (n2 - 0.5) * clamp(1.0 - w, 0.0, 1.0);
-      bool ns = s.x < 17.2 && s.y >= 17.2, ew = s.y < 17.2 && s.x >= 17.2;
+  // the moving cars of one street, painted: a = metres from its middle, l = metres along it, ids = its number
+  const TRAFFIC = () => G.STREET.HASH + `
+    void traffic(inout vec3 c, float a, float l, vec2 id, bool ns, float w, float up, float nl){ float aa = abs(a); if (aa > 13.0) return; float dir = (a > 0.0 ? 1.0 : -1.0) * (ns ? -1.0 : 1.0);
+      ${G.STREET.MOVING} if (!runs) return; carLights(qm, w, nl, up); if (up <= 0.0) return; vec4 k = carTop(qm, hm, w); c = mix(c * (1.0 - 0.4 * up * aab(qm.x, -1.2, 1.2, 0.6) * aab(qm.y, -2.6, 2.6, 0.6)), k.rgb, k.a * up); }`;
+  const LIGHTS = `void carLights(vec2 q, float w, float nl, float up){ if (nl <= 0.0) return; gGlow += nl * (vec3(1.0, 0.9, 0.7) * (0.9 * up * aab(q.y, 2.0, 2.7, w) * aab(abs(q.x), 0.4, 1.0, w) + 0.10 * aab(abs(q.x), -1.0, 1.7, 1.5) * smoothstep(17.0, 3.0, q.y) * step(2.2, q.y)) + vec3(0.9, 0.03, 0.01) * up * aab(q.y, -2.6, -2.0, w) * aab(abs(q.x), 0.45, 1.0, w)); }\n`;
+  // worn asphalt under foot: grain, patches where the road was dug up, cracks, all gone before they could shimmer
+  const ASPHALT = `vec3 asphalt(vec3 c, vec2 p, float w){ float k = clamp(1.4 - w * 14.0, 0.0, 1.0); if (k <= 0.0) return c; float n = fnoise(p * 1.7), g = fnoise(p * 23.0 + n * 5.0) * 0.6 + fnoise(p.yx * 41.0 - n * 7.0) * 0.4, crack = abs(fnoise(p * 0.55 + n * 0.5) - 0.5);
+      c *= 1.0 + ((g - 0.5) * 0.9 * clamp(1.0 - w * 30.0, 0.0, 1.0) + (n - 0.5) * 0.3 + (fnoise(p * 6.0) - 0.5) * 0.25) * k; c *= 1.0 - 0.3 * k * smoothstep(0.007, 0.002, crack) * smoothstep(0.55, 0.7, fnoise(p * 0.09)); return c; }\n`;
+  G.streetMaterial = (hex) => paintGround(new T.MeshStandardMaterial({ color: hex, roughness: 0.93 }), 'street', LIGHTS + ASPHALT + TRAFFIC(), `
+      vec2 r = mod(p, 170.0) - 85.0, s = abs(r), id = floor(p / 170.0); float n1 = fnoise(p * 0.07), n2 = w < 1.0 ? fnoise(p * 0.9) : 0.5, nl = uWx[S0].y;
+      c *= 0.82 + 0.3 * n1 + 0.16 * (n2 - 0.5) * clamp(1.0 - w, 0.0, 1.0); c = asphalt(c, p, w);
+      bool ns = s.x < 17.2 && s.y >= 17.2, ew = s.y < 17.2 && s.x >= 17.2; float up = smoothstep(${(G.STREET.NEAR * 0.8).toFixed(1)}, ${(G.STREET.NEAR * 0.98).toFixed(1)}, dist) * step(w, 3.0); // nearer than that the cars are real (street.js)
       if (ns || ew) {
-        float a = ns ? r.x : r.y, l = ns ? p.y : p.x, dI = ns ? s.y : s.x, aa = abs(a), open = smoothstep(24.0, 25.0, dI), wl = w; vec2 sid = id + (ns ? 0.0 : 57.0); vec3 paint = vec3(0.55), yel = vec3(0.5, 0.34, 0.05);
+        float a = ns ? r.x : r.y, l = ns ? p.y : p.x, dI = ns ? s.y : s.x, aa = abs(a), open = smoothstep(24.0, 25.0, dI); vec3 paint = vec3(0.55), yel = vec3(0.5, 0.34, 0.05); if (w < 0.23) { float worn = 1.0 - 0.55 * smoothstep(0.45, 0.8, fnoise(p * 2.3)) * clamp(1.4 - w * 6.0, 0.0, 1.0); paint = mix(c, paint, worn); yel = mix(c, yel, worn); }
         c *= 1.0 - 0.13 * (aab(aa, 2.2, 4.4, 0.8) + aab(aa, 8.8, 11.0, 0.8));                                        // tyre-polished lanes
+        if (w < 0.4) { vec2 mh = vec2(aa - 9.9, mod(l + ihash(int(id.x), int(id.y), 3) * 60.0, 57.0) - 28.0); float mr = length(mh); c = mix(c, vec3(0.055, 0.05, 0.045) * (0.8 + 0.5 * step(0.5, fract(mh.y * 7.0))), aab(mr, -1.0, 0.36, w)); } // manholes
+        float dug = ihash(int(floor(l / 23.0)), int(id.x) * 31 + int(id.y), a > 0.0 ? 1 : 2); if (dug > 0.8) c = mix(c, c * 0.72, aab(aa - 5.0 * dug, 0.0, 3.2, w) * aab(mod(l, 23.0), 3.0, 9.0 + 60.0 * (dug - 0.8), w));
         c = mix(c, yel, (aab(aa, 0.14, 0.3, w)) * open * 0.85);
         c = mix(c, paint, aab(aa, 6.52, 6.68, w) * aab(fract(l / 9.0), 0.0, 0.4, w / 9.0) * open * 0.8);
         c = mix(c, paint, aab(aa, 13.2, 13.34, w) * open * 0.6);
         c = mix(c, paint, aab(dI, 18.6, 22.4, w) * mix(0.5, step(fract(a / 1.5), 0.5), clamp(1.6 - w * 2.0, 0.0, 1.0)) * step(aa, 15.5) * 0.72);  // crossings
         c = mix(c, paint, aab(dI, 24.0, 24.5, w) * step(aa, 13.0) * step(0.0, a * (ns ? r.y : -r.x)) * 0.7);
-        c = mix(c, vec3(0.3, 0.29, 0.27), aab(aa, 16.6, 17.5, w) * 0.8);                                                // gutter and kerb
-        float up = smoothstep(26.0, 60.0, dist);                                                                        // painted cars only from a distance: they are flat
-        if (up > 0.0 && w < 3.0) {
-          float pk = l / 6.4, pi = floor(pk), h = fhash(vec2(pi, sid.x * 3.1 + sid.y * 17.7 + step(0.0, a) * 5.0));
-          if (dI > 29.0 && h > 0.42) { vec4 k = carTop(vec2(aa - 14.95, (fract(pk) - 0.5) * 6.4 + (h - 0.7) * 1.2), h, w); c = mix(c * (1.0 - 0.45 * up * aab(aa, 13.7, 16.3, 0.6) * aab(abs(fract(pk) - 0.5) * 6.4, -1.0, 2.6, 0.6)), k.rgb, k.a * up); }
-          float out2 = step(6.6, aa), dir = (ns ? -1.0 : 1.0) * sign(a), sp = 10.0 + 4.0 * (1.0 - out2), L = l * dir - sp * uNow, cl = floor(L / 42.0), hh = fhash(vec2(cl, sid.y * (ns ? 0.0 : 7.7) + sid.x * (ns ? 5.3 : 0.0) + out2 * 3.0 + dir * 11.0 + (ns ? 0.0 : 91.0)));
-          if (aa < 13.0 && hh > 0.5) { vec2 q = vec2(aa - 3.3 - out2 * 6.6, L - (cl + 0.5) * 42.0 - (hh - 0.75) * 60.0); vec4 k = carTop(q, hh, w); c = mix(c, k.rgb, k.a * up);
-            float nl = uWx[S0].y; if (nl > 0.0) gGlow = nl * up * (vec3(1.0, 0.9, 0.7) * (0.9 * aab(q.y, 2.0, 2.7, w) * aab(abs(q.x), 0.4, 1.0, w) + 0.10 * aab(abs(q.x), -1.0, 1.7, 1.5) * smoothstep(17.0, 3.0, q.y) * step(2.2, q.y)) + vec3(0.9, 0.03, 0.01) * aab(q.y, -2.6, -2.0, w) * aab(abs(q.x), 0.45, 1.0, w)); }
-        }
-      } else { c *= 0.94; c = mix(c, vec3(0.3, 0.29, 0.27), smoothstep(17.6, 16.8, length(17.2 - s)) * 0.0); }`.replace(/S0/g, G.WX.S0));
+        c = mix(c, vec3(0.3, 0.29, 0.27) * (0.85 + 0.3 * n2), aab(aa, 16.6, 17.5, w) * 0.8); c *= 1.0 - 0.3 * aab(aa, 15.9, 16.6, 0.5);                                // gutter and kerb
+        if (up > 0.0 && aa > 13.0) { ${G.STREET.PARKED} if (there) { vec4 k = carTop(q, h, w); c = mix(c * (1.0 - 0.45 * up * aab(q.x, -1.3, 1.3, 0.6) * aab(q.y, -2.6, 2.6, 0.6)), k.rgb, k.a * up); } }
+        if (up + nl > 0.0) traffic(c, a, l, id, ns, w, up, nl); if (nl > 0.0) { vec2 lp = vec2(aa - 15.5, mod(l, 42.5) - 21.25); gPool = vec3(1.0, 0.62, 0.30) * mix(exp(-dot(lp, lp) / 170.0) * 2.0 + 0.10, 0.38, smoothstep(6.0, 34.0, w)) * nl; } else gPool = vec3(0.0);
+      } else { c *= 0.94; if (up + nl > 0.0) { traffic(c, r.x, p.y, id, true, w, up, nl); traffic(c, r.y, p.x, id, false, w, up, nl); } gPool = vec3(1.0, 0.62, 0.30) * 0.3 * nl; }`.replace(/S0/g, G.WX.S0));
+  G.highwayMaterial = (tex) => paintGround(new T.MeshStandardMaterial({ map: tex, roughness: 0.9, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), 'highway', LIGHTS + ASPHALT + G.STREET.HASH, `
+      vec2 rd = vec2((0.5 - vMapUv.x) * 26.0, vMapUv.y * 40.0), rw = fwidth(rd); w = max(rw.x, rw.y); float a = rd.x, aa = abs(a), r = rd.y; c *= 0.85 + 0.3 * fnoise(rd * vec2(0.5, 0.04)); c = asphalt(c, rd, w);
+      if (aa < 12.0 && w < 3.0) { ${G.STREET.HIGHWAY} float up = smoothstep(${(G.STREET.NEAR * 0.8).toFixed(1)}, ${(G.STREET.NEAR * 0.98).toFixed(1)}, dist); if (runs) { carLights(qm, w, uWx[${G.WX.S0}].y, up); vec4 k = carTop(qm, hm, w); c = mix(c * (1.0 - 0.4 * up * aab(qm.x, -1.2, 1.2, 0.6) * aab(qm.y, -2.6, 2.6, 0.6)), k.rgb, k.a * up); } }`);
   // airport stands and taxiways: poured concrete in slabs, joints, tyre and oil stains, yellow guide lines. lay = metres from the middle, z = half width
   G.apronMaterial = () => paintGround(new T.MeshStandardMaterial({ color: 0x6b6b67, roughness: 0.93 }), 'apron', '', `
       float hw = vSt.z, n1 = fnoise(p * 0.03 + hw), n2 = fnoise(p * 0.55), tone = fhash(floor(p / 7.5) + hw); bool taxi = hw < 16.0;
@@ -430,7 +448,7 @@
       float oil = smoothstep(0.66, 0.9, fnoise(p * 0.12 + 9.0) * 0.7 + n2 * 0.3); c *= 1.0 - 0.4 * oil;
       vec3 yel = vec3(0.62, 0.4, 0.03);
       if (taxi) { float a = abs(p.x); c *= 1.0 - 0.2 * aab(a, 1.5, 4.0, 1.2); c = mix(c, yel, aab(a, -0.18, 0.18, w) * 0.9); c = mix(c, yel, (aab(a, hw - 1.3, hw - 1.1, w) + aab(a, hw - 0.8, hw - 0.6, w)) * 0.8); }
-      else if (hw > 90.0) { float q = mod(p.y + 40.0, 80.0) - 40.0; c = mix(c, yel, aab(abs(q), -0.17, 0.17, w) * step(-hw * 0.72, p.x) * 0.85); c = mix(c, yel, aab(abs(p.x + hw * 0.72), -0.17, 0.17, w) * 0.85); c = mix(c, vec3(0.55), aab(abs(abs(q) - 34.0), -0.12, 0.12, w) * step(0.0, p.x) * 0.6); }`);
+      else if (hw > 90.0) { float q = mod(p.y + 40.0, 80.0) - 40.0; c = mix(c, yel, aab(abs(q), -0.17, 0.17, w) * step(-hw * 0.72, p.x) * 0.85); c = mix(c, yel, aab(abs(p.x + hw * 0.72), -0.17, 0.17, w) * 0.85); c = mix(c, vec3(0.55), aab(abs(abs(q) - 34.0), -0.12, 0.12, w) * step(0.0, p.x) * 0.6); }`, true);
   function makeCityMaterial(env) {
     const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0.0, side: T.DoubleSide });
     m.onBeforeCompile = cityPatch; G.sunShadow(m); if (env) { m.envMap = env; m.envMapIntensity = 1; } return m;
@@ -493,7 +511,7 @@
  this.hits = []; this.hitT = 0; this.now = 0; this.farDirty = true;
       this.destroyedCount = 0; this.targetCount = 0;
       this._terrain(); AIRPORTS.forEach((a, i) => this._airport(a, i)); this._carrier(); this._spaceCenter();
-      G.buildCity(this); this._roads();
+      G.buildCity(this); this._paved(); this._roads();
       this._batch();
       this._trees(); this._scenery(); this._nightLamps(); this.devhouse = new G.DevHouse(this);
       this._map();
@@ -598,7 +616,7 @@
         sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + (far ? LD.FAR_PARS : TR.LAND_PARS + LD.BEND)).replace('#include <begin_vertex>', TR.LAND_VERT);
         sh.fragmentShader = sh.fragmentShader
           .replace('#include <common>', `#include <common>
-            varying vec3 vTp; uniform sampler2D tOcean; ${far ? LD.FAR + 'uniform sampler2D tFarCover;' : ''} uniform sampler2D tCover; uniform sampler2D tLines; uniform sampler2D tDet; uniform sampler2D tGeo; uniform sampler2D tCrown; uniform float uCloudT;
+            varying vec3 vTp; uniform sampler2D tOcean; uniform sampler2D tPaved; ${far ? LD.FAR + 'uniform sampler2D tFarCover;' : ''} uniform sampler2D tCover; uniform sampler2D tLines; uniform sampler2D tDet; uniform sampler2D tGeo; uniform sampler2D tCrown; uniform float uCloudT;
             float thash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
             ${TR.CLOUDS}`)
           .replace('#include <color_fragment>', `
@@ -607,7 +625,8 @@
               vec2 p = vTp.xz; float dst = length(vTp - cameraPosition), cold = 0.0;
               ${far ? `vec4 fg = farGround(p); if (fg.x < (dst > 9000.0 ? -7.5 : -18.0)) discard; vec4 geo = vec4(-fg.yz / sqrt(1.0 + dot(fg.yz, fg.yz)) * 0.5 + 0.5, clamp(0.59 + fg.w * 0.0035, 0.2, 1.0), 1.0);
               vec4 cov = texture2D(tFarCover, p / ${LD.FS.toFixed(1)} + 0.5), lin = vec4(0.0); cold = cov.g; cov.g = 0.0;`
-              : `vec4 geo = texture2D(tGeo, ${GUV}); if (geo.a < 0.02) discard; // deep under water
+              : `if (dst < 9000.0 && texelFetch(tPaved, ivec2((p / ${SIZE.toFixed(1)} + 0.5) * vec2(textureSize(tPaved, 0))), 0).r > 0.5) discard; // hidden under a city
+              vec4 geo = texture2D(tGeo, ${GUV}); if (geo.a < 0.02) discard; // deep under water
               vec2 uv = p / ${SIZE.toFixed(1)} + 0.5; vec4 cov = texture2D(tCover, uv), lin = texture2D(tLines, uv);`}
               float nearK = clamp(1.0 - dst / 9000.0, 0.0, 1.0), h = vTp.y;
               // the same small noise picture at four sizes: 5 km, 700 m, 90 m and 11 m across
@@ -662,7 +681,7 @@
               float sn = smoothstep(1180.0, 1620.0, h + ${far ? '-250.0 + cold * 1900.0' : '0.0'} + (dB.r - 0.5) * 520.0 + (geo.b - 0.59) * -500.0) * (1.0 - smoothstep(0.26, 0.42, slope)) * (1.0 - des); c = mix(c, vec3(0.80, 0.84, 0.90), sn); bump *= 1.0 - sn * 0.55;
               // beaches, darker where the waves reach
               float bh = h + (dC.r - 0.5) * 1.2, sand = smoothstep(-0.4, -1.4, bh); float ocean = ${far ? '1.0 - cold * 0.6' : `texture2D(tOcean, uv).r`}; // lakes and rivers have muddy, grown-over banks instead
-              c = mix(c, mix(vec3(0.150, 0.150, 0.085), vec3(0.50, 0.42, 0.28), max(ocean, des * 0.8)) * (0.85 + 0.3 * dD.r), sand); c *= 1.0 - 0.45 * smoothstep(-4.4, -5.6, bh);
+              c = mix(c, mix(vec3(0.150, 0.150, 0.085), vec3(0.50, 0.42, 0.28), max(ocean, des * 0.8)) * (0.85 + 0.3 * dD.r), sand); c *= 1.0 - mix(0.12, 0.45, ocean) * smoothstep(-4.4, -5.6, bh); c = mix(c, vec3(0.055, 0.085, 0.035) * (0.7 + 0.9 * dD.r), smoothstep(-2.2, -3.6, bh) * smoothstep(-6.4, -5.0, bh) * (1.0 - max(ocean, des * 0.8)) * 0.6);
               float road = smoothstep(0.32, 0.5, lin.r) * clamp(dst / 9000.0 - 0.2, 0.0, 1.0); c = mix(c, vec3(0.10), road * 0.8); gRd = smoothstep(0.2, 0.6, lin.r) * clamp(dst / 9000.0 - 0.2, 0.0, 1.0) * (0.25 + lin.g); // the road itself is a mesh; this only carries it into the distance
               // far off, the thinned-out mesh is too coarse to hold a river: there the water is painted from the fine map
               float wtr = smoothstep(0.53, 0.47, geo.a) * smoothstep(4500.0, 7500.0, dst); c = mix(c, mix(vec3(0.05, 0.13, 0.22), vec3(0.24, 0.36, 0.50), pow(1.0 - clamp((cameraPosition.y - h) / dst, 0.0, 1.0), 3.0)), wtr); bump *= 1.0 - wtr;
@@ -1153,7 +1172,16 @@
     addCityGroup(c, group) { this.scene.add(group); this.cityGroups.push({ x: c.x, z: c.z, r: c.r, group }); }
 
     // highway ribbons laid over the terrain between the cities (bridges where they cross water)
+    // the land under a city is hidden by its streets and blocks, yet the graphics card would still work out every pixel of it. This map says where
+    // nothing of it can show, so that it is left out there. Blocks with a landmark have their own ground and are not counted
+    _paved() {
+      const N = 2048, S = SIZE / N, d = new Uint8Array(N * N); (this.streetPlans || []).forEach((c) => {
+        const full = (x, z) => { const i = Math.round((x - c.x) / 170), j = Math.round((z - c.z) / 170); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (c.plain.has((i + a) + ',' + (j + b)) && Math.abs(x - c.x - (i + a) * 170) < 101 && Math.abs(z - c.z - (j + b) * 170) < 101) return true; return false; };
+        const at = (v) => Math.floor((v + HALF) / S), r = c.r + 400; for (let j = at(c.z - r); j <= at(c.z + r); j++) for (let i = at(c.x - r); i <= at(c.x + r); i++) { let ok = i >= 0 && j >= 0 && i < N && j < N; for (let a = 0; a <= 4 && ok; a++) for (let b = 0; b <= 4 && ok; b++) ok = full(i * S - HALF - 0.5 + a * (S + 1) / 4, j * S - HALF - 0.5 + b * (S + 1) / 4); if (ok) d[j * N + i] = 255; } });
+      const t = new T.DataTexture(d, N, N, T.RedFormat, T.UnsignedByteType); t.needsUpdate = true; TR.U.tPaved.value = t;
+    }
     _roads() {
+      this.roadRuns = [];
       const rc = document.createElement('canvas'); rc.width = 64; rc.height = 128; const rx = rc.getContext('2d');
       rx.fillStyle = '#27292c'; rx.fillRect(0, 0, 64, 128);
       for (let i = 0; i < 500; i++) { const v = 32 + Math.floor(Math.random() * 22); rx.fillStyle = `rgba(${v},${v},${v},0.5)`; rx.fillRect(Math.random() * 64, Math.random() * 128, 2, 3); }
@@ -1163,7 +1191,7 @@
       const tex = new T.CanvasTexture(rc); tex.wrapT = T.RepeatWrapping; tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 16;
       const pos = [], uv = [], idx = []; let vi = 0;
       (this.roadPaths || []).forEach((pts) => {
-        let run = 0, prevOK = false;
+        let run = 0, prevOK = false; const runs = []; this.roadRuns.push(runs);
         for (let i = 0; i < pts.length; i++) {
           const p = pts[i], q = pts[Math.min(i + 1, pts.length - 1)], o = pts[Math.max(i - 1, 0)];
           let dx = q.x - o.x, dz = q.z - o.z; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
@@ -1172,18 +1200,28 @@
           if (i) run += Math.hypot(p.x - pts[i - 1].x, p.z - pts[i - 1].z);
           pos.push(p.x - dz * 13, y, p.z + dx * 13, p.x + dz * 13, y, p.z - dx * 13); uv.push(0, run / 40, 1, run / 40);
           if (i && !blocked && prevOK) idx.push(vi - 2, vi - 1, vi, vi - 1, vi + 1, vi);
-          prevOK = !blocked; vi += 2;
+          runs.push({ x: p.x, y, z: p.z, run, on: i > 0 && !blocked && prevOK }); prevOK = !blocked; vi += 2;
         }
       });
+      // where a highway stops short of an airport or a city it ends in a roundabout instead of being cut off, with a short link on to the nearest street
+      this.roadEnds = []; this.roadLinks = []; const paved = (x, z) => CITIES.some((c) => Math.abs(x - c.x) < c.r + 300 && Math.abs(z - c.z) < c.r + 300 && G.cityPaved(c, x, z));
+      this.roadRuns.forEach((R) => R.forEach((p, i) => { const a = p.on, b = !!(R[i + 1] && R[i + 1].on); if (a !== b && !this.roadEnds.some((e) => Math.hypot(e.x - p.x, e.z - p.z) < 60)) this.roadEnds.push({ x: p.x, z: p.z, y: p.y, r: 30 }); }));
+      this.roadEnds.forEach((e) => { let best = 0; for (let d = 30; d < 330 && !best; d += 4) [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach((u) => { if (!best && paved(e.x + u[0] * d, e.z + u[1] * d) && paved(e.x + u[0] * d + u[1] * 12, e.z + u[1] * d + u[0] * 12) && paved(e.x + u[0] * d - u[1] * 12, e.z + u[1] * d - u[0] * 12)) best = [u, d + 3]; }); if (!best || best[1] < 36) return;
+        const [u, d] = best, L = [28, d].map((k, i) => ({ x: e.x + u[0] * k, z: e.z + u[1] * k, y: i ? 0.1 : e.y, run: k })); this.roadLinks.push(L);
+        L.forEach((p) => { pos.push(p.x - u[1] * 13, p.y, p.z + u[0] * 13, p.x + u[1] * 13, p.y, p.z - u[0] * 13); uv.push(0, p.run / 40, 1, p.run / 40); }); idx.push(vi, vi + 1, vi + 2, vi + 1, vi + 3, vi + 2); vi += 4; });
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
-      const m = new T.Mesh(g, new T.MeshStandardMaterial({ map: tex, roughness: 0.9, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
+      const m = new T.Mesh(g, G.highwayMaterial(tex));
       m.receiveShadow = true; m.frustumCulled = false; this.scene.add(m);
+      const ring = (r0, r1, dy, mat, uv) => { const P = [], U = [], I = [], N = 40; this.roadEnds.forEach((e) => { const s = P.length / 3; for (let k = 0; k <= N; k++) { const t = k / N * 6.2832, c = Math.cos(t), n = Math.sin(t); P.push(e.x + c * r0, e.y + dy[0], e.z + n * r0, e.x + c * r1, e.y + dy[1], e.z + n * r1); U.push(uv, k, uv, k); if (k) I.push(s + k * 2 - 2, s + k * 2, s + k * 2 - 1, s + k * 2 - 1, s + k * 2, s + k * 2 + 1); } });
+        const q = new T.BufferGeometry(); q.setAttribute('position', new T.Float32BufferAttribute(P, 3)); q.setAttribute('uv', new T.Float32BufferAttribute(U, 2)); q.setIndex(I); q.computeVertexNormals(); const o = new T.Mesh(q, mat); o.receiveShadow = true; o.frustumCulled = false; this.scene.add(o); };
+      const plain = (c) => G.sunShadow(new T.MeshStandardMaterial({ color: c, roughness: 1, side: T.DoubleSide }));
+      ring(9, 30, [0.03, 0.03], plain(0x323336), 0.02); ring(30, 36, [0.03, -0.6], plain(0x4a4a34), 0); ring(8.6, 9.1, [0.25, 0.22], plain(0x9a978e), 0); ring(9.1, 9.12, [0.22, 0.0], plain(0x9a978e), 0); ring(0, 8.6, [0.7, 0.25], plain(0x3c5226), 0); ring(29.2, 29.5, [0.05, 0.05], plain(0xb8b8b2), 0);
     }
 
     // everything that is a point of light at night
     _nightLamps() {
       const r = G.rng(77), Q = this.lamps;
-      CITIES.forEach((c) => { const R = Math.max(c.r, c.rz || 0) + 200, st = c.r > 2500 ? 105 : 84; for (let x = c.x - R; x < c.x + R; x += st) for (let z = c.z - R; z < c.z + R; z += st) { if (G.cityDn(c, x, z) > 1) continue; const w = r(), cool = w > 0.7; Q.push([x + r.range(-9, 9), 8.5, z + r.range(-9, 9), 1, cool ? 0.86 : 0.6, cool ? 0.7 : 0.26, 0.75 + 0.5 * r(), 0]); } });
+      (this.streetPlans || []).forEach((c) => c.blocks.forEach((k) => { const q = k.split(','), x = c.x + q[0] * 170, z = c.z + q[1] * 170; [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach((d, i) => { const w = r(), s = i % 3 ? 21.25 : -21.25; Q.push([x + d[0] * 69.5 + d[1] * s, 8.1, z + d[1] * 69.5 + d[0] * s, 1, w > 0.7 ? 0.86 : 0.6, w > 0.7 ? 0.7 : 0.26, 0.75 + 0.5 * r(), 0]); }); }));
       this.buildings.forEach((b) => { if (b.top > 110 && b.hw < 90) Q.push([b.x, b.top + 1.5, b.z, 1, 0.06, 0.03, 1.1, 0]); }); // warning lights for aircraft
       const blocked = (p) => CITIES.some((c) => Math.abs(p.x - c.x) < c.r + 300 && Math.abs(p.z - c.z) < c.r + 300 && G.cityPaved(c, p.x, p.z)) || AIRPORTS.some((a) => Math.abs(p.x - a.x) < 820 && Math.abs(p.z - a.z) < 2000);
       const y = (p) => Math.max(p.y, SEA + 5) + 2.6;
@@ -1423,7 +1461,7 @@
     }
 
     // last thing before a frame is drawn: choose the ground patches this camera needs
-    view(camera, dens) { const y = Math.max(camera.position.y, 1), far = 3.3 / dens / G.airK(y, 0); this.land.update(camera, far); this.abroad.update(camera, far); this.trees.view(camera); }
+    view(camera, dens) { const y = Math.max(camera.position.y, 1), far = 3.3 / dens / G.airK(y, 0); this.land.update(camera, far); this.abroad.update(camera, far); this.trees.view(camera); (this.street || (this.street = new G.Street(this))).view(camera); }
     // how far the finest ground and the trees reach, from the graphics settings
     setDetail(viewKm, fx) { this.land.range = this.abroad.range = clamp(viewKm / 46, 0.6, 1.4) * 8000; this.trees.far.value = clamp(2200 + 2400 * fx, 2800, 4700); }
 

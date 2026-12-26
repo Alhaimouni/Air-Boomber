@@ -1,0 +1,132 @@
+// What stands and moves in the streets near the camera: parked cars, traffic, lamp posts and signals, in three dimensions.
+// Further off the street shader (G.streetMaterial in world.js) paints the same cars at the same places from the same numbers: G.STREET
+// holds those rules once for both. Traffic runs in waves timed so that the two directions never meet at a crossing, and the signals follow it.
+(function () {
+  'use strict';
+  const T = THREE, BS = 170, V = 12, SPOT = 6.4, HWV = 25, HWC = 90, NEAR = 250, POSTS = 340, FINE = 70, clamp = G.clamp;
+  // the same whole-number hash in the shader and here; anything with fractions would round differently on the two
+  const ih = (a, b, c) => { let n = Math.imul(a, 1597334677) ^ Math.imul(b, 3812015801 | 0) ^ Math.imul(c, 2798796415 | 0); n = Math.imul(n ^ (n >>> 15), 2246822519 | 0); n ^= n >>> 13; return (n & 0xffffff) / 16777216; };
+  G.STREET = {
+    HASH: `float ihash(int a, int b, int c){ uint n = uint(a) * 1597334677u ^ uint(b) * 3812015801u ^ uint(c) * 2798796415u; n = (n ^ (n >> 15u)) * 2246822519u; n ^= n >> 13u; return float(n & 0xffffffu) / 16777216.0; }`,
+    // p: place in the city; ns: the street runs along z; a: metres from its middle; l: metres along it. Leaves the car's own coordinates in q and its number in h
+    PARKED: `float pi = floor(l / ${SPOT.toFixed(1)}), lc = (pi + 0.5) * ${SPOT.toFixed(1)}, sd = a > 0.0 ? 1.0 : -1.0, dir = ns ? -sd : sd, h = ihash(int(pi), int(ns ? id.x : id.y) * 4 + (ns ? 0 : 2) + (sd > 0.0 ? 1 : 0), 7);
+          bool there = abs(mod(lc, 170.0) - 85.0) > 32.0 && h > 0.42; vec2 q = vec2(aa - 14.95, (l - lc + (h - 0.7) * 1.2) * dir);`,
+    MOVING: `float ln = step(6.6, aa), L = l * dir - ${V.toFixed(1)} * uNow - (ns ? 0.0 : 85.0), cl = floor(L / 170.0), u = L - cl * 170.0, sl = clamp(floor((u - 12.5) / 15.0), 0.0, 2.0), hm = ihash(int(cl) * 3 + int(sl), int(ns ? id.x : id.y) * 8 + (ns ? 0 : 4) + (ln > 0.5 ? 2 : 0) + (dir > 0.0 ? 1 : 0), 11);
+          vec2 qm = vec2(aa - 3.3 - ln * 6.6, u - 20.0 - sl * 15.0 - (hm - 0.75) * 9.0); bool runs = hm > 0.45;`,
+    // on a highway: r = metres along it
+    HIGHWAY: `float ln = step(5.7, aa), dir = a > 0.0 ? 1.0 : -1.0, L = r * dir - (${HWV.toFixed(1)} + ln * -4.0) * uNow, cl = floor(L / ${HWC.toFixed(1)}), hm = ihash(int(cl), (ln > 0.5 ? 2 : 0) + (dir > 0.0 ? 1 : 0), 23);
+          vec2 qm = vec2(aa - 2.9 - ln * 5.4, L - (cl + 0.5) * ${HWC.toFixed(1)} - (hm - 0.7) * 120.0); bool runs = hm > 0.4;`,
+    NEAR
+  };
+  const PAINT = [[0.34, 0.62, 0.63, 0.63], [0.52, 0.27, 0.28, 0.3], [0.72, 0.025, 0.027, 0.03], [0.8, 0.32, 0.03, 0.025], [0.9, 0.03, 0.08, 0.2], [2, 0.34, 0.27, 0.17]]; // as in carTop
+  const colour = (h, out, i) => { const k = (h * 7.31) % 1; for (let n = 0; n < 6; n++) if (k < PAINT[n][0]) { out[i] = PAINT[n][1]; out[i + 1] = PAINT[n][2]; out[i + 2] = PAINT[n][3]; return; } };
+
+  // ---------- shapes: triangles with a colour, how much of the car's paint they take, and what they shine at night
+  class Shape {
+    constructor() { this.p = []; this.n = []; this.c = []; this.g = []; }
+    quad(a, b, c, d, col, glow) { const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [d[0] - a[0], d[1] - a[1], d[2] - a[2]], n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(n[0], n[1], n[2]) || 1; [a, b, c, a, c, d].forEach((q) => { this.p.push(q[0], q[1], q[2]); this.n.push(n[0] / l, n[1] / l, n[2] / l); this.c.push(col[0], col[1], col[2], col[3] || 0); this.g.push(...(glow || [0, 0, 0, 0])); }); }
+    // a block between two rectangles: [half width, back, front, height] below and above
+    block(lo, hi, cols, glow) { const f = (r) => [[-r[0], r[3], r[1]], [r[0], r[3], r[1]], [r[0], r[3], r[2]], [-r[0], r[3], r[2]]], A = f(lo), B = f(hi), c = Array.isArray(cols[0]) ? cols : [cols, cols, cols, cols, cols]; // back, right, front, left, top
+      for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; this.quad(A[j], A[i], B[i], B[j], c[i], glow); } this.quad(B[3], B[2], B[1], B[0], c[4], glow); }
+    box(x, y, z, w, h, d, col, glow) { const s = new Shape(); s.block([w / 2, -d / 2, d / 2, 0], [w / 2, -d / 2, d / 2, h], col, glow); for (let i = 0; i < s.p.length; i += 3) this.p.push(s.p[i] + x, s.p[i + 1] + y, s.p[i + 2] + z); this.n.push(...s.n); this.c.push(...s.c); this.g.push(...s.g); }
+    wheel(x, y, z, r, w) { const N = 10, s = x < 0 ? -1 : 1, tyre = [0.012, 0.012, 0.013], rim = [0.15, 0.155, 0.16]; for (let i = 0; i < N; i++) { const a = i / N * 6.2832, b = (i + 1) / N * 6.2832, P = (q, k, e) => [x + e, y + Math.sin(q) * r * k, z + Math.cos(q) * r * k], o = s * w / 2; this.quad(P(a, 1, w / 2), P(b, 1, w / 2), P(b, 1, -w / 2), P(a, 1, -w / 2), tyre); const f = s < 0 ? [P(a, 1, o), P(b, 1, o), P(b, 0.62, o), P(a, 0.62, o)] : [P(b, 1, o), P(a, 1, o), P(a, 0.62, o), P(b, 0.62, o)]; this.quad(f[0], f[1], f[2], f[3], tyre); if (s < 0) this.quad(P(a, 0.62, o), P(b, 0.62, o), P(b, 0, o), P(a, 0, o), rim); else this.quad(P(b, 0.62, o), P(a, 0.62, o), P(a, 0, o), P(b, 0, o), rim); } }
+    build() { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(this.n, 3)); g.setAttribute('tone', new T.Float32BufferAttribute(this.c, 4)); g.setAttribute('glow', new T.Float32BufferAttribute(this.g, 4)); return g; }
+  }
+  // z ahead. tall: an off-roader or van in place of a saloon
+  function carShape(tall, far) {
+    const s = new Shape(), P = [1, 1, 1, 1], D = [0.92, 0.92, 0.92, 1], GL = [0.018, 0.022, 0.026], K = [0.02, 0.02, 0.022], y1 = tall ? 0.95 : 0.8, y2 = tall ? 1.78 : 1.42, W = 0.9;
+    s.block([W * 0.97, -2.18, 2.18, 0.24], [W, -2.24, 2.24, 0.52], K.length ? [P, P, P, P, P] : P); s.block([W, -2.24, 2.24, 0.52], [W * 0.95, -2.16, tall ? 2.12 : 2.08, y1], [P, D, P, D, P]);
+    const cb = tall ? [-2.05, 1.05] : [-1.62, 0.92], ct = tall ? [-1.85, 0.35] : [-1.0, 0.18]; s.block([W * 0.93, cb[0], cb[1], y1], [W * 0.74, ct[0], ct[1], y2], [GL, GL, GL, GL, P]);
+    s.block([W * 0.76, ct[0] - 0.05, ct[1] + 0.05, y2 - 0.03], [W * 0.70, ct[0] + 0.08, ct[1] - 0.06, y2 + 0.04], P); [-1, 1].forEach((e) => { [ct[1] - (tall ? 1.0 : 0.62)].forEach((z) => s.quad(...((q) => (e > 0 ? q : [q[1], q[0], q[3], q[2]]))([[e * W * 0.945, y1, z + 0.08], [e * W * 0.945, y1, z - 0.08], [e * W * 0.755, y2, z - 0.08], [e * W * 0.755, y2, z + 0.08]]), P)); // door pillars
+      s.box(e * 0.66, 0.6, 2.2, 0.36, 0.15, 0.1, [0.75, 0.76, 0.78], [2.6, 2.4, 1.9, 0]); s.box(e * 0.66, 0.62, -2.2, 0.36, 0.14, 0.1, [0.3, 0.02, 0.015], [1.5, 0.04, 0.02, 0]); if (!far) s.box(e * (W + 0.07), y1 + 0.02, 0.72, 0.16, 0.12, 0.1, K); });
+    if (!far) { s.box(0, 0.36, 2.2, 0.95, 0.2, 0.1, K); s.box(0, 0.5, -2.215, 0.5, 0.11, 0.05, [0.6, 0.6, 0.56]); }
+    [-1, 1].forEach((x) => [-1.34, 1.36].forEach((z) => far ? s.quad(...[[-0.3, 0], [0.3, 0], [0.3, 0.62], [-0.3, 0.62]].map((q) => [x * 0.92, q[1], z - q[0] * x]), K) : s.wheel(x * 0.82, 0.33, z, 0.34, 0.21)));
+    s.quad([-1.0, 0.03, 2.4], [1.0, 0.03, 2.4], [1.0, 0.03, -2.4], [-1.0, 0.03, -2.4], [0, 0, 0, -1]); return s.build(); // the dark under the car
+  }
+  function postShape() { const s = new Shape(), M = [0.16, 0.17, 0.18]; s.block([0.11, -0.11, 0.11, 0], [0.06, -0.06, 0.06, 8.3], M); s.box(0, 0, 0, 0.42, 0.7, 0.42, M); s.box(0, 8.2, 1.15, 0.09, 0.09, 2.4, M); s.box(0, 8.12, 2.35, 0.32, 0.13, 0.75, [0.3, 0.31, 0.32], [2.6, 1.75, 0.95, 0]); return s.build(); }
+  // the arm reaches over the lanes; the lamps face the traffic that comes from +z. glow.w: which lamp, 1 red 2 amber 3 green
+  function signalShape() {
+    const s = new Shape(), M = [0.11, 0.12, 0.12], B = [0.015, 0.016, 0.016]; s.block([0.12, -0.12, 0.12, 0], [0.09, -0.09, 0.09, 6.2], M); s.box(-4.3, 5.95, 0, 8.8, 0.13, 0.13, M);
+    [[0, 3.1], [-4.6, 5.35], [-8.4, 5.35]].forEach((h) => { s.box(h[0], h[1], 0.2, 0.36, 1.05, 0.26, B); [[0.76, [0.10, 0.01, 0.01], [3.2, 0.12, 0.06, 1]], [0.44, [0.09, 0.06, 0.01], [3.0, 1.5, 0.08, 2]], [0.12, [0.01, 0.07, 0.03], [0.15, 2.6, 1.0, 3]]].forEach((l) => s.box(h[0], h[1] + l[0], 0.35, 0.21, 0.21, 0.05, l[1], l[2])); }); return s.build();
+  }
+  const mats = {};
+  function material(kind, reach) { // kind: car (moving, lit), parked, post, signal
+    if (mats[kind]) return mats[kind]; const m = mats[kind] = new T.MeshStandardMaterial({ roughness: kind === 'post' || kind === 'signal' ? 0.7 : 0.38, metalness: 0.0 }), S0 = G.WX.S0;
+    m.onBeforeCompile = (sh) => { sh.uniforms.uPhase = Street.phase;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 tone; attribute vec4 glow; attribute vec4 paint; varying vec3 vTone; varying vec3 vGl; varying float vDk; uniform float uPhase;')
+        .replace('#include <begin_vertex>', `#include <begin_vertex>\nvTone = mix(tone.rgb, tone.rgb * paint.rgb, max(tone.a, 0.0)); vDk = tone.a < -0.5 ? 0.12 : 1.0; vGl = glow.rgb; float away = distance(cameraPosition, instanceMatrix[3].xyz); transformed *= smoothstep(${reach.toFixed(1)}, ${(reach * 0.88).toFixed(1)}, away);
+          ${kind === 'signal' ? 'float ph = mod(uPhase + paint.r * 85.0, 170.0), on = ph > 38.0 && ph < 84.0 ? 3.0 : ph >= 26.0 && ph <= 38.0 ? 2.0 : 1.0; vGl *= step(abs(glow.w - on), 0.1);' : ''}`);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTone; varying vec3 vGl; varying float vDk;').replace('#include <opaque_fragment>', 'outgoingLight *= vDk;\n#include <opaque_fragment>').replace('#include <color_fragment>', 'diffuseColor.rgb = vTone;')
+        .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vGl * ' + (kind === 'signal' ? '1.0' : kind === 'parked' ? '0.0' : 'uWx[' + S0 + '].y') + ';'); };
+    G.sunShadow(m); m.customProgramCacheKey = () => 'street|' + kind; return m;
+  }
+
+  class Street {
+    constructor(world) {
+      this.w = world; this.at = new T.Vector3(1e9, 0, 0); this.eye = new T.Vector3(); this.dir = new T.Vector3(); this.segs = []; const mk = (geo, kind, reach, max) => { const g = geo.clone(), pa = new T.InstancedBufferAttribute(new Float32Array(max * 4), 4); pa.setUsage(T.DynamicDrawUsage); g.setAttribute('paint', pa); const m = new T.InstancedMesh(g, material(kind, reach), max); m.instanceMatrix.setUsage(T.DynamicDrawUsage); m.frustumCulled = false; m.count = 0; m.visible = false; m.receiveShadow = true; m.matrixAutoUpdate = false; world.scene.add(m); m.max = max; m.pa = pa; return m; };
+      const S = [carShape(false), carShape(true), carShape(false, true), carShape(true, true)], N = [90, 60, 500, 300]; this.park = S.map((g, i) => mk(g, 'parked', NEAR, N[i])); this.move = S.map((g, i) => mk(g, 'car', NEAR + 20, N[i])); // saloon and tall, then both again simpler for further off
+      this.post = mk(postShape(), 'post', POSTS, 900); this.sig = mk(signalShape(), 'signal', POSTS, 300); this.L = { park: [], post: [], sig: [] }; this.all = [...this.park, ...this.move, this.post, this.sig];
+      this.hw = []; (world.roadRuns || []).forEach((R) => { for (let i = 1; i < R.length; i++) if (R[i].on) this.hw.push([R[i - 1], R[i]]); });
+      (world.roadLinks || []).forEach((L) => this.hw.push(L));
+    }
+    _put(m, x, y, z, yaw, c) { const i = m.count; if (i >= m.max) return -1; const e = m.instanceMatrix.array, k = i * 16, s = Math.sin(yaw), o = Math.cos(yaw); e[k] = o; e[k + 1] = 0; e[k + 2] = -s; e[k + 3] = 0; e[k + 4] = 0; e[k + 5] = 1; e[k + 6] = 0; e[k + 7] = 0; e[k + 8] = s; e[k + 9] = 0; e[k + 10] = o; e[k + 11] = 0; e[k + 12] = x; e[k + 13] = y; e[k + 14] = z; e[k + 15] = 1; m.count = i + 1; if (c >= 0) colour(c, m.pa.array, i * 4); return i; }
+    _done(m) { m.visible = m.count > 0; if (!m.count) return; m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, m.count * 16); m.instanceMatrix.needsUpdate = true; m.pa.clearUpdateRanges(); m.pa.addUpdateRange(0, m.count * 4); m.pa.needsUpdate = true; }
+    // everything that stands still, laid out again whenever the camera has moved a little
+    _still(cam) {
+      const c = this.city; this.segs.length = 0; const L = this.L; L.park.length = L.post.length = L.sig.length = 0;
+      if (c) {
+        const cx = cam.x - c.x, cz = cam.z - c.z, R = POSTS, i0 = Math.floor((cx - R) / BS), i1 = Math.ceil((cx + R) / BS), j0 = Math.floor((cz - R) / BS), j1 = Math.ceil((cz + R) / BS), has = c.has;
+        for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+          // the street along z on the +x side of block i, the one along x on the +z side of block j, and the crossing at their corner
+          for (let ns = 1; ns >= 0; ns--) {
+            const there = ns ? (has(i, j) || has(i + 1, j)) && !c.one(i, j, i + 1, j) : (has(i, j) || has(i, j + 1)) && !c.one(i, j, i, j + 1); if (!there) continue;
+            const mid = (ns ? i : j) * BS + 85, l0 = (ns ? j : i) * BS, sx = ns ? mid : l0, sz = ns ? l0 : mid; if (Math.abs(sx - cx) > R + 85 || Math.abs(sz - cz) > R + 85) continue;
+            if (Math.abs(sx - cx) < NEAR + 90 && Math.abs(sz - cz) < NEAR + 90) this.segs.push([ns, mid, l0, ns ? i : j]);
+            for (let sd = -1; sd <= 1; sd += 2) {
+              if (ns ? has(sd < 0 ? i : i + 1, j) : has(i, sd < 0 ? j : j + 1)) for (let q = 0; q < 4; q++) { const l = l0 - 63.75 + q * 42.5, a = mid + sd * 17.9; L.post.push(c.x + (ns ? a : l), 0.3, c.z + (ns ? l : a), ns ? (sd < 0 ? Math.PI / 2 : -Math.PI / 2) : (sd < 0 ? 0 : Math.PI), -1); }
+              if (Math.abs(sx - cx) > NEAR + 70 || Math.abs(sz - cz) > NEAR + 70) continue;
+              for (let p = Math.floor((l0 - 53) / SPOT); (p + 0.5) * SPOT <= l0 + 53; p++) { const lc = (p + 0.5) * SPOT; if (Math.abs(lc - l0) >= 53) continue; const h = ih(p, (ns ? i : j) * 4 + (ns ? 0 : 2) + (sd > 0 ? 1 : 0), 7); if (h <= 0.42) continue;
+                const l = lc - (h - 0.7) * 1.2, a = mid + sd * 14.95, dir = ns ? -sd : sd; L.park.push(c.x + (ns ? a : l), 0.06, c.z + (ns ? l : a), ns ? (dir > 0 ? 0 : Math.PI) : dir * Math.PI / 2, h); }
+            }
+          }
+          const n4 = has(i, j) + has(i + 1, j) + has(i, j + 1) + has(i + 1, j + 1), X = i * BS + 85, Z = j * BS + 85; if (n4 < 3 || c.one(i, j, i + 1, j) || c.one(i, j, i, j + 1) || c.one(i + 1, j, i + 1, j + 1) || c.one(i, j + 1, i + 1, j + 1) || Math.abs(X - cx) > R || Math.abs(Z - cz) > R) continue;
+          [[1, 1, 0, 0], [-1, -1, Math.PI, 0], [-1, 1, -Math.PI / 2, 1], [1, -1, Math.PI / 2, 1]].forEach((s) => L.sig.push(c.x + X + s[0] * 18.2, 0.3, c.z + Z + s[1] * 18.2, s[2], s[3])); // at the near right corner of each approach
+        }
+      }
+      this.near = this.hw.filter((s) => Math.min(Math.hypot(s[0].x - cam.x, s[0].z - cam.z), Math.hypot(s[1].x - cam.x, s[1].z - cam.z)) < NEAR + 120);
+    }
+    _traffic(now) {
+      const c = this.city;
+      if (c) for (let n = 0; n < this.segs.length; n++) {
+        const [ns, mid, l0, id] = this.segs[n];
+        for (let sd = -1; sd <= 1; sd += 2) for (let ln = 0; ln < 2; ln++) {
+          const dir = ns ? -sd : sd, off = V * now + (ns ? 0 : 85), La = Math.min((l0 - 85) * dir, (l0 + 85) * dir) - off;
+          for (let cl = Math.floor(La / BS); cl * BS < La + BS; cl++) for (let sl = 0; sl < 3; sl++) { const h = ih(cl * 3 + sl, id * 8 + (ns ? 0 : 4) + ln * 2 + (dir > 0 ? 1 : 0), 11); if (h <= 0.45) continue; const Lp = cl * BS + 20 + sl * 15 + (h - 0.75) * 9; if (Lp < La || Lp >= La + BS) continue;
+            const l = (Lp + off) * dir, a = mid + sd * (3.3 + ln * 6.6); this._car(this.move, c.x + (ns ? a : l), 0.06, c.z + (ns ? l : a), ns ? (dir > 0 ? 0 : Math.PI) : dir * Math.PI / 2, h); }
+        }
+      }
+      for (let n = 0; n < this.near.length; n++) {
+        const A = this.near[n][0], B = this.near[n][1], len = B.run - A.run, dx = (B.x - A.x) / len, dz = (B.z - A.z) / len;
+        for (let sd = -1; sd <= 1; sd += 2) for (let ln = 0; ln < 2; ln++) { const off = (HWV - 4 * ln) * now, La = Math.min(A.run * sd, B.run * sd) - off;
+          for (let cl = Math.floor(La / HWC) - 1; cl * HWC < La + len + HWC; cl++) { const h = ih(cl, ln * 2 + (sd > 0 ? 1 : 0), 23); if (h <= 0.4) continue; const L = (cl + 0.5) * HWC + (h - 0.7) * 120; if (L < La || L >= La + len) continue; const t = (L + off) * sd - A.run, a = sd * (2.9 + ln * 5.4);
+            this._car(this.move, A.x + dx * t - dz * a, A.y + (B.y - A.y) * t / len + 0.02, A.z + dz * t + dx * a, Math.atan2(dx * sd, dz * sd), h); } }
+      }
+    }
+    // is a thing of this size in the picture? Leaves its squared distance in d2
+    _seen(x, y, z, r, far) { const e = this.eye, f = this.dir, dx = x - e.x, dy = y - e.y, dz = z - e.z; this.d2 = dx * dx + dy * dy + dz * dz; if (this.d2 > far * far) return false; const a = dx * f.x + dy * f.y + dz * f.z + r; return a > 0 && (this.d2 < r * r || this.d2 * this.cone < a * a); }
+    _car(set, x, y, z, yaw, h) { if (this._seen(x, y, z, 6, NEAR + 20)) this._put(set[(h * 37 % 1 > 0.68 ? 1 : 0) + (this.d2 > this.fine ? 2 : 0)], x, y, z, yaw, h); }
+    // called with the camera as it will be drawn: only what is in the picture is sent to the graphics card
+    view(camera) {
+      const w = this.w, cam = this.eye.setFromMatrixPosition(camera.matrixWorld); Street.phase.value = (((85 - V * w.now) % 170) + 170) % 170;
+      if (cam.y - Math.max(0, w.groundHeight(cam.x, cam.z)) > POSTS) { if (this.on) { this.on = false; this.all.forEach((m) => { m.visible = false; }); } return; }
+      this.on = true; if (Math.hypot(cam.x - this.at.x, cam.z - this.at.z) > 20) { this.at.copy(cam); let best = null; (w.streetPlans || []).forEach((c) => { if (Math.hypot(c.x - cam.x, c.z - cam.z) < c.r + POSTS + 300) best = c; }); this.city = best; this._still(cam); }
+      const p = camera.projectionMatrix.elements, tx = 1 / p[0], ty = 1 / p[5], wide = 1 / Math.sqrt(1 + tx * tx + ty * ty); camera.getWorldDirection(this.dir); this.cone = wide * wide * 0.97; this.fine = Math.pow(FINE * clamp(p[5] / 1.5, 1, 6), 2);
+      this.all.forEach((m) => { m.count = 0; }); const L = this.L, P = L.park, Q = L.post, S = L.sig;
+      for (let i = 0; i < P.length; i += 5) this._car(this.park, P[i], P[i + 1], P[i + 2], P[i + 3], P[i + 4]);
+      for (let i = 0; i < Q.length; i += 5) if (this._seen(Q[i], 4, Q[i + 2], 9, POSTS)) this._put(this.post, Q[i], Q[i + 1], Q[i + 2], Q[i + 3], -1);
+      for (let i = 0; i < S.length; i += 5) if (this._seen(S[i], 4, S[i + 2], 12, POSTS)) { const k = this._put(this.sig, S[i], S[i + 1], S[i + 2], S[i + 3], -1); if (k >= 0) this.sig.pa.array[k * 4] = S[i + 4]; }
+      this._traffic(w.now); this.all.forEach((m) => this._done(m));
+    }
+  }
+  Street.phase = { value: 0 }; G.Street = Street;
+})();
