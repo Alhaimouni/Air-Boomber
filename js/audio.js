@@ -131,8 +131,8 @@
       set(this.air.g.gain, s.roar[1] * th * 0.5);
       set(this.ab.g.gain, s.ab * st.ab * rearK * 1.9 * sup); set(this.crack.g.gain, (s.ab * st.ab * 0.75 + s.roar[1] * (civ ? 0.05 : 0.16) * Math.pow(rpm, 5)) * (st.cockpit ? 0.35 : 0.35 + 0.9 * rear) * sup);
       const v = clamp(st.V / 340, 0, 2.2);
-      set(this.wind.f.frequency, 300 + 900 * v); set(this.wind.g.gain, st.active ? Math.min(0.9, v * v * (st.cockpit ? 0.5 : 0.3)) : 0);
-      set(this.cabG.gain, st.active && st.cockpit ? (civ ? 0.3 : 0.16) * (0.35 + 0.65 * Math.max(rpm, v)) : 0, 0.15);
+      set(this.wind.f.frequency, 300 + 900 * v); set(this.wind.g.gain, st.active ? Math.min(0.5, v * v * (st.cockpit ? 0.3 : 0.18)) : 0);
+      set(this.cabG.gain, st.active && st.cockpit ? (civ ? 0.21 : 0.11) * (0.35 + 0.65 * Math.max(rpm, v)) : 0, 0.15);
       // transonic: strongest at Mach 1
       const tr = st.active ? Math.exp(-Math.pow((st.mach - 1.0) / 0.055, 2)) : 0;
       set(this.buffet.g.gain, tr * 0.9); set(this.buffetLfo.gain, tr * 0.5); set(this.hiss.g.gain, tr * 0.12);
@@ -140,7 +140,7 @@
       set(this.oscS.frequency, st.gearMove ? 210 : 330, 0.03);
       set(this.servo.g.gain, st.active ? (st.gearMove ? 0.05 : st.flapMove ? 0.026 : 0) * (st.cockpit ? 1 : 0.5) : 0, 0.05);
       const rn = clamp((st.rain || 0) / 60, 0, 1); set(this.rainN.f.frequency, st.cockpit ? 1500 : 3600); set(this.rainN.g.gain, st.active ? Math.sqrt(rn) * (0.05 + 0.13 * clamp(st.V / 150, 0, 1)) : 0, 0.4);
-      set(this.dragN.g.gain, st.active ? Math.min(0.7, (st.buffet || 0) * 1.1) : 0, 0.15);
+      set(this.dragN.g.gain, st.active ? Math.min(0.45, (st.buffet || 0) * 0.7) : 0, 0.15);
       this._wheels(st, dt, set, civ); this._flyby(st.by, st.active || st.foot, set);
       if (st.mach > 1.0 && this.boomArmed && st.active) { this.boomArmed = false; this.sonicBoom(); this.boomed = true; }
       if (st.mach < 0.94) this.boomArmed = true;
