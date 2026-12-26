@@ -504,6 +504,30 @@
   };
   B.rocket = stack(); B.rocketCore = stack('core'); B.rocketEmpty = stack('empty'); B.rocketBooster = stack('booster');
 
+  // The MAKS spaceplane and its tank, after the published size of the project: orbiter 19.3 m long, 12.5 m span; tank 32.1 m long, 6.4 m wide
+  B.maks = function (s) {
+    const { m, core } = begin(), b = paint(0xeceeef, 0.45), dk = std(0x1d1f22, 0.1, 0.75), gr = std(0x4a4d51, 0.2, 0.6);
+    const hull = skin([[-9.3, 0.05, -0.42, -0.58, -0.5], [-9.12, 0.5, -0.02, -0.92, -0.52], [-8.6, 0.98, 0.36, -1.2, -0.6], [-7.7, 1.36, 0.78, -1.36, -0.66], [-6.8, 1.55, 1.24, -1.42, -0.7], [-5.8, 1.66, 1.74, -1.45, -0.72], [-4.6, 1.74, 1.98, -1.46, -0.74], [-2, 1.84, 2.02, -1.46, -0.76], [4, 1.98, 2.02, -1.46, -0.76], [7, 2.02, 1.86, -1.36, -0.7], [8.3, 1.95, 1.66, -1.2, -0.6]].map((r) => r.concat([2.2, 3.4])), b, { seg: 48 }); core.add(hull);
+    core.add(patch(hull, -9.28, -8.75, 0, 360, gr, { lift: 0.008, na: 40, nz: 8 })); core.add(at(box(3.3, 2.3, 0.06, dk), 0, 0.2, 8.31));
+    K.panes(core, hull, [-8.4, -5.0], [{ f: [[0.05, 0.98], [0.66, 0.94], [0.56, 1.44], [0.05, 1.5]] }, { f: [[0.75, 0.92], [1.14, 0.8], [0.95, 1.26], [0.65, 1.41]] }], { seal: 0.04 });
+    const W = [[1.7, -1.6], [6.25, 5.5], [6.25, 7.5], [1.7, 7.7]], pl = PL(0, -0.98, 0, 0.14);
+    ctl(m, 1, W, 0.52, b, [TE(1.05, [[0.06, 0.95, 'elevon', 0.4]])], pl, true); both(m, at(K.wing([[1.0, -7.4], [1.75, -5.0], [2.25, -1.2], [2.25, 2.0], [1.0, 2.0]], 0.42, b), 0, -0.98, 0));
+    const Fp = [[3.4, 0.0], [7.0, 4.5], [9.1, 4.5], [8.5, 0.0]], fl = PL(0, 1.65, 0); ctl(m, 0, Fp, 0.5, b, [{ e: 2, c: 1.1, segs: [[0.1, 0.95, 'rudb', 0.35]] }], fl, false);
+    both(m, skin([[4.6, 0.05, 1.5, 1.3], [5.4, 0.42, 1.95, 0.95], [7.6, 0.5, 1.95, 0.8], [8.9, 0.42, 1.8, 0.9]], b, { x: 1.25, seg: 22 })); both(m, at(fus([[-0.2, 0.12], [0.1, 0.18], [0.5, 0.32]], 1, 1, M.nozzle, 20), 1.25, 1.36, 8.9));
+    both(m, at(fus([[-0.9, 0.24], [-0.4, 0.3], [0.0, 0.52], [0.6, 0.74], [1.0, 0.82]], 1, 1, M.nozzle, 30), 0.92, 0.1, 8.75)); both(m, at(fus([[0.98, 0.79], [0.3, 0.55], [-0.4, 0.1]], 1, 1, M.hole, 30), 0.92, 0.1, 8.75));
+    if (K.full) { [-3.6, 3.6].forEach((z) => core.add(patch(hull, z, z + 0.05, 18, 162, dk, { lift: 0.008, nz: 1, na: 40 }))); core.add(patch(hull, -3.6, 3.6, 89.2, 90.8, dk, { lift: 0.008, na: 1 })); markBody(m, hull, 0.2, 22, 3.4, 26, decal('text', 'MAKS', '#23282e')); }
+    m.userData.engines = [[0.92, 0.1, 9.7], [-0.92, 0.1, 9.7]]; K.flames(m, m.userData.engines, 0.85, 19, 1, 1, true);
+    return { m, gear: { nz: -6.3, mz: 3.9, tr: 2.15, r: 0.42, twin: true, main: 'in', nose: 'aft' } };
+  };
+  B.maksTank = function () {
+    const { m, core } = begin(), or = std(0xb8622e, 0.03, 0.82), wh = std(0xdfe0de, 0.1, 0.55), dk = std(0x2a2c30, 0.4, 0.5);
+    core.add(skin([[-16, 0.06], [-15.6, 0.75], [-14.4, 1.65], [-12.2, 2.6], [-9.2, 3.12], [-6, 3.2], [11.6, 3.2], [13.6, 2.9], [15.2, 1.9], [16, 0.3]].map((q) => [q[0], q[1], q[1], -q[1], 0]), or, { n: 2, seg: 56, sub: 4 }));
+    [[3.0, 0.9], [9.4, 0.5]].forEach((q) => core.add(at(cyl(3.225, 3.225, q[1], wh, true), 0, 0, q[0]))); if (K.full) [-6, -1.5, 6.2, 11.4].forEach((z) => core.add(at(cyl(3.212, 3.212, 0.07, dk, true), 0, 0, z))); core.add(at(box(0.34, 0.3, 17, wh), 1.55, 2.86, 2.4)); // cable duct
+    core.add(limb(new V3(0, 3.0, 0.2), new V3(0, 3.75, 0.9), 0.16, dk)); [-1, 1].forEach((k) => { core.add(limb(new V3(k * 1.3, 2.75, 10.2), new V3(k * 1.2, 3.75, 11), 0.18, dk)); core.add(limb(new V3(k * 1.9, 2.5, 11.2), new V3(k * 1.2, 3.75, 11), 0.13, dk));
+      core.add(limb(new V3(k * 1.9, -2.5, -7.4), new V3(k * 2.4, -4.6, -7.4), 0.2, dk)); core.add(limb(new V3(k * 2.1, -2.35, 6.4), new V3(k * 2.4, -4.4, 6.4), 0.2, dk)); }); // to the orbiter above and the carrier below
+    return { m };
+  };
+
   // the Moon lander: gold tanks below, the white cabin on top, four legs that fold out. Its feet stand 4.6 m below the middle
   B.lander = function (s) {
     const { m, core } = begin(), gold = std(0xd39a35, 0.4, 0.38), gold2 = std(0xa86f22, 0.4, 0.45), wh = paint(0xe9eae6, 0.45), gr = std(0x9a9ea3, 0.35, 0.45), dk = std(0x26282c, 0.3, 0.55);

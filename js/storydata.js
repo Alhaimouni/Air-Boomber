@@ -183,7 +183,7 @@
       ['high', 'Thin air', 1, 30000, 'Climb above 14,000 m.'],
       ['storm', 'Storm chaser', 20, 50000, 'Spend 20 seconds in all inside a thundercloud.'],
       ['subs', 'Hunter', 2, 80000, 'Sink 2 enemy submarines.'],
-      ['space', 'Out of this world', 1, 100000, 'Take the Moon rocket above 100 km.']
+      ['space', 'Out of this world', 1, 100000, 'Take the Moon rocket or the spaceplane above 100 km.']
     ]
   };
 })();

@@ -180,7 +180,7 @@
       x.fillStyle = 'rgba(8,12,16,0.4)'; x.fillRect(bx, cy - 36, w, 51); x.fillStyle = GREEN; x.strokeRect(bx, cy - 15, w, 30); x.textAlign = 'center'; x.font = 'bold 20px Consolas, monospace'; x.fillText(val, bx + w / 2, cy + 1);
       x.font = 'bold 13px Consolas, monospace'; x.fillText(unit, bx + w / 2, cy - 26);
     };
-    box(W / 2 - off - w, String(Math.round(rk ? f.V : U.spd(f.ias))), 'SPD ' + (rk ? 'm/s' : U.spdU));
+    box(W / 2 - off - w, String(Math.round(rk ? f.V : U.spd(g.spec.space && f.pos.y > 14000 ? f.V : f.ias))), 'SPD ' + (rk ? 'm/s' : U.spdU));
     box(W / 2 + off, high ? (f.pos.y / 1000).toFixed(1) : String(U.alt(f.pos.y)), 'ALT ' + (high ? 'km' : U.altU));
   }
   // incoming missiles: an arrow towards each one, with its distance
@@ -223,7 +223,7 @@
     // From outside the aircraft the picture stays clean: speed and height in a box on each side, the map, the aircraft's controls,
     // the bomb aim point and incoming missiles. Flight lines and target markers are read in the cockpit view (V).
     if (g.view !== 1) {
-      sideBoxes(g, x, W, H, f); systems(g, x, W, H, f); x.font = '13px Consolas, monospace'; mapOverlay(g, x, H, f, yaw); outsideAim(g, x, W, H);
+      sideBoxes(g, x, W, H, f); if (!g.spec.space || f.mode === 'glide') systems(g, x, W, H, f); x.font = '13px Consolas, monospace'; if (f.pos.y < 20000) mapOverlay(g, x, H, f, yaw); outsideAim(g, x, W, H); if (g.spec.carry || g.spec.space) G.Maks.hud(x, W, H);
       if (!g.missiles.length) return;
       if (performance.now() % 500 < 300) { x.textAlign = 'center'; x.font = 'bold 22px Consolas, monospace'; x.fillStyle = RED; x.fillText(MISSILE, W / 2, H * 0.26); x.font = '13px Consolas, monospace'; }
       missileArrows(g, x, W, H); return;
@@ -334,6 +334,7 @@
       x.strokeStyle = GREEN; x.fillStyle = GREEN; x.lineWidth = 1.6; x.font = '13px Consolas, monospace';
     }
     if (!real) mapOverlay(g, x, H, f, yaw);
+    if (g.spec.carry || g.spec.space) G.Maks.hud(x, W, H, true);
     x.shadowBlur = 0;
   };
 })();
