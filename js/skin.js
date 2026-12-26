@@ -61,9 +61,9 @@
     b1: { how: 'cloud', c: [0x5d646b, 0x4f565d], k: 0.02, soft: 0.08, at: 0.55, under: 0x5d646b, line: -0.5 }
   };
   const S3 = (h) => new T.Color(h);
-  // o: { kind: 'paint' | 'trim' | 'heat', metric: uv runs in metres along the skin, sch, dirt, ex: exhausts [|x|, y, z, r] }
+  // o: { kind: 'paint' | 'trim' | 'heat' | 'petal' | 'liner' | 'band' (exhaust.js), nz: how the nozzle stands, metric: uv runs in metres along the skin, sch, dirt, ex: exhausts [|x|, y, z, r] }
   K.coat = function (mat, o) {
-    const u = { tNz: { value: noise() }, uSc: { value: [S3(0), S3(0), S3(0), S3(0)] }, uSp: { value: new T.Vector4(0.05, 0.03, 0.5, -0.3) }, uEx: { value: [new T.Vector4(0, 0, 1e4, 1), new T.Vector4(0, 0, 1e4, 1)] }, uDt: { value: o.dirt == null ? 1 : o.dirt } }, s = o.sch, paint = o.kind === 'paint';
+    const u = { tNz: { value: noise() }, uSc: { value: [S3(0), S3(0), S3(0), S3(0)] }, uSp: { value: new T.Vector4(0.05, 0.03, 0.5, -0.3) }, uEx: { value: [new T.Vector4(0, 0, 1e4, 1), new T.Vector4(0, 0, 1e4, 1)] }, uDt: { value: o.dirt == null ? 1 : o.dirt }, uNz: o.nz || { value: new T.Vector4(0, 1, 0, 0) } }, s = o.sch, paint = o.kind === 'paint';
     if (s) { s.c.forEach((h, i) => u.uSc.value[i].set(h)); u.uSc.value[3].set(s.under); u.uSp.value.set(s.k || 0.05, s.soft || 0.03, s.at || 0.5, s.line); } (o.ex || []).forEach((e, i) => { if (i < 2) u.uEx.value[i].set(e[0], e[1], e[2], e[3]); });
     const soot = paint && o.ex && o.ex.length ? o.ex.length > 1 ? 2 : 1 : 0, cloud = (q) => `texture2D(tNz, ${q}).r`;
     const pat = !s ? '' : `vec2 sp = vSkn.xz * uSp.x + vec2(vSkn.y * uSp.x * 0.8, 0.37); vec3 sc;
@@ -73,8 +73,12 @@
       float dn = 1.0 - smoothstep(uSp.w - 0.07, uSp.w + 0.07, vSup + (nA.g - 0.5) * 0.16); diffuseColor.rgb *= mix(sc, uSc[3], dn);`;
     mat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, u);
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 skn; attribute float sup; varying vec4 vSkn; varying float vSup;${o.metric ? ' varying vec2 vSk;' : ''}`).replace('#include <uv_vertex>', `#include <uv_vertex>\nvSkn = skn; vSup = sup;${o.metric ? ' vSk = uv;' : ''}`);
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec4 vSkn; varying float vSup; uniform sampler2D tNz; uniform vec3 uSc[4]; uniform vec4 uSp; uniform vec4 uEx[2]; uniform float uDt; float kRough = 0.0;${o.metric ? ' varying vec2 vSk;' : ''}`)
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 skn; attribute float sup; varying vec4 vSkn; varying float vSup;${o.metric ? ' varying vec2 vSk;' : ''}`).replace('#include <uv_vertex>', `#include <uv_vertex>\nvSkn = skn; vSup = sup;${o.metric ? ' vSk = uv;' : ''}`)
+      // the petals swing on their hinges: every ring of the nozzle moves in or out from the engine's own axis
+      if (o.kind === 'petal' && o.n || o.kind === 'liner' && o.n) sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform vec4 uNz; uniform vec4 uEx[2];').replace('#include <begin_vertex>', `#include <begin_vertex>
+        { float sx = skn.x < 0.0 ? -1.0 : 1.0; vec2 d0 = vec2(skn.x - sx * uEx[0].x, skn.y - uEx[0].y), d1 = vec2(skn.x - sx * uEx[1].x, skn.y - uEx[1].y); if (uEx[1].z < 9e3 && dot(d1, d1) < dot(d0, d0)) d0 = d1;
+          transformed.xy += d0 * uNz.z * clamp((skn.z - uNz.x) / (uNz.y - uNz.x), 0.0, 1.2); }`);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec4 vSkn; varying float vSup; uniform sampler2D tNz; uniform vec3 uSc[4]; uniform vec4 uSp; uniform vec4 uEx[2]; uniform float uDt; uniform vec4 uNz; float kRough = 0.0; vec3 gGlow = vec3(0.0);${o.metric ? ' varying vec2 vSk;' : ''}`)
         .replace('#include <map_fragment>', '#include <map_fragment>\n' + (paint ? `
           vec4 nA = texture2D(tNz, vSkn.zx * 0.061 + vSkn.y * 0.047); ${pat}
           vec4 nB = texture2D(tNz, ${o.metric ? 'vec2(vSk.x * 0.83, vSk.y * 0.052)' : 'vec2((vSkn.x + vSkn.y) * 0.83, vSkn.z * 0.052)'}); // drawn out along the airflow
@@ -82,9 +86,28 @@
           float grime = smoothstep(0.5, 0.92, nB.a) * (0.2 + 0.5 * smoothstep(0.2, -0.6, vSup)) * uDt; kRough = (nA.a - 0.5) * 0.2 + grime * 0.12;
           diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.55, 0.51, 0.46), grime);
           ${[0, 1].slice(0, soot).map((i) => `{ vec4 e = uEx[${i}]; float d = length(vec2(abs(vSkn.x) - e.x, vSkn.y - e.y)); float q = smoothstep(e.z - 3.4 * e.w, e.z - 0.2 * e.w, vSkn.z) * exp(-max(0.0, d - e.w) / (e.w * 0.5)) * (0.45 + 0.55 * nB.g); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.045, 0.04, 0.036), q * 0.62); kRough += q * 0.2; }`).join('')}`
+          : o.kind === 'petal' || o.kind === 'liner' || o.kind === 'band' ? `
+          vec2 qa = vec2(abs(vSkn.x), vSkn.y), q0 = qa - uEx[0].xy, q1 = qa - uEx[1].xy; vec2 qd = uEx[1].z < 9e3 && dot(q1, q1) < dot(q0, q0) ? q1 : q0;
+          float an = atan(qd.y, qd.x) / 6.2831853 + 0.5, zt = (vSkn.z - uNz.x) / (uNz.y - uNz.x), pn = ${o.n ? `an * ${(o.n).toFixed(1)}` : 'vSkn.x * 1.35'}, id = floor(pn), h1 = fract(sin(id * 12.99 + sign(vSkn.x) * 3.1) * 437.58), h2 = fract(h1 * 57.3), px = fwidth(zt) * 1.2;
+          vec4 nB = texture2D(tNz, vec2(${o.n ? 'an * 4.0' : 'vSkn.x * 0.9'} + h1, vSkn.z * 0.16)), nA = texture2D(tNz, vec2(${o.n ? 'an * 2.0' : 'vSkn.x * 0.4'}, vSkn.z * 0.4 + h2));
+          ${o.kind === 'liner' ? `
+          float deep = clamp(-zt, 0.0, 1.0), soot = smoothstep(0.35, 0.8, nB.r) * 0.55 + smoothstep(0.75, 1.02, zt) * 0.35;
+          diffuseColor.rgb *= (0.86 + 0.24 * h1) * mix(vec3(1.0), vec3(0.62, 0.52, 0.43), deep); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.075, 0.066, 0.058), soot * 0.72);
+          { float cz = zt - 0.47; diffuseColor.rgb *= 1.0 - 0.55 * smoothstep(0.02 + px, 0.01, abs(cz)); } // the hinges at the throat
+          ${o.holes ? 'vec2 hv = vec2(' + (o.n ? 'pn * 7.0' : 'vSkn.x * 42.0') + ', vSkn.z * 38.0); vec2 hw = fwidth(hv); hv.x += step(0.5, fract(hv.y * 0.5)) * 0.5; float hd = length(fract(hv) - 0.5); diffuseColor.rgb *= 1.0 - 0.6 * smoothstep(0.26, 0.16, hd) * (1.0 - smoothstep(0.25, 0.7, max(hw.x, hw.y)));' : ''}
+          gGlow = vec3(1.0, 0.30, 0.055) * uNz.w * (0.25 + 1.6 * smoothstep(0.9, -0.3, zt)) * (0.7 + 0.5 * nA.r); kRough = (nB.g - 0.5) * 0.2;`
+          : o.kind === 'band' ? 'diffuseColor.rgb *= 0.72 + 0.5 * nB.r; diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.85, 0.68, 0.5), nA.g * 0.6); { float bn = an * 48.0; float bd = length(vec2(fract(bn) - 0.5, (zt + 0.06) * 22.0)); diffuseColor.rgb *= 1.0 - 0.45 * smoothstep(0.24, 0.12, bd) * (1.0 - smoothstep(0.3, 0.8, fwidth(bn))); } kRough = (nB.b - 0.5) * 0.35;'
+          : `
+          float ht = ${(o.heat || 0).toFixed(2)}; vec3 bs = diffuseColor.rgb * (0.80 + 0.36 * h1 + 0.22 * (nB.r - 0.5));
+          // tempering colours: straw, then purple and blue, in uneven belts across the hot half; each petal has its own
+          float tb = zt * 1.15 + (h2 - 0.5) * 0.28 + (nA.r - 0.5) * 0.45; vec3 tc = mix(vec3(1.0), vec3(1.04, 0.99, 0.90), smoothstep(0.12, 0.42, tb)); tc = mix(tc, vec3(0.90, 0.80, 0.82), smoothstep(0.46, 0.62, tb)); tc = mix(tc, vec3(0.78, 0.87, 0.98), smoothstep(0.62, 0.80, tb)); tc = mix(tc, vec3(0.84, 0.82, 0.79), smoothstep(0.84, 1.0, tb));
+          bs *= mix(vec3(1.0), tc, ht); bs = mix(bs, vec3(0.06, 0.054, 0.05), smoothstep(0.62, 1.02, zt + (nB.b - 0.5) * 0.3) * 0.62 + smoothstep(0.55, 0.9, nB.g) * 0.2);
+          { float a1 = smoothstep(0.014 + px, 0.006, abs(zt - 0.13)), a2 = smoothstep(0.012 + px, 0.005, abs(zt - 0.56)); bs *= 1.0 - 0.5 * max(a1, a2 * ${o.tile ? '1.0' : '0.75'}); } ${o.tile && o.n ? 'bs *= 1.0 - 0.4 * smoothstep(0.012 + px, 0.005, abs(zt - 0.34 - 0.10 * abs(fract(pn) - 0.5)));' : ''}
+          diffuseColor.rgb = bs; kRough = (nB.b - 0.5) * 0.34 + smoothstep(0.6, 1.0, zt) * 0.16;`}`
           : o.kind === 'heat' ? `
           vec4 nB = texture2D(tNz, ${o.flat ? 'vec2(vSkn.x * 0.9, vSkn.z * 0.06)' : 'vec2(atan(vSkn.y - uEx[0].y, abs(vSkn.x) - uEx[0].x) * 1.7, vSkn.z * 0.09)'}), nA = texture2D(tNz, vSkn.zx * 0.31);
           diffuseColor.rgb = mix(mix(vec3(0.22, 0.20, 0.185), vec3(0.40, 0.40, 0.41), nB.r), mix(vec3(0.27, 0.20, 0.14), vec3(0.19, 0.21, 0.28), nA.g), smoothstep(0.35, 0.75, nB.b) * ${o.flat ? '0.25' : '0.7'}); kRough = (nB.g - 0.5) * 0.3;` : ''))
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += gGlow;')
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + kRough, 0.05, 1.0);')
         // the picture of the sky is dark below the horizon; what is really down there is sunlit land. Bellies and leaning fins get the light it throws back
         .replace('#include <aomap_fragment>', `#include <aomap_fragment>
@@ -98,7 +121,7 @@
             reflectedLight.indirectDiffuse *= kA; reflectedLight.indirectSpecular *= kA * kA;
             reflectedLight.directSpecular *= smoothstep(0.0, 0.45, kA); }`);
     };
-    const key = ['coat', o.kind, o.metric ? 1 : 0, o.flat ? 1 : 0, s ? s.how : '', soot].join('|'); mat.customProgramCacheKey = () => key; return mat;
+    const key = ['coat', o.kind, o.metric ? 1 : 0, o.flat ? 1 : 0, s ? s.how : '', soot, o.n || 0, o.heat || 0, o.tile || 0, o.holes || 0].join('|'); mat.customProgramCacheKey = () => key; return mat;
   };
 
   // ---------- the soft shade: the airframe is looked at from all round into small depth pictures, and each vertex counts the views that see it

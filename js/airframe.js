@@ -1,4 +1,4 @@
-// Airframe kit: smooth lofted bodies, aerofoil wings, hollow intakes, petal nozzles, canopies, landing gear, stores and markings.
+// Airframe kit: smooth lofted bodies, aerofoil wings, hollow intakes, canopies, landing gear, stores and markings.
 // Nose points to -Z, up +Y, right wing +X. Units: metres. The aircraft themselves are in fleet.js.
 (function () {
   'use strict';
@@ -77,12 +77,14 @@
     const G2 = new T.BufferGeometry(); G2.setAttribute('position', new T.Float32BufferAttribute(P, 3)); G2.setAttribute('normal', new T.Float32BufferAttribute(Nn, 3)); G2.setAttribute('uv', new T.Float32BufferAttribute(U, 2)); G2.setIndex(I); G2.userData.k = o.unit ? 'u' : 'm'; return G2;
   }
   K.loft = { sec }; // the cross-section of a lofted body at a station
-  const skin = K.skin = (rows, mat, o) => { o = o || {}; const D = o.dense ? rows : dense(rows, o), ms = new T.Mesh(skinGeo(D, Object.assign({}, o, { dense: true })), mat); ms.userData.loft = { rows: D, o }; return ms; };
+  const skin = K.skin = (rows, mat, o) => { o = o || {};
+    if (!o.dense && !o.unit && !/a/.test(o.open || '')) { const q = rows[rows.length - 1], w = Math.min(q[1], (q[2] - q[3]) / 2); if (q[1] < 0.45 && w > 0.035) { const wl = q[4] != null ? q[4] : (q[2] + q[3]) / 2, e = (dz, k) => { const v = q.slice(); v[0] += dz * w; v[1] *= k; v[2] = wl + (q[2] - wl) * k; v[3] = wl + (q[3] - wl) * k; return v; }; rows = rows.concat([e(0.35, 0.86), e(0.62, 0.55), e(0.72, 0.12)]); } } // a tail end is rounded, never sawn off
+    const D = o.dense ? rows : dense(rows, o), ms = new T.Mesh(skinGeo(D, Object.assign({}, o, { dense: true })), mat); ms.userData.loft = { rows: D, o }; return ms; };
   // the part of a lofted body ahead of (side -1) or behind (side 1) a plane, closed at the cut
   K.clip = function (ms, z, side) {
     const L = ms.userData.loft, D = L.rows, keep = D.filter((q) => (side < 0 ? q[0] < z - 0.01 : q[0] > z + 0.01)); if (!keep.length) return null;
     if (keep.length < D.length) { const c = sec(D, z); if (side < 0) keep.push(c); else keep.unshift(c); } if (keep.length < 2) return null;
-    const o = Object.assign({}, L.o, { dense: true }); if (o.unit) o.unit = false; const r = new T.Mesh(skinGeo(keep, o), ms.material); r.position.copy(ms.position); r.rotation.copy(ms.rotation); r.userData.unit = L.o.unit; return r;
+    const o = Object.assign({}, L.o, { dense: true }); if (o.unit) o.unit = false; if (o.open) o.open = o.open.replace(side < 0 ? 'a' : 'f', ''); const r = new T.Mesh(skinGeo(keep, o), ms.material); r.position.copy(ms.position); r.rotation.copy(ms.rotation); r.userData.unit = L.o.unit; return r;
   };
   // a panel lying on a lofted body between z0..z1 and angles a0..a1 (degrees, 0 = right side, 90 = top, 270 = belly), lifted a few millimetres
   const patch = K.patch = function (body, z0, z1, a0, a1, mat, o) {
@@ -221,55 +223,6 @@
       const grp = new T.Group(); place(grp); const pv = new T.Group(); pv.position.z = zp; pv.add(new T.Mesh(g, mat)); grp.add(pv);
       regSurf(m, { kind, max, pivot: pv, axis: zi ? XA : YA, sgn: 1, side }); mirrored(m, grp, side);
     });
-  };
-
-  // ---------- engines
-  // variable exhaust nozzles built from overlapping petals: they close down at military power and open again in afterburner
-  function petals(r1, r2, len, n, saw) { // saw: how far the petals run out to a point
-    const pos = [], uv = [], idx = [], prof = [[0, r1], [len * 0.28, r1 * 1.0], [len * 0.62, r1 * 0.96 + r2 * 0.02], [len, r2]], C = n * 4;
-    prof.forEach((p, i) => { for (let k = 0; k <= C; k++) { const q = k % 4, a = (Math.floor(k / 4) + (saw ? [0, 0.46, 0.92, 0.96] : [0, 0.8, 0.86, 0.94])[q]) / n * Math.PI * 2, d = i === 0 ? 0 : (q >= (saw ? 3 : 2) ? 0.035 * r1 : 0); pos.push(Math.cos(a) * (p[1] - d), Math.sin(a) * (p[1] - d), p[0] + (saw && i === 3 && q === 1 ? saw : 0)); uv.push(a * p[1], p[0]); } });
-    for (let i = 0; i < prof.length - 1; i++) for (let k = 0; k < C; k++) { const a = i * (C + 1) + k, b = a + 1, c = a + C + 1, d = c + 1; idx.push(a, b, c, b, d, c); }
-    return quads(pos, uv, idx, 'm');
-  }
-  K.nozzle = function (m, r1, r2, len, x, y, z, twin, saw) {
-    const ud = m.userData; ud.soot = r1; if (!ud.abMat) { ud.abMat = new T.MeshStandardMaterial({ color: 0x1a1512, roughness: 0.9, metalness: 0.2, emissive: 0xff7a30, emissiveIntensity: 0, side: T.DoubleSide }); ud.abMat.userData.noPaint = true; }
-    (twin ? [1, -1] : [1]).forEach((sd) => {
-      const nz = new T.Group(); nz.position.set(x * sd, y, z);
-      if (!K.full) { nz.add(K.cyl(r1, r2, len, M.nozzle, true)); const c = new T.Mesh(new T.CircleGeometry(r1 * 0.95, 14), M.hole); c.position.z = -len * 0.2; nz.add(c); m.add(nz); return; }
-      const g = petals(r1, r2, len, 15, saw); g.translate(0, 0, -len / 2); nz.add(new T.Mesh(g, M.nozzle));
-      nz.add(at(fus([[-len * 0.9, r1 * 0.9], [-len * 0.15, r2 * 0.72], [len * 0.12, r2 * 0.74], [len / 2 - 0.01, r2 * 0.97]], 1, 1, M.burn, 30), 0, 0, 0));
-      const f = new T.Mesh(new T.CircleGeometry(r1 * 0.92, 28), ud.abMat); f.position.z = -len * 0.88; nz.add(f);
-      nz.add(at(fus([[-len * 0.88, r1 * 0.34], [-len * 0.6, r1 * 0.26], [-len * 0.4, 0]], 1, 1, M.burn, 14), 0, 0, 0));
-      for (let i = 0; i < 3; i++) nz.add(at(new T.Mesh(new T.TorusGeometry(r1 * (0.42 + i * 0.18), 0.012, 4, 26), M.nozzle), 0, 0, -len * 0.88 + 0.006));
-      m.add(nz); (ud.nozzles || (ud.nozzles = [])).push(nz);
-    });
-  };
-
-  // afterburner plume: a soft shell whose brightness follows the path through it, with standing shock diamonds
-  const FV = `#include <common>
-    #include <logdepthbuf_pars_vertex>
-    varying vec3 vN; varying vec3 vV; varying float vZ; varying float vA;
-    void main(){ vZ = uv.y; vA = uv.x; vec4 mv = modelViewMatrix * vec4(position, 1.0); vV = -mv.xyz; vN = normalMatrix * normal; gl_Position = projectionMatrix * mv;
-      #include <logdepthbuf_vertex>
-    }`;
-  const FF = `#include <common>
-    #include <logdepthbuf_pars_fragment>
-    uniform float t; uniform float core; varying vec3 vN; varying vec3 vV; varying float vZ; varying float vA;
-    float h(float n){ return fract(sin(n) * 43758.5453); } float ns(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); float n = i.x + i.y * 57.0; return mix(mix(h(n), h(n + 1.0), f.x), mix(h(n + 57.0), h(n + 58.0), f.x), f.y); }
-    void main(){
-      #include <logdepthbuf_fragment>
-      float e = abs(dot(normalize(vN), normalize(vV))), s = smoothstep(0.0, 0.85, e); s *= s;
-      float n = ns(vec2(vA * 9.0, vZ * 7.0 - t * 14.0)) * 0.6 + ns(vec2(vA * 21.0, vZ * 19.0 - t * 26.0)) * 0.4;
-      float fade = pow(1.0 - vZ, core > 0.5 ? 1.2 : 1.7) * smoothstep(0.0, 0.03, vZ);
-      float d = pow(0.5 + 0.5 * cos(vZ * 44.0 * (1.0 + vZ * 0.5)), 5.0) * (1.0 - smoothstep(0.1, 0.75, vZ));
-      vec3 c = core > 0.5 ? mix(vec3(0.55, 0.62, 1.5), vec3(1.7, 0.75, 0.3), smoothstep(0.0, 0.6, vZ)) * 1.6 + vec3(2.6, 2.0, 1.5) * d : mix(vec3(0.62, 0.42, 1.0), vec3(1.5, 0.5, 0.14), smoothstep(0.05, 0.5, vZ));
-      gl_FragColor = vec4(c * s * fade * (0.55 + 0.75 * n) * (core > 0.5 ? 0.8 : 0.5), 1.0); }`;
-  const flameU = K.flameT = { value: 0 }; const flameM = [0, 1].map((k) => new T.ShaderMaterial({ uniforms: { t: flameU, core: { value: k } }, vertexShader: FV, fragmentShader: FF, transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, toneMapped: false }));
-  K.flames = function (model, engines, r, len) {
-    const flames = [], shell = (k, L) => { const p = [], uv = [], ix = [], N = 14, C = 20; for (let i = 0; i <= N; i++) { const z = i / N, rr = r * k * (1 + 0.28 * Math.sin(Math.min(1, z * 3) * Math.PI) * 0.5) * Math.pow(1 - z, 0.55); for (let j = 0; j <= C; j++) { const a = j / C * Math.PI * 2; p.push(Math.cos(a) * rr, Math.sin(a) * rr, z * L); uv.push(j / C, z); } } for (let i = 0; i < N; i++) for (let j = 0; j < C; j++) { const a = i * (C + 1) + j, b = a + 1, c = a + C + 1, d = c + 1; ix.push(a, b, c, b, d, c); } return quads(p, uv, ix); };
-    const g0 = shell(0.92, len), g1 = shell(0.55, len * 0.72);
-    engines.forEach((e) => { const grp = new T.Group(); grp.position.set(e[0], e[1], e[2] - 0.35 * r); const a = new T.Mesh(g0, flameM[0]), b = new T.Mesh(g1, flameM[1]); a.renderOrder = b.renderOrder = 3; grp.add(a, b); grp.visible = false; model.add(grp); flames.push(grp); });
-    model.userData.flames = flames;
   };
 
   // ---------- canopy: a glass blister with its metal frame, over a dark cabin

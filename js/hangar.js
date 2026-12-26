@@ -216,7 +216,7 @@
 
   // ---------- wing test
   const NAMES = { flap: 'Flap', flaperon: 'Flaperon', ail: 'Aileron', ailbU: 'Aileron and air brake', ailbL: 'Aileron and air brake', splitU: 'Split rudder', splitL: 'Split rudder', elevon: 'Elevon', elev: 'Tailplane', elevTE: 'Elevator', canard: 'Canard', rud: 'Rudder', rudb: 'Rudder', lef: 'Leading-edge flap', slat: 'Slat', spoiler: 'Spoiler', spoilr: 'Spoiler', brake: 'Air brake', sweep: 'Swing wing' };
-  const CTRL = { flap: 'flaps', flaperon: 'flaps', lef: 'flaps', slat: 'flaps', ail: 'roll', ailbU: 'roll', ailbL: 'roll', elev: 'pitch', elevTE: 'pitch', canard: 'pitch', elevon: 'pitch', rud: 'yaw', rudb: 'yaw', splitU: 'brake', splitL: 'brake', spoiler: 'brake', spoilr: 'brake', brake: 'brake', sweep: 'sweep' };
+  const CTRL = { flap: 'flaps', flaperon: 'flaps', lef: 'flaps', slat: 'flaps', ail: 'roll', ailbU: 'roll', ailbL: 'roll', elev: 'pitch', elevTE: 'pitch', canard: 'pitch', tvc: 'pitch', elevon: 'pitch', rud: 'yaw', rudb: 'yaw', splitU: 'brake', splitL: 'brake', spoiler: 'brake', spoilr: 'brake', brake: 'brake', sweep: 'sweep' };
   // name, lowest value, speed in full travels a second, the two ends of the slider
   const DEF = { sweep: ['Wing sweep', 0, 0.16, 'Spread', 'Swept'], flaps: ['Flaps', 0, 0.45, 'Up', 'Full'], roll: ['Ailerons (roll)', -1, 1.9, 'Left', 'Right'], pitch: ['Elevators (pitch)', -1, 1.9, 'Nose down', 'Nose up'], yaw: ['Rudder (yaw)', -1, 1.9, 'Left', 'Right'], brake: ['Air brakes', 0, 1.1, 'Closed', 'Open'] };
   const KEYS = ['sweep', 'flaps', 'roll', 'pitch', 'yaw', 'brake'], ray = new T.Raycaster(), p2 = new T.Vector2(), va = new V3(), vb = new V3(), qa = new T.Quaternion();
