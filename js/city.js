@@ -1,4 +1,4 @@
-// Procedural city: many architectural styles, landmarks, districts, SAM sites.
+// Procedural city: many architectural styles, landmarks, districts.
 (function () {
   'use strict';
   const T = THREE, GB = G.GB, C = G.C, clamp = G.clamp;
@@ -357,19 +357,8 @@
     }
   };
 
-  function samSite(world, x, z, city) {
-    const gb = new GB(), g1 = C(0x4f5b3c), g2 = C(0x3c4630);
-    gb.cyl(0, 0, 0, 26, 0.5, 20, C(0x8a877c));
-    gb.box(0, 0.5, 0, 9, 3, 13, g1);
-    const tube = new T.BoxGeometry(1.6, 1.6, 11);
-    for (let i = 0; i < 4; i++) gb.add(tube, (i - 1.5) * 2, 7, 0.5, 1, 1, 1, g2, 0.75, 0, 0);
-    gb.box(15, 0.5, 9, 6, 4, 6, g1); gb.cyl(15, 4.5, 9, 0.6, 5, 6, g2);
-    gb.add(new T.BoxGeometry(7, 4.5, 0.6), 15, 11.5, 9, 1, 1, 1, g2, -0.3, 0.6, 0);
-    gb.box(-14, 0.5, -8, 5, 3.4, 9, g1);
-    const b = world.addBuilding(gb, x, 0, z, { name: 'SAM site', kind: 'sam', hp: 1.3, value: 60000 });
-    const site = { x, z, y: 9, alive: true, cool: 6 + Math.random() * 6, b, city: city || G.CITIES[0].name };
-    b.sam = site; world.sams.push(site);
-  }
+  // air defence batteries (js/airdef.js) on open ground round a city: the first n are manned from the start, the rest is kept free for missions
+  function samRing(world, c, n) { const D = world.airdef, l = D.find(c, 10, c.main ? 0.4 : c.seed), k = Math.max(1, Math.floor(l.length / n)); for (let i = 0; i < n && i * k < l.length; i++) D.add(l[i * k][0], l[i * k][1], c.name); }
 
   // ---------- regional styles: palettes and which building types each city uses
   const BASE = { GLASS, STONE, CONC, BRICK, ROOF, PAINT, low: lowKeys, mid: midKeys, tower: towerKeys, lawn: 0x5a6c40, walk: 0x73726c, park: 0x4a6236, trees: true };
@@ -889,7 +878,7 @@
     }
     (EXTRAS[c.name] || []).forEach((e) => landmarkAt(null, e, c.x + e.dx, c.z + e.dz, 0));
     const sm = new T.Mesh(slabs.build(), world.cityMat); sm.receiveShadow = true; group.add(sm); streets(group, c, here, res);
-    if (!c.town) for (let i = 0; i < 3; i++) { const a = c.seed + i * 2.094; const p = G.cityEdge(c, a, 380); samSite(world, p[0], p[1], c.name); }
+    if (!c.town) samRing(world, c, 3);
     world.curGroup = null;
   }
 
@@ -906,11 +895,7 @@
   }
 
   // add one more defence site to a city (used when a mission needs more targets)
-  G.addSam = function (world, city, x, z) {
-    const grp = world.cityGroups.find((q) => q.x === city.x && q.z === city.z);
-    world.curGroup = grp ? grp.group : null; samSite(world, x, z, city.name); world.curGroup = null;
-    return world.sams[world.sams.length - 1];
-  };
+  G.addSam = (world, city, x, z) => world.airdef.add(x, z, city.name);
 
   G.buildCity = function (world) {
     W = world; setStyle('temperate'); R = G.rng(2024);
@@ -940,7 +925,7 @@
       else resBlock(slabs, x, z);
     }
     const sm = new T.Mesh(slabs.build(), world.cityMat); sm.receiveShadow = true; group.add(sm); streets(group, main, here, res);
-    for (let i = 0; i < 6; i++) { const p = G.cityEdge(main, 0.4 + i * 1.047, 420); if (world.rawHeight(p[0], p[1]) > -0.3) samSite(world, p[0], p[1], main.name); }
+    samRing(world, main, 6);
     world.curGroup = null;
     G.CITIES.slice(1).forEach((c) => buildCityGeneric(world, c));
     palmIsland(world, 12500, 50200);
