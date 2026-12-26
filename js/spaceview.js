@@ -20,9 +20,27 @@
   function drop(p, off, push, spin) { const f = g.flight, m = p.model; m.visible = true; (m.userData.flames || []).forEach((q) => { q.visible = false; }); m.quaternion.copy(f.q); m.position.copy(off).applyQuaternion(f.q).add(f.pos); g.scene.add(m); debris.push({ m, v: push.clone().applyQuaternion(f.q).add(f.vel), w: spin, t: 0 }); }
   function clear() { debris.forEach((d) => g.scene.remove(d.m)); debris.length = 0; }
 
+  // Smoke of the launch. Only the two boosters make it: the core burns clean, so the trail ends where they drop off. It is laid evenly along
+  // the way the nozzles have come, so that it is one column and not a row of balls, and swells and thins out with height. On the pad it hits the ground and
+  // rolls out to both sides, as from a flame trench.
+  const puff = { on: false, acc: 0, pad: 0, last: [new V3(), new V3()], now: new V3() }, R = Math.random;
+  function launchSmoke(dt, f, fx, rho, engines) {
+    const air = Math.pow(Math.min(1, rho / 1.2), 0.35), s0 = 7 + f.V * 0.012, gap = s0 * 0.5 / clamp(fx.quality || 1, 0.6, 1.2), run = (f.V + 40) * dt / gap, sm = fx.smoke, down = f.agl < 130 ? smooth(130, 25, f.agl) : 0;
+    const from = puff.acc; puff.acc += run; const n = Math.floor(puff.acc); puff.acc -= n;
+    b.set(0, 0, 1).applyQuaternion(f.q);
+    if (f.mode !== 'count') for (let e = 0; e < 2; e++) { const en = engines[e + 1], p = puff.now.set(en[0], en[1], en[2] + 23).applyQuaternion(f.q).add(f.pos), l = puff.last[e]; if (!puff.on) l.copy(p);
+      for (let i = 0; i < Math.min(n, 16); i++) { const k = clamp((i + 1 - from) / Math.max(run, 1e-6), 0, 1), v = 42 + R() * 16, w = 3 + 4 * (1 - air), g = 0.86 + R() * 0.08; a.lerpVectors(l, p, k); const y = Math.max(a.y, 3); if (down > 0.6 && y < 6) continue;
+        sm.spawn(a.x + (R() - 0.5) * 1.5, y, a.z + (R() - 0.5) * 1.5, b.x * v + (R() - 0.5) * w * 2, down > 0 ? b.y * v * (1 - down) : b.y * v, b.z * v + (R() - 0.5) * w * 2, 15 + R() * 9, s0 * (0.85 + R() * 0.3), (38 + R() * 18) / air, g, g * 0.98, g * 0.95, 0.85 * smooth(0.02, 0.35, air), 1.5, -0.08); }
+      l.copy(p); }
+    puff.on = true; if (down <= 0) return;
+    puff.pad += dt * 70 * down * f.ab * clamp(fx.quality || 1, 0.5, 1.2); const gy = f.pos.y - f.agl - 37; // cloud at the foot of the tower
+    while (puff.pad > 1) { puff.pad--; const side = R() < 0.72, t = side ? (R() < 0.5 ? 0 : Math.PI) + (R() - 0.5) * 0.9 : R() * 6.283, sp = (side ? 42 + R() * 50 : 16 + R() * 20), g = 0.88 + R() * 0.08, hot = side && R() < 0.4 ? 1.1 : 0;
+      sm.spawn(f.pos.x + Math.cos(t) * 9, gy + 3 + R() * 4, f.pos.z + Math.sin(t) * 9, Math.cos(t) * sp, 1.5 + R() * 7, Math.sin(t) * sp, 16 + R() * 14, 11, 48 + R() * 34, g, g * 0.985, g * 0.96, 0.8, 0.75, -0.35, hot, 4); }
+  }
+
   const S = G.Space = {
     init(game, api) { g = game; msg = api.msg; earn = api.earn; fade = api.fade; restart = api.restart; },
-    start(s) { build(s); clear(); G.Moon.keep = [parts.empty.model, parts.b1.model, parts.b2.model]; g.flight.home.copy(G.Moon.lz); cam.fresh = true; cam.shift = null; big = 0; g.spaceDone = g.moonNear = g.moonLanded = false; },
+    start(s) { build(s); clear(); G.Moon.keep = [parts.empty.model, parts.b1.model, parts.b2.model]; g.flight.home.copy(G.Moon.lz); cam.fresh = true; cam.shift = null; big = 0; puff.on = false; puff.acc = puff.pad = 0; g.spaceDone = g.moonNear = g.moonLanded = false; },
     stop() { if (g && parts) clear(); if (g) G.Moon.off(); },
     key(code) { if (code !== 'KeyT' && code !== 'Space') return false; g.flight.assist(); return true; },
 
@@ -32,7 +50,7 @@
       else if (ev.type === 'tick') { tick = String(ev.n); big = 1; A.beep(660, 0.14, 0.2); }
       else if (ev.type === 'liftoff') {
         g.hasFlown = true; g.landing = false; big = 0; if (ev.hop) return; A.beep(1100, 0.5, 0.2); msg(moon ? 'Lift-off from the Moon' : 'LIFT-OFF', 'big');
-        if (!moon) { fx.shake = Math.max(fx.shake, 1); for (let i = 0; i < 40; i++) { const t = Math.random() * 6.283, sp = 20 + Math.random() * 50; fx.smoke.spawn(f.pos.x, f.pos.y - g.spec.gearH + 2, f.pos.z, Math.cos(t) * sp, 3 + Math.random() * 10, Math.sin(t) * sp, 9 + Math.random() * 8, 20, 110, 0.9, 0.9, 0.9, 0.7, 0.5, -0.3); } }
+        if (!moon) fx.shake = Math.max(fx.shake, 1);
       } else if (ev.type === 'stage') {
         A.clunk(); fx.shake = Math.max(fx.shake, 0.4);
         if (ev.part === 'boosters') { drop(parts.b1, a.set(6.2, 0, 0), b.set(13, 0, 2), new V3(0.05, 0.22, 0)); drop(parts.b2, a.set(-6.2, 0, 0), b.set(-13, 0, 2), new V3(-0.04, -0.22, 0)); swap(parts.core); msg('Boosters away', ''); }
@@ -60,14 +78,11 @@
     sync(dt) {
       const f = g.flight, fx = G.fx, rho = G.atmosphere(f.pos.y).rho, thin = 1 - Math.min(1, rho / 1.2), ud = g.model.userData;
       if (g.spec.id === 'lander') legs.forEach((l) => { l.rotation.y = (1 - smooth(0, 1, f.legs)) * 2.05; });
-      (ud.flames || []).forEach((q) => { const w = 1 + thin * thin * 0.9; q.scale.set(w, w, Math.max(0.05, f.ab * (1 + 0.025 * Math.sin(g.time * 23)) * (1 + 0.3 * thin))); });
+      (ud.flames || []).forEach((q, i) => { const w = 1 + thin * thin * 0.9, long = f.stage === 0 && i ? 1.9 : 1; q.scale.set(w, w, Math.max(0.05, long * f.ab * (1 + 0.025 * Math.sin(g.time * 23)) * (1 + 0.3 * thin))); });
       if (g.state !== 'fly') return;
       debris.forEach((d) => { const h = dt * (f.warp || 1); d.t += h; d.v.y -= 9.8 * h * (d.m.position.y < 1e5 ? 1 : 0.7); d.m.position.addScaledVector(d.v, h); q1.setFromAxisAngle(a.copy(d.w).normalize(), d.w.length() * h); d.m.quaternion.multiply(q1); if (d.t > 60 || d.m.position.y < 30) g.scene.remove(d.m); }); debris = debris.filter((d) => d.t <= 60 && d.m.position.y >= 30);
-      if (f.ab < 0.05) return;
-      if (rho > 0.002 && !f.lander) ud.engines.forEach((en) => {
-        a.set(en[0], en[1], en[2] + 20).applyQuaternion(f.q).add(f.pos); b.set(0, 0, 60).applyQuaternion(f.q).add(f.vel); fx.flame(a.x, a.y, a.z, 9, b.x * 0.4, b.y * 0.4, b.z * 0.4);
-        if (Math.random() < 0.8) fx.smoke.spawn(a.x, a.y, a.z, b.x * 0.15 + (Math.random() - 0.5) * 8, b.y * 0.15, b.z * 0.15 + (Math.random() - 0.5) * 8, 8 + Math.random() * 6, 12, 70, 0.92, 0.92, 0.92, Math.min(0.75, 0.2 + rho), 0.4, -0.2);
-      });
+      if (f.ab < 0.05 || f.onGround && f.mode !== 'count') { puff.on = false; return; }
+      if (f.stage === 0) launchSmoke(dt, f, fx, rho, ud.engines);
       if (f.lander && f.agl < 45 && !f.onGround) { // the plume blows dust flat over the ground; without air it flies straight and never billows
         const moon = f.body === 'moon', k = (1 - f.agl / 45) * (f.off < M.site.pad ? 0.35 : 1), n = Math.random() < k ? 2 : 1; a.copy(f.pos).addScaledVector(f.up, -f.agl - g.spec.gearH + 0.6); c.crossVectors(f.up, Math.abs(f.up.y) > 0.9 ? X : Y).normalize(); b.crossVectors(f.up, c);
         for (let i = 0; i < n; i++) { const t = Math.random() * 6.283, r = 3 + Math.random() * 5, sp = (moon ? 26 : 14) * (0.6 + Math.random() * 0.8), x = c.x * Math.cos(t) + b.x * Math.sin(t), y = c.y * Math.cos(t) + b.y * Math.sin(t), z = c.z * Math.cos(t) + b.z * Math.sin(t); fx.smoke.spawn(a.x + x * r, a.y + y * r, a.z + z * r, x * sp + f.up.x, y * sp + f.up.y, z * sp + f.up.z, moon ? 1.3 : 2.5, 1.2, moon ? 7 : 9, 0.62, 0.61, 0.59, 0.3 * k + 0.05, moon ? 0 : 1, 0); }
@@ -77,7 +92,8 @@
     camera(k, dt) {
       const f = g.flight, dead = g.state === 'dead', land = landing(f), pad = f.mode === 'pad' || f.mode === 'count', e = dt > 0 ? dt : 0; let dist, lift, rate = 1.1;
       // where to look
-      if (pad || (f.stage === 0 && f.pos.y < 5000 && f.dest === 'moon')) { const y = 0.3, p = pad ? 0.06 : -0.05; f0.set(-Math.sin(y) * Math.cos(p), Math.sin(p), -Math.cos(y) * Math.cos(p)); u0.copy(Y); dist = 175; lift = 0; }
+      if (pad || (f.stage === 0 && f.dest === 'moon')) { const y = 0.3, up = smooth(10, 500, f.agl), p = mix(0.06, -0.33, up); // from the side while the boosters burn, with the trail below in the picture
+        f0.set(-Math.sin(y) * Math.cos(p), Math.sin(p), -Math.cos(y) * Math.cos(p)); u0.copy(Y); dist = mix(175, 235, up); lift = -0.17 * up; }
       else if (land) {
         u0.copy(f.up); if (f.body === 'moon') f0.copy(M.site.ez).negate(); else f0.set(G.PAD.x - f.home.x, 0, G.PAD.z - f.home.z); f0.addScaledVector(u0, -f0.dot(u0)).normalize();
         const p = f.mode === 'down' ? 0.24 : -mix(0.28, 1.12, smooth(8, 130, f.agl)); f0.multiplyScalar(Math.cos(p)).addScaledVector(u0, Math.sin(p)); dist = f.mode === 'down' ? 27 : mix(34, 60, smooth(60, 700, f.agl)); lift = f.mode === 'down' ? 0 : -0.08; rate = 1.4;
