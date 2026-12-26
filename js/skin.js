@@ -59,6 +59,7 @@
     su57: { how: 'pixel', c: [0x8297a8, 0x4e5f70], k: 0.06, soft: 0.01, at: 0.47, under: 0xa9bccb, line: -0.2 },
     x29: { how: 'x29', c: [0xeff0f0, 0xc23a24, 0x16181b], under: 0xeff0f0, line: -9 },
     an225: { how: 'mriya', c: [0xeef0f2, 0xf0c21a, 0x1c4fa8], under: 0xa8b5d2, line: -9 },
+    maks: { how: 'cloud', c: [0xeceeef, 0xe2e5e7], k: 0.03, soft: 0.2, at: 0.5, under: 0x1a1c1f, line: -0.3 }, // white above, black heat shield below
     f22: { how: 'cloud', c: [0x8b939a, 0x6d757d], k: 0.045, soft: 0.09, at: 0.5, under: 0x8d959c, line: -0.3 },
     j20: { how: 'cloud', c: [0x5d656d, 0x4d555d], k: 0.05, soft: 0.05, at: 0.5, under: 0x6a727a, line: -0.35 },
     b1: { how: 'cloud', c: [0x5d646b, 0x4f565d], k: 0.02, soft: 0.08, at: 0.55, under: 0x5d646b, line: -0.5 }
