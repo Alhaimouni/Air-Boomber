@@ -11,7 +11,7 @@
   const GR = [3.36, 1.86, 1.32, 1.03, 0.82], FINAL = 3.87, MASS = 1300, GRAV = 9.81, TOP = 6100; // a 1.8 litre 16-valve, 120 hp
   const torque = (n) => (n < 900 ? 90 + n * 0.03 : n < 3750 ? 117 + (n - 900) * 0.0168 : n < 5750 ? 165 - (n - 3750) * 0.0095 : 146 - (n - 5750) * 0.12);
   let g = null, api = null, world = null, house = null, M = null, spot = null, box = null, lane = null, decks = null, beam = null, halos = null;
-  let mode = '', t = 0, near = false, first = false, doorA = 0, doorTo = 0, path = null, lights = 0, horn = 0, told = false;
+  let mode = '', near = false, first = false, leaving = 0, lights = 0, horn = 0, told = false;
   const pos = new V3(), vel = new V3(); let yaw = 0, rate = 0, steer = 0, turn = 0, gear = 1, rpm = 0, shift = 0, slip = 0, along = 0, across = 0, pitch = 0, roll = 0, slope = 0, vy = 0, air = false, bPitch = 0, bRoll = 0, hub = 0, braking = false, gas = 0, hand = false, thump = 0, stuck = 0, dust = 0, puffT = 0, seenYaw = 0, seenPitch = 0, idleT = 0, lookY = 0, lookP = 0, camD = 6, camS = 0;
   const _a = new V3(), _b = new V3(), _c = new V3(), _l = new V3(), _u = new V3(), _q = new T.Quaternion(), _m = new T.Matrix4();
   const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), ease = (dt, k) => 1 - Math.exp(-k * dt);
@@ -89,7 +89,7 @@
   }
 
   // ---------- driving
-  let surfNow = 0, sat = 0;
+  let surfNow = 0;
   function wheelsY() { return [WHEELS[0], WHEELS[1], WHEELS[2], WHEELS[3]].map((w) => { at(w[0], w[1], _b); return floor(_b.x, _b.z, pos.y + slope * w[1] + 0.2); }); }
   // walls, aircraft, the house, its plants and hedge push the car out and take the speed that ran into them
   function bump() {
@@ -144,19 +144,18 @@
 
   // ---------- putting the picture together
   function drawDriver(dt) {
-    const p = M.man, seated = sat > 0.98, held = clamp(-turn, -1.1, 1.1); // the hands go so far round with the wheel, then let it slide
+    const p = M.man, held = clamp(-turn, -1.1, 1.1); // the hands go so far round with the wheel, then let it slide
     M.grips.forEach((e) => {
-      const s = e.s, q = e.q; q.visible = seated; p.showHand(s, !seated); if (!seated) { p.hand(s, null); p.foot(s, null); return; }
+      const s = e.s, q = e.q; q.visible = true; p.showHand(s, false);
       const a = held + (s > 0 ? 0.25 : PI - 0.25), c = Math.cos(a), n = Math.sin(a); q.position.set(c * 0.185, n * 0.185, 0); q.quaternion.setFromRotationMatrix(_m.makeBasis(_a.set(-s * c, -s * n, 0), _b.set(-s * n, s * c, 0), _c.set(0, 0, -1)));
       _b.copy(e.wrist).applyQuaternion(q.quaternion).add(q.position).applyAxisAngle(_u.set(1, 0, 0), TILT); p.hand(s, _b.set(_b.x + HUB[0] - SEAT[0], _b.y + HUB[1] - SEAT[1], _b.z + HUB[2] - SEAT[2]));
       p.foot(s, _b.set(s > 0 ? 0.13 : braking ? 0.0 : -0.1, 0.46, 0.6 + (s < 0 ? 0.05 * Math.abs(gas) : 0)));
     });
-    p.update(dt || 0.001, { act: sat > 0.02 ? 'drive' : null, snap: seated, look: mode === 'drive' ? [clamp(steer * 0.9, -0.6, 0.6), -0.05] : [0, -0.25] });
+    p.update(dt || 0.001, { act: 'drive', snap: true, look: [clamp(steer * 0.9, -0.6, 0.6), -0.05] });
   }
   function draw(dt) {
     const c = M.car; c.position.copy(pos); c.rotation.set(pitch, yaw, roll); M.body.rotation.set(bPitch, 0, bRoll); M.body.position.y = 0;
     turn += (steer * 9 - turn) * ease(dt || 1, 20); M.sw.rotation.z = -turn; M.wheels.forEach((w) => { w.pivot.rotation.y = w.front ? steer : 0; w.hub.rotation.x = hub % (2 * PI); });
-    doorA += (doorTo - doorA) * ease(dt || 1, 5.5); if (doorTo === 0 && doorA > 0 && doorA < 0.04) { doorA = 0; if (dt) G.audio.clunk(); } M.door.rotation.y = -doorA * 1.12;
     const kmh = Math.hypot(vel.x, vel.z) * 3.6, dial = (n, v, m) => { n.rotation.z = (225 - 270 * clamp(v / m, 0, 1)) * PI / 180; }; dial(M.nV, kmh, 220); dial(M.nR, mode === 'drive' ? rpm / 1000 : 0, 7);
     M.man.head.visible = !(first && mode === 'drive'); M.glass.opacity = first && mode === 'drive' ? 0.03 : 0.4; if (M.man.root.visible) drawDriver(dt);
   }
@@ -175,16 +174,22 @@
   // ---------- on foot beside it
   const local = (p) => { const dx = p.x - pos.x, dz = p.z - pos.z; return [dx * Math.cos(yaw) - dz * Math.sin(yaw), dx * Math.sin(yaw) + dz * Math.cos(yaw)]; };
   const gap = (p) => { const l = local(p); return Math.hypot(Math.max(0, Math.abs(l[0]) - 0.88), Math.max(0, Math.abs(l[1]) - 2.25)); };
-  const DOOR = [1.5, -0.35];
+  const DOOR = [1.5, -0.35]; // where the driver stands after getting out, on either side
+  // in and out behind a black screen: no walk round the car, no doors
   function getIn() {
-    const w = G.Walk.pos, l = local(w), R = 1.35, P = [[l[0], l[1]]]; near = false; // round the back or the front, whichever is shorter, to the driver's door
-    if (l[0] < 0.88) { const e = l[1] > 0.6 ? 2.75 : -2.75; if (Math.abs(l[1]) < 2.4) P.push([Math.min(l[0], -R), e]); P.push([R, e]); }
-    P.push(DOOR); path = P; mode = 'walk'; t = 0; rest(); solidBox(false);
+    api.fade(() => {
+      if (mode || g.state !== 'walk') return; near = false; rest(); solidBox(false); G.Walk.place(pos.x, pos.z, yaw, false, 0); M.man.root.visible = true; mode = 'drive'; leaving = 0; rpm = 1500; idleT = 9; lookY = lookP = 0;
+      g.camYaw = yaw + PI; g.camPitch = -0.17; seenYaw = 1e9; camD = 5.6; G.audio.clunk(); if (G.audio.ctx) { const A = G.audio, n = A.ctx.currentTime; for (let i = 0; i < 5; i++) A._burst(n + i * 0.075, 0.07, 700, 0.12); }
+      if (!told) { told = true; api.msg('W A S D to drive, Space handbrake, V to look from inside, L lights, F horn, E to get out'); } else api.msg('Renault Laguna, 1998');
+    });
   }
-  function getOut() { if (Math.hypot(vel.x, vel.z) > 1.2) { api.msg('Stop the car first', 'bad'); return; } rest(); mode = 'out'; t = 0; doorTo = 1; G.audio.clunk(); }
+  function getOut() {
+    if (leaving > 0) return; if (Math.hypot(vel.x, vel.z) > 1.2) { api.msg('Stop the car first', 'bad'); return; }
+    leaving = 1; api.fade(() => { leaving = 0; if (mode && g.state === 'walk') { rest(); leaveSeat(); G.audio.clunk(); } }); // held on the brakes until the screen is black
+  }
   function leaveSeat() {
     M.man.root.visible = false; mode = ''; let sd = 1; const clear = (s) => { at(s * DOOR[0], DOOR[1], _b); _b.y = pos.y + 1; const h = world.collide(_b, 0.35); if ((h && h !== box) || surface(_b.x, _b.z) === 3) return false; const y = floor(_b.x, _b.z); return Math.abs(y - pos.y) < 1; }; if (!clear(1) && clear(-1)) sd = -1;
-    at(sd * DOOR[0], DOOR[1], _b); G.Walk.place(_b.x, _b.z, yaw + sd * PI / 2, true, 0); doorTo = 0; solidBox(true); g.camYaw = yaw + PI; g.camPitch = -0.12;
+    at(sd * DOOR[0], DOOR[1], _b); G.Walk.place(_b.x, _b.z, yaw + sd * PI / 2, true, 0); solidBox(true); g.camYaw = yaw + PI; g.camPitch = -0.12;
   }
 
   const C = G.Car = {
@@ -195,7 +200,7 @@
       const dir = new V3(Math.sin(G.DEVHOUSE.ry), 0, Math.cos(G.DEVHOUSE.ry)); makeLane(h.gate || h.root.position.clone().addScaledVector(dir, 26), dir); makeLights(); C.reset();
     },
     // back in its place in front of the house
-    reset() { if (!M) return; mode = ''; near = false; rest(); pos.set(spot.x, floor(spot.x, spot.z, 1e9), spot.z); yaw = spot.yaw; pitch = roll = bPitch = bRoll = slope = 0; doorTo = doorA = 0; lights = 0; first = false; M.man.root.visible = false; beam.visible = false; solidBox(true); draw(0); halos.forEach((s) => { s.visible = false; }); M.front.material.emissiveIntensity = M.rear.material.emissiveIntensity = 0; sound(0, false); },
+    reset() { if (!M) return; mode = ''; near = false; rest(); pos.set(spot.x, floor(spot.x, spot.z, 1e9), spot.z); yaw = spot.yaw; pitch = roll = bPitch = bRoll = slope = 0; leaving = 0; lights = 0; first = false; M.man.root.visible = false; beam.visible = false; solidBox(true); draw(0); halos.forEach((s) => { s.visible = false; }); M.front.material.emissiveIntensity = M.rear.material.emissiveIntensity = 0; sound(0, false); },
     init(game, a) { g = game; api = a; },
     cull(cam, lod) { if (!M) return; const lim = 900 * clamp(lod, 0.5, 4); M.car.visible = mode !== '' || pos.distanceToSquared(cam) < lim * lim; },
     // keep someone of radius r on foot out of the bodywork
@@ -215,20 +220,9 @@
     update(dt, k, J) {
       if (!M) return false; thump -= dt; stuck -= dt;
       if (!mode) { near = !G.Walk.inside && Math.abs(G.Walk.pos.y - pos.y) < 1.5 && gap(G.Walk.pos) < 1.5; draw(dt); lamps(dt, g.camera && g.camera.position); sound(dt, false); return false; }
-      t += dt; let on = false;
-      if (mode === 'walk') { // to the door, open it, sit down, pull it shut
-        const w = G.Walk.pos, l = local(w), q = path[1] || path[0], dx = q[0] - l[0], dz = q[1] - l[1], d = Math.hypot(dx, dz), v = Math.min(d / Math.max(dt, 1e-3), 3.2); if (path.length === 2 && d < 1.6) doorTo = 1;
-        if (d < 0.05 || t > 6) { path.shift(); if (path.length < 2) { mode = 'in'; t = 0; doorTo = 1; } } else { at(l[0] + dx / d * v * dt, l[1] + dz / d * v * dt, _b); G.Walk.place(_b.x, _b.z, yaw + Math.atan2(dx, dz), true, v, dt); }
-      } else if (mode === 'in') {
-        const s = G.smoothstep(0.35, 1.25, t); if (t < 0.35) { at(DOOR[0], DOOR[1], _b); G.Walk.place(_b.x, _b.z, yaw + PI / 2 * G.smoothstep(0, 0.35, t), true, 0, dt); } else { G.Walk.place(pos.x, pos.z, yaw, false, 0, dt); M.man.root.visible = true; sit(s); }
-        if (t > 1.25) doorTo = 0; if (t > 1.8) { mode = 'drive'; rpm = 1500; gear = 1; idleT = 9; lookY = lookP = 0; if (G.audio.ctx) { const A = G.audio, n = A.ctx.currentTime; for (let i = 0; i < 5; i++) A._burst(n + i * 0.075, 0.07, 700, 0.12); } if (!told) { told = true; api.msg('W A S D to drive, Space handbrake, V to look from inside, L lights, F horn, E to get out'); } else api.msg('Renault Laguna, 1998'); }
-      } else if (mode === 'out') {
-        sit(1 - G.smoothstep(0.35, 1.2, t)); if (t > 1.25) { leaveSeat(); draw(dt); lamps(dt, g.camera && g.camera.position); sound(dt, false); return false; }
-      } else {
-        on = true; const side = clamp((k.KeyA || k.ArrowLeft ? 1 : 0) - (k.KeyD || k.ArrowRight ? 1 : 0) - J.roll, -1, 1), want = clamp((k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0) + J.thr - J.pitch, -1, 1); hand = !!(k.Space || J.held.Space || J.held.KeyB); horn = k.KeyF || J.held.KeyF ? 0.12 : horn - dt;
-        surfNow = surface(pos.x, pos.z); const n = Math.max(1, Math.ceil(dt * 90)); for (let i = 0; i < n; i++) step(dt / n, Math.abs(want) < 0.06 ? 0 : want, side, hand); if (hand) braking = braking || C.speed > 0.5; settle(dt); dirt(dt); G.Walk.place(pos.x, pos.z, yaw, false, 0, dt);
-      }
-      if (mode !== 'drive') { surfNow = 0; settle(dt); } G.Walk.pos.y = mode === 'walk' ? G.Walk.pos.y : pos.y; draw(dt); lamps(dt, g.camera && g.camera.position); sound(dt, on); return true;
+      leaving -= dt; const held = leaving > 0, side = clamp((k.KeyA || k.ArrowLeft ? 1 : 0) - (k.KeyD || k.ArrowRight ? 1 : 0) - J.roll, -1, 1), want = held ? 0 : clamp((k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0) + J.thr - J.pitch, -1, 1); hand = held || !!(k.Space || J.held.Space || J.held.KeyB); horn = k.KeyF || J.held.KeyF ? 0.12 : horn - dt;
+      surfNow = surface(pos.x, pos.z); const n = Math.max(1, Math.ceil(dt * 90)); for (let i = 0; i < n; i++) step(dt / n, Math.abs(want) < 0.06 ? 0 : want, side, hand); if (hand) braking = braking || C.speed > 0.5; settle(dt); dirt(dt); G.Walk.place(pos.x, pos.z, yaw, false, 0, dt);
+      G.Walk.pos.y = pos.y; draw(dt); lamps(dt, g.camera && g.camera.position); sound(dt, true); return true;
     },
     // behind the car, swinging round after it; or from the driver's seat
     camera(cam, dt) {
@@ -239,7 +233,7 @@
       } else {
         idleT = moved > 1e-4 || pad ? 0 : idleT + dt; g.camYaw += -J.lookX * 2.4 * dt; g.camPitch = clamp(g.camPitch - J.lookY * 1.6 * dt, -1.3, 0.5);
         const v = C.speed, back = vel.x * Math.sin(yaw) + vel.z * Math.cos(yaw) < -1.5; if (mode === 'drive' && idleT > 1.2 && v > 1) { const k = ease(dt, clamp(v / 4, 0.6, 3)); g.camYaw += wrap(yaw + (back ? 0 : PI) - g.camYaw) * k; g.camPitch += (-0.17 - g.camPitch) * k * 0.6; }
-        const p = g.camPitch, a = g.camYaw, D = clamp((mode === 'drive' ? 5.6 + v * 0.035 : 5) * g.zoom, 3, 22); _c.set(-Math.sin(a) * Math.cos(p), Math.sin(p), -Math.cos(a) * Math.cos(p)); cam.up.set(0, 1, 0); _a.set(pos.x, pos.y + 1.25, pos.z); let d = D;
+        const p = g.camPitch, a = g.camYaw, D = clamp((5.6 + v * 0.035) * g.zoom, 3, 22); _c.set(-Math.sin(a) * Math.cos(p), Math.sin(p), -Math.cos(a) * Math.cos(p)); cam.up.set(0, 1, 0); _a.set(pos.x, pos.y + 1.25, pos.z); let d = D;
         for (let s = 2.4; s <= D; s += 0.4) { _b.copy(_a).addScaledVector(_c, -s); const h = world.collide(_b, 0.3); let hit = h && !h.shield; if (!hit && house && Math.hypot(_b.x - G.DEVHOUSE.x, _b.z - G.DEVHOUSE.z) < 22) hit = house.blocks(house.local(_b, _l)); if (hit) { d = Math.max(2.2, s - 0.5); break; } }
         camD = d < camD ? d : camD + (d - camD) * ease(dt, 4); cam.position.copy(_a).addScaledVector(_c, -camD); const gh = floor(cam.position.x, cam.position.z, pos.y + Math.max(0, -slope) * camD + 1) + 0.35; if (cam.position.y < gh) cam.position.y = gh; cam.near = 0.15; cam.fov = 60 + clamp(v - 15, 0, 40) * 0.25; cam.lookAt(_a);
       }
@@ -254,12 +248,10 @@
     // speed, gear and revs; and on foot, what E would do
     hud(x) {
       if (!mode) { if (near) G.Walk.prompt(x, 'E', 'Drive the Renault Laguna'); return near; }
-      if (mode !== 'drive') return true; const X = g.W - 128, Y = g.H - 112, kmh = Math.round(C.speed * 3.6); x.save();
+      const X = g.W - 128, Y = g.H - 112, kmh = Math.round(C.speed * 3.6); x.save();
       if (!first) { x.fillStyle = 'rgba(10,14,18,0.6)'; x.beginPath(); x.arc(X, Y, 92, 0, 6.283); x.fill(); x.lineWidth = 7; x.strokeStyle = 'rgba(232,237,242,0.18)'; x.beginPath(); x.arc(X, Y, 80, 2.356, 7.069); x.stroke(); x.strokeStyle = rpm > 5700 ? '#ff5a3c' : '#e8edf2'; x.beginPath(); x.arc(X, Y, 80, 2.356, 2.356 + 4.713 * clamp(rpm / 7000, 0.01, 1)); x.stroke();
         x.fillStyle = '#ffffff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '700 46px "Segoe UI", system-ui, sans-serif'; x.fillText(kmh, X, Y - 8); x.font = '600 15px "Segoe UI", system-ui, sans-serif'; x.fillStyle = '#b9c3cc'; x.fillText('km/h', X, Y + 24); x.fillStyle = hand ? '#ff5a3c' : '#ffffff'; x.font = '700 20px "Segoe UI", system-ui, sans-serif'; x.fillText(hand ? 'P' : gear < 0 ? 'R' : kmh < 1 && !gas ? 'N' : gear, X, Y + 58); }
       x.restore(); if (kmh < 1 && !gas) G.Walk.prompt(x, 'E', 'Get out of the car'); return true;
     }
   };
-  // k: 0 standing by the open door with the back to the seat .. 1 in it, legs swung in
-  function sit(k) { sat = k; const m = M.man.root, e = 1 - G.smoothstep(0.1, 0.85, k); m.position.set(SEAT[0] + e * (DOOR[0] - SEAT[0]), SEAT[1] * (1 - e), SEAT[2] + e * (DOOR[1] - SEAT[2])); m.rotation.y = PI / 2 * (1 - G.smoothstep(0.4, 1, k)); }
 })();
