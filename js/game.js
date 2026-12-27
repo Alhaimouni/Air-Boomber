@@ -249,7 +249,7 @@
     else if (s.rocket) { ap = g.homeAp = G.PAD; g.flight.reset(new V3(G.PAD.x, s.gearH, G.PAD.z)); G.Space.start(s); }
     else if (!air) g.flight.reset(new V3(ap.x, s.gearH, ap.z + 1650), 0, 0);
     g.ammo = s.weapons.map((w) => ({ def: G.WEAPONS[w.type], count: w.count, max: w.count })); g.weaponIdx = 0; g.flares = s.flares;
-    g.state = 'fly'; g.time = 0; g.sortie = 0; g.hasFlown = !!air; g.view = 0; g.camYaw = 0; g.camPitch = 0; g.zoom = 1; g.dropT = 0; g.flareT = 0; g.passT = 0; g.deadT = 0;
+    g.state = 'fly'; g.warmView = true; g.time = 0; g.sortie = 0; g.hasFlown = !!air; g.view = 0; g.camYaw = 0; g.camPitch = 0; g.zoom = 1; g.dropT = 0; g.flareT = 0; g.passT = 0; g.deadT = 0;
     g.gearPrev = g.flight.gear; g.flapPrev = g.flight.flaps; g.flapSet = g.flight.flapsTarget; g.hotBrakes = false; g.flapOverMsg = false; g.gearMove = g.flapMove = false; g.bump = 0; g.buffet = 0; g.headY = 0; g.gearWarn = false;
     g.deadCam = null; g.deadPart = null; G.fx.wreck.clear(); g.hasFlownMission = false; $('btnAgain').textContent = 'Fly again'; g.helpHidden = false; g.camFwd = new V3(0, 0, -1); g.model.visible = true; g.shock = null; g.samGrace = 25;
     g.missiles.forEach((m) => scene.remove(m.mesh)); g.missiles.length = 0;
@@ -1263,7 +1263,10 @@
       hangar.look(hTgt, hAng, hPitch, hDist); G.Lights.frame(hModel, save.lights, navT, 0.35, 0.8, 1, renderer.getDrawingBufferSize(_v2).y, hcam.fov); wing.update(dt, keys, G.pad); hangar.render(eff().post ? g.post : null, raw);
     } else if (g.state === 'cine') { updateCine(dt); renderWorld(); }
     else if (g.state === 'walk') { updateWalk(dt); renderWorld(); }
-    else if (g.state === 'fly' || g.state === 'dead') { update(dt); renderWorld(); G.Story.afterRender(); }
+    else if (g.state === 'fly' || g.state === 'dead') {
+      // the first frame of a flight is drawn from the cockpit too, out of sight: the driver only finishes its shaders and pictures when they are really used, and that took over half a second at the first look inside
+      if (g.warmView) { g.warmView = false; if (g.state === 'fly' && !g.view && g.model.userData.cockpit) { g.view = 1; update(dt); renderWorld(); g.view = 0; } }
+      update(dt); renderWorld(); G.Story.afterRender(); }
     else if (now - pauseR > 250) { pauseR = now; renderWorld(); } // nothing moves while paused: redraw four times a second, not sixty
   }
 
