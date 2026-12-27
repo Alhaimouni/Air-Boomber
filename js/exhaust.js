@@ -10,6 +10,9 @@
   // tile: petals covered with tiles (stealth types); rods: actuators round the ring; in: colour of the liner; holes: liner full of cooling holes
   const STYLES = {
     f16: { n: 12, bulge: 1.7, band: 0.1, col: 0x8b8c8e, heat: 0.75, in: 0xa39c8e },
+    f14: { n: 12, bulge: 1.65, band: 0.14, col: 0x7d7c7a, heat: 0.8, in: 0x9d9586 },
+    xb70: { n: 18, bulge: 1.4, band: 0.2, col: 0x9a9893, heat: 1, in: 0x8f8778 },
+    concorde: { n: 8, bulge: 2.0, band: 0.16, col: 0xa3a09a, heat: 0.7, in: 0x938b7e },
     f35: { n: 15, bulge: 1.5, band: 0.16, col: 0x9ca1a5, metal: 0.25, rough: 0.62, heat: 0.25, saw: 0.2, tile: true, in: 0xdcd8cc, holes: true },
     su27: { n: 16, bulge: 1.35, band: 0.2, col: 0xa8a6a2, heat: 1, rods: 16, in: 0x8a8274 },
     x29: { n: 12, bulge: 1.5, band: 0.12, col: 0x6d6a66, heat: 0.7, in: 0x9a9184 },
