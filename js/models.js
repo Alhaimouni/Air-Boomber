@@ -275,7 +275,7 @@
     (ud.legs || []).forEach((l) => { l.wheels.forEach((w) => F(w, [])); F(l.low, l.wheels); F(l.steer, [l.low]); }); (ud.stores || []).forEach((b) => F(b, [])); (ud.nozzles || []).forEach((n) => F(n, []));
     if (P) { const mv = [P.stick, P.stick2, P.thr, P.gearH, P.flapL, P.brkL].concat(P.levers || [], (P.arms || []).map((a) => a.up), (P.arms || []).map((a) => a.fore)).filter(Boolean); if (P.wheel) { F(P.turn, []); F(P.wheel, [P.turn]); F(P.wheel2, []); } mv.forEach((o) => F(o, [P.wheel, P.wheel2])); F(ud.cockpit, mv.concat(P.co ? [P.co.group] : [])); }
     if (ud.swing) ud.surf.filter((q) => q.kind === 'sweep').forEach((q) => F(q.pivot, ud.surf.filter((s) => s.inSwing).map((s) => s.pivot)));
-    if (ud.fp) F(ud.fp, []); if (ud.core) { const mv = (ud.surf || []).filter((q) => q.kind === 'nose').map((q) => q.pivot); mv.forEach((o) => F(o, [])); if (ud.driver) F(ud.driver, []); F(ud.core, [ud.driver].concat(mv)); }
+    if (ud.fp) F(ud.fp, []); if (ud.core) { const mv = (ud.surf || []).filter((q) => q.kind === 'nose').map((q) => q.pivot).concat(ud.struts || []); if (ud.driver) F(ud.driver, []); mv.forEach((o) => F(o, [])); F(ud.core, [ud.driver].concat(mv)); }
     F(m, [ud.core, ud.gear, ud.cockpit, ud.fp].concat(ud.flames || [], ud.nozzles || [], ud.stores || [], (ud.surf || []).map((q) => q.pivot)));
   }
   G.buildAircraft = function (spec, opt) {

@@ -523,9 +523,11 @@
   B.maksTank = function () {
     const { m, core } = begin(), or = std(0xb8622e, 0.03, 0.82), wh = std(0xdfe0de, 0.1, 0.55), dk = std(0x2a2c30, 0.4, 0.5);
     core.add(skin([[-16, 0.06], [-15.6, 0.75], [-14.4, 1.65], [-12.2, 2.6], [-9.2, 3.12], [-6, 3.2], [11.6, 3.2], [13.6, 2.9], [15.2, 1.9], [16, 0.3]].map((q) => [q[0], q[1], q[1], -q[1], 0]), or, { n: 2, seg: 56, sub: 4 }));
-    [[3.0, 0.9], [9.4, 0.5]].forEach((q) => core.add(at(cyl(3.225, 3.225, q[1], wh, true), 0, 0, q[0]))); if (K.full) [-6, -1.5, 6.2, 11.4].forEach((z) => core.add(at(cyl(3.212, 3.212, 0.07, dk, true), 0, 0, z))); core.add(at(box(0.34, 0.3, 17, wh), 1.55, 2.86, 2.4)); // cable duct
-    core.add(limb(new V3(0, 3.0, 0.2), new V3(0, 3.75, 0.9), 0.16, dk)); [-1, 1].forEach((k) => { core.add(limb(new V3(k * 1.3, 2.75, 10.2), new V3(k * 1.2, 3.75, 11), 0.18, dk)); core.add(limb(new V3(k * 1.9, 2.5, 11.2), new V3(k * 1.2, 3.75, 11), 0.13, dk));
-      core.add(limb(new V3(k * 1.9, -2.5, -7.4), new V3(k * 2.4, -4.6, -7.4), 0.2, dk)); core.add(limb(new V3(k * 2.1, -2.35, 6.4), new V3(k * 2.4, -4.4, 6.4), 0.2, dk)); }); // to the orbiter above and the carrier below
+    const band = (r, len, mat, z) => { const q = new T.CylinderGeometry(r, r, len, 56, 1, true); q.rotateX(Math.PI / 2); core.add(at(new T.Mesh(q, mat), 0, 0, z)); }; [[3.0, 0.9], [9.4, 0.5]].forEach((q) => band(3.225, q[1], wh, q[0])); if (K.full) [-6, -1.5, 6.2, 11.4].forEach((z) => band(3.212, 0.07, dk, z)); core.add(at(box(0.34, 0.3, 17, wh), 1.55, 2.86, 2.4)); // cable duct
+    // struts to the orbiter above and the carrier below. Apart from the tank, so that js/maks.js can leave it clean when it is let go
+    const up = new T.Group(), low = new T.Group(); core.add(up, low); m.userData.struts = [up, low];
+    up.add(limb(new V3(0, 3.0, 0.2), new V3(0, 3.75, 0.9), 0.16, dk)); [-1, 1].forEach((k) => { up.add(limb(new V3(k * 1.3, 2.75, 10.2), new V3(k * 1.2, 3.75, 11), 0.18, dk)); up.add(limb(new V3(k * 1.9, 2.5, 11.2), new V3(k * 1.2, 3.75, 11), 0.13, dk));
+      low.add(limb(new V3(k * 1.9, -2.5, -7.4), new V3(k * 2.4, -4.6, -7.4), 0.2, dk)); low.add(limb(new V3(k * 2.1, -2.35, 6.4), new V3(k * 2.4, -4.4, 6.4), 0.2, dk)); });
     return { m };
   };
 
