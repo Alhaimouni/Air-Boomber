@@ -904,6 +904,7 @@
     pose.gear = f.gear; pose.flaps = f.flaps; pose.brake = f.brake; pose.pitch = f.ctl ? c.pitch : 0; pose.roll = f.ctl ? c.roll : 0; pose.yaw = f.ctl ? c.yaw : 0;
     pose.alpha = f.alpha; pose.onGround = f.onGround; pose.V = f.V; pose.rpm = f.rpm; pose.ab = f.ab; pose.throttle = f.throttle; pose.steer = clamp(pose.yaw + pose.roll * 0.6, -1, 1);
     pose.decel = f.decel || 0; pose.bump = g.bump || 0; g.bump = 0; pose.brakeTemp = f.brakeTemp || 15; pose.gearTarget = f.gearTarget; pose.flapsTarget = f.flapsTarget; pose.nz = f.nz;
+    { const w = ud.swing, to = w && w.auto ? G.autoSweep(w, f.mach, f.onGround || f.gear > 0.02 || f.flaps > 0.02) : 0; if (g.sweepOf !== m) { g.sweepOf = m; pose.sweep = to; } else pose.sweep += clamp(to - pose.sweep, -0.13 * dt, 0.13 * dt); } // 7.5 degrees a second
     const A = G.poseAircraft(m, pose, g.state === 'fly' ? dt : 0);
     m.position.copy(f.pos); m.quaternion.copy(f.q);
     if (ud.legs) { m.position.y += A.dy; if (A.dip) { _q.setFromAxisAngle(X, -A.dip); m.quaternion.multiply(_q); } } // strut travel and brake dive

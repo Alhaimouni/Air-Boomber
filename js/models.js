@@ -1,4 +1,4 @@
-// Procedural aircraft: paint schemes, fittings, animation. The airframe kit is in airframe.js, the types in fleet.js, the interiors in cockpit.js.
+// Procedural aircraft: paint schemes, fittings, animation. The airframe kit is in airframe.js, the types in fleet.js and fleet2.js, the interiors in cockpit.js.
 // Nose points to -Z, up +Y, right wing +X. Units: metres.
 (function () {
   'use strict';
@@ -109,10 +109,10 @@
     red: new T.MeshBasicMaterial({ color: 0xff2a1a, fog: true, toneMapped: false }), green: new T.MeshBasicMaterial({ color: 0x22ff55, fog: true, toneMapped: false }),
     white: new T.MeshBasicMaterial({ color: 0xffffff, fog: true, toneMapped: false }), beacon: new T.MeshBasicMaterial({ color: 0xff3020, fog: true, toneMapped: false })
   };
-  const STEALTH = ['f22', 'f35', 'su57', 'j20', 'b2'];
+  const STEALTH = ['f22', 'f35', 'su57', 'j20', 'b2', 'f117'], LINERS = ['a320', 'an225', 'beluga', 'concorde', 'a380', 'b747'];
   function decorate(m, spec, opt, info) {
     const detail = !opt || opt.detail || !opt.noCockpit, lights = detail || (opt && opt.lights), big = spec.span > 22;
-    const ud = m.userData, paint = resolvePaint(spec, opt && opt.paint), local = new Map(), rep = big ? 1 / 9 : 1 / 5, smoothOnes = spec.id === 'a320' || spec.id === 'an225' || spec.id === 'beluga', stealth = STEALTH.indexOf(spec.id) >= 0;
+    const ud = m.userData, paint = resolvePaint(spec, opt && opt.paint), local = new Map(), rep = big ? 1 / 9 : 1 / 5, smoothOnes = LINERS.indexOf(spec.id) >= 0, stealth = STEALTH.indexOf(spec.id) >= 0;
     const kind = smoothOnes ? 'liner' : stealth ? 'stealth' : 'std', sch = !(paint && paint.cols) && K.SCHEMES[spec.id], jets = [], dirt = smoothOnes ? 0.45 : stealth ? 0.6 : 1; (ud.engines || []).forEach((e) => { if (e[0] >= 0 && !spec.rocket) jets.push([e[0], e[1], e[2], ud.soot || 0.55]); });
     const lum = (c) => 0.3 * c.r + 0.59 * c.g + 0.11 * c.b;
     const c0 = ud.core && ud.core.children[0], prim = c0 && c0.material && c0.material.color ? c0.material.color : new T.Color(0x808080), Lp = Math.max(0.01, lum(prim));
@@ -191,6 +191,7 @@
       case 'spoilr': return Math.max(A.sp, clamp(st.roll * sd, 0, 1) * 0.6) * mx;
       case 'brake': return st.brake * mx;
       case 'sweep': return st.sweep || 0;
+      case 'nose': return clamp((st.gear || 0) * 0.4 + (st.flaps || 0) * 0.6, 0, 1) * mx; // Concorde: 5 degrees with the wheels down, 12.5 with the flaps
     }
     return 0;
   }
@@ -247,6 +248,13 @@
     return A;
   };
 
+  // The sweep of the wings (or the fold of the wing tips) that belongs to a Mach number, for the types that do it by themselves.
+  // swing.auto: [[Mach, degrees] ...]; low is true with wheels or flaps out. Returns the turn from the modelled position, in radians
+  G.autoSweep = function (w, mach, low) {
+    const a = w.auto; let d = a[0][1]; if (!low) for (let i = 1; i < a.length; i++) if (mach > a[i - 1][0]) d = a[i - 1][1] + (a[i][1] - a[i - 1][1]) * clamp((mach - a[i - 1][0]) / (a[i][0] - a[i - 1][0]), 0, 1);
+    return (d - w.zero) / 57.2958;
+  };
+
   // Swing wings: hang everything outboard of the glove (panel, flaps, insignia, tip light) on a pivot at each wing root.
   // info.swing: { x, z: the pivot, out: parts that reach further out than this belong to the wing, min, max, zero: leading-edge sweep in degrees (zero = as modelled) }
   function swingWings(m, w) {
@@ -267,7 +275,7 @@
     (ud.legs || []).forEach((l) => { l.wheels.forEach((w) => F(w, [])); F(l.low, l.wheels); F(l.steer, [l.low]); }); (ud.stores || []).forEach((b) => F(b, [])); (ud.nozzles || []).forEach((n) => F(n, []));
     if (P) { const mv = [P.stick, P.stick2, P.thr, P.gearH, P.flapL, P.brkL].concat(P.levers || [], (P.arms || []).map((a) => a.up), (P.arms || []).map((a) => a.fore)).filter(Boolean); if (P.wheel) { F(P.turn, []); F(P.wheel, [P.turn]); F(P.wheel2, []); } mv.forEach((o) => F(o, [P.wheel, P.wheel2])); F(ud.cockpit, mv.concat(P.co ? [P.co.group] : [])); }
     if (ud.swing) ud.surf.filter((q) => q.kind === 'sweep').forEach((q) => F(q.pivot, ud.surf.filter((s) => s.inSwing).map((s) => s.pivot)));
-    if (ud.fp) F(ud.fp, []); if (ud.core) { if (ud.driver) F(ud.driver, []); F(ud.core, [ud.driver]); }
+    if (ud.fp) F(ud.fp, []); if (ud.core) { const mv = (ud.surf || []).filter((q) => q.kind === 'nose').map((q) => q.pivot); mv.forEach((o) => F(o, [])); if (ud.driver) F(ud.driver, []); F(ud.core, [ud.driver].concat(mv)); }
     F(m, [ud.core, ud.gear, ud.cockpit, ud.fp].concat(ud.flames || [], ud.nozzles || [], ud.stores || [], (ud.surf || []).map((q) => q.pivot)));
   }
   G.buildAircraft = function (spec, opt) {
