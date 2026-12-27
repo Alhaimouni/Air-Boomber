@@ -168,14 +168,16 @@
     // let go: the player goes on in the spaceplane, the Antonov dives away to the side
     release() {
       const an = g.flight, m = g.model, sp = Object.assign({}, SPEC, { cam: Object.assign({}, SPEC.cam, { dist: 118, height: 14 }) }), f = new SpaceplaneFlight(sp, an, g.homeAp);
-      prop = { m, v: an.vel.clone(), t: 0 }; g.scene.add(orb); orb.position.copy(f.pos); orb.quaternion.copy(f.q); tank.position.copy(TANK); orb.add(tank); if (m.userData.cockpit) hide(m); if (m.userData.core) m.userData.core.visible = true;
+      prop = { m, v: an.vel.clone(), t: 0 }; g.scene.add(orb); orb.position.copy(f.pos); orb.quaternion.copy(f.q); tank.position.copy(TANK); orb.add(tank);
+      const low = tank.userData.struts[1], box = m.userData.core || m; low.position.copy(ON_AN).add(TANK); box.add(low); prop.low = low; prop.y = low.position.y; // its four posts stay on the Antonov and sink into its back
+      if (m.userData.cockpit) hide(m); if (m.userData.core) m.userData.core.visible = true;
       f.wind = an.wind; g.flight = f; g.model = orb; g.spec = sp; g.gearPrev = 0; g.flapPrev = g.flapSet = 0; g.gearMove = g.flapMove = false; g.hasFlown = true; g.landing = false; g.buffet = 0; g.gearWarn = false; g.spaceSeen = false; G.audio.setAircraft(sp); G.audio.clunk(); G.fx.shake = Math.max(G.fx.shake, 0.7); api.msg('SPACEPLANE AWAY', 'big'); api.earn(150000, 'Launched from the back of the Antonov');
     },
     event(ev) {
       const f = g.flight, A = G.audio;
       if (ev.what === 'auto') { A.beep(ev.on ? 990 : 520, 0.09, 0.14); api.msg(ev.on ? (f.mode === 'glide' ? 'Landing itself' : 'Autopilot on') : f.mode === 'glide' ? 'You are landing it' : 'You are flying', ''); }
       else if (ev.what === 'no') { A.beep(330, 0.15, 0.14); api.msg('Not lined up with the runway: land it by hand', 'bad'); }
-      else if (ev.what === 'tank') { A.clunk(); G.fx.shake = Math.max(G.fx.shake, 0.35); if (tank && tank.parent === orb) { orb.remove(tank); tank.position.copy(TANK).applyQuaternion(f.q).add(f.pos); tank.quaternion.copy(f.q); g.scene.add(tank); loose = { m: tank, v: _a.set(0, -7, 0).applyQuaternion(f.q).add(f.vel).clone(), t: 0 }; } api.msg('Fuel tank away', ''); if (f.mode === 'glide') api.msg('No engines now: glide down and land', 'bad'); }
+      else if (ev.what === 'tank') { A.clunk(); G.fx.shake = Math.max(G.fx.shake, 0.35); if (tank && tank.parent === orb) { orb.remove(tank); tank.userData.struts[0].visible = false; tank.position.copy(TANK).applyQuaternion(f.q).add(f.pos); tank.quaternion.copy(f.q); g.scene.add(tank); loose = { m: tank, v: _a.set(0, -7, 0).applyQuaternion(f.q).add(f.vel).clone(), t: 0 }; } api.msg('Fuel tank away', ''); if (f.mode === 'glide') api.msg('No engines now: glide down and land', 'bad'); }
       else if (ev.what === 'float') { A.beep(880, 0.2, 0.14); api.msg('YOU ARE IN SPACE', 'big'); }
       else if (ev.what === 'home') api.msg('Going home to ' + f.ap.name, '');
       else if (ev.what === 'glide') api.msg(f.ap.name + ' ahead. No engines: one try', '');
@@ -192,7 +194,7 @@
     sync(dt) {
       const f = g.flight, s = g.spec;
       if (prop) { // nose down and off to the left, so that the flames pass over it
-        const m = prop.m, t = prop.t += dt, e = _e.setFromQuaternion(m.quaternion, 'YXZ'), k = 1 - Math.exp(-0.5 * dt); e.x += (-0.16 - e.x) * k; e.z += (0.42 * smooth(1.5, 5, t) - e.z) * k; e.y += e.z * 0.05 * dt; m.quaternion.setFromEuler(e); const v = Math.max(120, prop.v.length()); _a.set(0, 0, -1).applyQuaternion(m.quaternion); _a.y -= 0.03; prop.v.lerp(_a.multiplyScalar(v), 1 - Math.exp(-0.9 * dt)); m.position.addScaledVector(prop.v, dt); if (t > 60 || m.position.distanceTo(f.pos) > 16000 || m.position.y < 400) { g.scene.remove(m); prop = null; }
+        const m = prop.m, t = prop.t += dt; prop.low.position.y = prop.y - 2.6 * smooth(0.1, 1.3, t); prop.low.visible = t < 1.3; const e = _e.setFromQuaternion(m.quaternion, 'YXZ'), k = 1 - Math.exp(-0.5 * dt); e.x += (-0.16 - e.x) * k; e.z += (0.42 * smooth(1.5, 5, t) - e.z) * k; e.y += e.z * 0.05 * dt; m.quaternion.setFromEuler(e); const v = Math.max(120, prop.v.length()); _a.set(0, 0, -1).applyQuaternion(m.quaternion); _a.y -= 0.03; prop.v.lerp(_a.multiplyScalar(v), 1 - Math.exp(-0.9 * dt)); m.position.addScaledVector(prop.v, dt); if (t > 60 || m.position.distanceTo(f.pos) > 16000 || m.position.y < 400) { g.scene.remove(m); prop = null; }
       }
       if (loose) { const h = dt * (f.warp || 1); loose.t += h; loose.v.y -= 9.5 * h; loose.m.position.addScaledVector(loose.v, h); loose.m.quaternion.multiply(_q.setFromAxisAngle(_a.set(1, 0.15, 0).normalize(), 0.05 * h)); if (loose.t > 90 || loose.m.position.y < 300) { g.scene.remove(loose.m); loose = null; } }
       if (!s.space) return; const to = f.mode === 'boost' ? mix(118, 78, smooth(3, 14, f.t)) : f.mode === 'coast' ? 58 : f.onGround ? 40 : 46; s.cam.dist += (to - s.cam.dist) * (1 - Math.exp(-0.9 * dt)); s.cam.height = s.cam.dist * 0.13;
