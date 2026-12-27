@@ -292,6 +292,78 @@ window.G = {};
       stats: '88.4 m span · 640 t · 6 × D-18T turbofans · 32 wheels'
     }
     ,{
+      id: 'f117', name: 'Lockheed F-117A Nighthawk', role: 'Stealth attack aircraft', origin: 'USA', price: 480000,
+      mass: 21000, S: 84.8, span: 13.21, length: 20.09,
+      thrustDry: 96000, thrustAB: 0, machThrust: -0.1,
+      CL0: 0.06, CLa: 2.7, alphaStall: 0.42, flapCL: 0.1, CD0: 0.0185, k: 0.16, CDw: 0.07,
+      maxG: 6, minG: -2, rollRate: 2.2, pitchRate: 0.6, yawRate: 0.25, tauRoll: 0.22, tauPitch: 0.28,
+      qRef: 5000, machLimit: 0.92, ceiling: 13700, gearH: 2.05, maxRot: 0.2, sinkLimit: 5, spool: 0.55,
+      weapons: [{ type: 'gbu31', count: 2 }, { type: 'b61', count: 2 }], flares: 0,
+      cam: { dist: 31, height: 6.2, cockpit: [0, 0.98, -5.35] },
+      sound: { whine: [700, 2200, 0.025, 'sine'], roar: [600, 0.36], rumble: [130, 0.45], ab: 0 },
+      stats: 'Mach 0.92 · invisible to radar · 2 × F404-F1D2'
+    }
+    ,{
+      id: 'f14', name: 'Grumman F-14D Tomcat', role: 'Carrier fighter, swing wing', origin: 'USA', price: 340000,
+      mass: 27000, S: 52.5, span: 19.55, length: 19.1,
+      thrustDry: 143000, thrustAB: 240000, machThrust: 0.22,
+      CL0: 0.12, CLa: 4.6, alphaStall: 0.42, flapCL: 0.6, CD0: 0.0195, k: 0.105, CDw: 0.025,
+      maxG: 7.5, minG: -3, rollRate: 3.0, pitchRate: 0.85, yawRate: 0.36, tauRoll: 0.2, tauPitch: 0.24,
+      qRef: 5000, machLimit: 2.34, ceiling: 16150, gearH: 2.35, maxRot: 0.2, sinkLimit: 7.5, spool: 0.6,
+      weapons: [{ type: 'gbu12', count: 4 }, { type: 'mk84', count: 4 }], flares: 40,
+      cam: { dist: 33, height: 6.2, cockpit: [0, 0.96, -5.7] },
+      sound: { whine: [620, 2500, 0.045, 'sawtooth'], roar: [650, 0.58], rumble: [125, 0.62], ab: 1.05 },
+      stats: 'Mach 2.34 · wings sweep by themselves · 2 × F110-GE-400'
+    }
+    ,{
+      id: 'xb70', name: 'North American XB-70A Valkyrie', role: 'Mach 3 bomber prototype', origin: 'USA', price: 1600000,
+      mass: 190000, S: 585, span: 32.0, length: 56.6,
+      thrustDry: 510000, thrustAB: 800000, machThrust: 1.25,
+      CL0: 0.05, CLa: 2.6, alphaStall: 0.42, flapCL: 0.05, CD0: 0.0098, k: 0.11, CDw: 0.005,
+      maxG: 3, minG: -1, rollRate: 0.8, pitchRate: 0.2, yawRate: 0.1, tauRoll: 0.45, tauPitch: 0.55,
+      qRef: 4600, machLimit: 3.1, ceiling: 23600, gearH: 4.5, maxRot: 0.17, sinkLimit: 4.5, spool: 0.4,
+      weapons: [{ type: 'mk84', count: 14 }, { type: 'b61', count: 4 }], flares: 0,
+      cam: { dist: 90, height: 16, cockpit: [-0.45, 1.42, -21.9] },
+      sound: { whine: [380, 1400, 0.035, 'sawtooth'], roar: [520, 0.75], rumble: [92, 0.95], ab: 1.5 },
+      stats: 'Mach 3.1 · wing tips fold down · 6 × YJ93-GE-3'
+    }
+    ,{
+      id: 'concorde', name: 'Concorde', role: 'Supersonic airliner (civil)', origin: 'Europe', price: 1300000, civil: true,
+      mass: 150000, S: 358, span: 25.6, length: 61.66,
+      thrustDry: 560000, thrustAB: 680000, machThrust: 0.55,
+      CL0: 0.05, CLa: 2.7, alphaStall: 0.42, flapCL: 0.08, CD0: 0.0112, k: 0.115, CDw: 0.006,
+      maxG: 2.5, minG: -1, rollRate: 0.75, pitchRate: 0.19, yawRate: 0.1, tauRoll: 0.45, tauPitch: 0.55,
+      qRef: 4400, machLimit: 2.04, ceiling: 18300, gearH: 5.0, maxRot: 0.2, sinkLimit: 4.5, spool: 0.4, landPay: 80000,
+      weapons: [], flares: 0,
+      cam: { dist: 96, height: 17, cockpit: [-0.45, 0.8, -23.1] },
+      sound: { whine: [400, 1500, 0.04, 'sawtooth'], roar: [540, 0.72], rumble: [98, 0.9], ab: 1.3 },
+      stats: 'Mach 2.04 · nose lowers for landing · 4 × Olympus 593'
+    }
+    ,{
+      id: 'a380', name: 'Airbus A380-800', role: 'Largest airliner in the world (civil)', origin: 'Europe', price: 1400000, civil: true,
+      mass: 420000, S: 845, span: 79.8, length: 72.7,
+      thrustDry: 1360000, thrustAB: 0, machThrust: -0.5,
+      CL0: 0.3, CLa: 5.3, alphaStall: 0.26, flapCL: 0.95, CD0: 0.0175, k: 0.043, CDw: 0.09,
+      maxG: 2.2, minG: -0.9, rollRate: 0.28, pitchRate: 0.1, yawRate: 0.065, tauRoll: 0.85, tauPitch: 0.85,
+      qRef: 3100, machLimit: 0.89, ceiling: 13100, gearH: 6.6, maxRot: 0.15, sinkLimit: 4, spool: 0.26, landPay: 95000,
+      weapons: [], flares: 0,
+      cam: { dist: 126, height: 25, cockpit: [-0.6, 0.85, -32.9] },
+      sound: { whine: [190, 620, 0.06, 'sawtooth'], roar: [430, 0.55], rumble: [85, 0.72], ab: 0 },
+      stats: 'Two full decks · 79.8 m span · 575 t · 4 × Trent 900'
+    }
+    ,{
+      id: 'b747', name: 'Boeing 747-400', role: 'Jumbo jet (civil)', origin: 'USA', price: 900000, civil: true,
+      mass: 300000, S: 525, span: 64.4, length: 70.7,
+      thrustDry: 1100000, thrustAB: 0, machThrust: -0.5,
+      CL0: 0.28, CLa: 5.2, alphaStall: 0.26, flapCL: 0.98, CD0: 0.018, k: 0.045, CDw: 0.08,
+      maxG: 2.3, minG: -0.9, rollRate: 0.33, pitchRate: 0.11, yawRate: 0.07, tauRoll: 0.75, tauPitch: 0.8,
+      qRef: 3200, machLimit: 0.92, ceiling: 13750, gearH: 5.5, maxRot: 0.15, sinkLimit: 4, spool: 0.28, landPay: 75000,
+      weapons: [], flares: 0,
+      cam: { dist: 116, height: 23, cockpit: [-0.55, 3.0, -30.6] },
+      sound: { whine: [210, 700, 0.07, 'sawtooth'], roar: [460, 0.55], rumble: [90, 0.7], ab: 0 },
+      stats: 'Mach 0.92 · the famous hump · 4 × CF6-80C2'
+    }
+    ,{
       id: 'rocket', name: 'Artemis Moon Rocket', role: 'Space launch vehicle', origin: 'USA', price: 2000000, civil: true, rocket: true,
       mass: 560000, S: 80, span: 16, length: 72, thrustDry: 14000000, thrustAB: 0,
       dryMass: 60000, fuelMass: 500000, thrust: 14000000, isp: 1100, cdA: 32,

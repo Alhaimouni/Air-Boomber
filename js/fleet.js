@@ -17,6 +17,7 @@
   function tipRail(m, x, y, z, len, r, mat) { both(m, at(box(0.09, 0.11, len * 0.72, mat), x, y, z + len * 0.06)); if (K.full) both(m, at(K.aam(len, r), x + r + 0.04, y, z)); }
   const usGrey = 0x79828b, usGrey2 = 0x636c75;
 
+  K.kit = { begin, insignia, TE, LE }; // for fleet2.js
   const B = G.AF.builders = {
     f16(s) {
       const { m, core } = begin(), b = paint(usGrey), b2 = paint(usGrey2), rad = K.radome(0x545b62, 0.55);
