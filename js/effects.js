@@ -32,8 +32,9 @@
       float a = iM.x, ca = cos(a), sa = sin(a); vQ = position.xy; vRot = vec2(ca, sa); float c = floor(iM.y * 4.0);
       vT = vec2(position.x * 0.48 + 0.5 + mod(c, 2.0), position.y * 0.48 + 0.5 + floor(c * 0.5)) * 0.5;
       vC = iC; vM = vec3(iM.z, iM.w, iP.w); vec2 o = vec2(position.x * ca - position.y * sa, position.x * sa + position.y * ca) * iP.w * 0.5;
+      // iR.w: 1 for the puffs of a storm, which ride with the wind between two sorts; 0 for the rest. Every mesh with this shader needs iR: a missing attribute reads as (0, 0, 0, 1), which made smoke slide downwind and jump back.
       // A puff faces the eye, and which way up it is comes from the world (iR), never from the camera: when the aircraft banks or turns, the clouds stay put
-      vec3 P = iP.xyz + drift * iR.w, eye = P - cameraPosition; vD = max(length(eye), 0.01); vec3 F = eye / vD, U = cloud > 0.5 ? iR.xyz : vec3(0.0, 1.0, 0.0); U -= F * dot(U, F); float ul = length(U); U = ul > 0.02 ? U / ul : normalize(vec3(1.0, 0.0, 0.0) - F * F.x); vec3 Rt = cross(F, U);
+      vec3 P = iP.xyz + drift * iR.w, eye = P - cameraPosition; vD = max(length(eye), 0.01); vec3 F = eye / vD, U = iR.xyz; U -= F * dot(U, F); float ul = length(U); U = ul > 0.02 ? U / ul : normalize(vec3(1.0, 0.0, 0.0) - F * F.x); vec3 Rt = cross(F, U);
       vSun = vec3(dot(sunW, Rt), dot(sunW, U), -dot(sunW, F)); vUp = vec3(Rt.y, U.y, -F.y);
       vec3 q3 = Rt * o.x + U * o.y; vec4 mv = viewMatrix * vec4(P + q3, 1.0); vY = P.y + q3.y - ground; gl_Position = projectionMatrix * mv;
       vFc = hazeAt(fogC, eye); vWx = vec3(0.0); vSh = 1.0; if (uWx[0].x > 0.5) { if (cloud < 0.5) vSh = 0.15 + 0.85 * wxShade(P); /* smoke under a storm cloud is out of the sun */ vec3 wd = eye; vWx = wxPath(cameraPosition, wd, cloud > 0.5 ? uWx[0].y : 1.0); }
@@ -75,10 +76,10 @@
     constructor(n, kind) {
       this.n = n; this.next = 0; this.kind = kind; this.alive = 0; const F = (k) => new Float32Array(n * k);
       this.pos = F(3); this.vel = F(3); this.size = F(1); this.life = F(1); this.max = F(1); this.s0 = F(1); this.s1 = F(1); this.base = F(4); this.drag = F(1); this.grav = F(1);
-      this.al = F(1); this.ht = F(1); this.h0 = F(1); this.cool = F(1); this.rot = F(1); this.spin = F(1); this.sd = F(1); this.wr = F(1);
+      this.al = F(1); this.ht = F(1); this.h0 = F(1); this.cool = F(1); this.rot = F(1); this.spin = F(1); this.sd = F(1); this.wr = F(1); this.up = F(3);
     }
     spawn(x, y, z, vx, vy, vz, life, s0, s1, r, g, b, a, drag, grav, heat, cool) {
-      const i = this.next, j = i * 3, q = i * 4; this.next = (i + 1) % this.n; this.live = true;
+      const i = this.next, j = i * 3, q = i * 4; this.next = (i + 1) % this.n; this.live = true; this.up[j] = this.up[j + 2] = 0; this.up[j + 1] = 1;
       this.pos[j] = x; this.pos[j + 1] = y; this.pos[j + 2] = z; this.vel[j] = vx; this.vel[j + 1] = vy; this.vel[j + 2] = vz;
       this.life[i] = this.max[i] = life; this.s0[i] = s0; this.s1[i] = s1;
       this.base[q] = lin(r); this.base[q + 1] = lin(g); this.base[q + 2] = lin(b); this.base[q + 3] = a;
@@ -106,7 +107,7 @@
 
   const quadGeo = (n) => {
     const g = new T.InstancedBufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
-    ['iP', 'iC', 'iM'].forEach((k) => g.setAttribute(k, new T.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(T.DynamicDrawUsage))); g.instanceCount = 0; return g;
+    ['iP', 'iC', 'iM', 'iR'].forEach((k) => g.setAttribute(k, new T.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(T.DynamicDrawUsage))); g.instanceCount = 0; return g;
   };
   const BK = 2048, cnt = new Uint32Array(BK + 1);
   const bucket = (d2) => { const b = BK - 1 - Math.floor(Math.log2(d2 + 1) * 58); return b < 0 ? 0 : b >= BK ? BK - 1 : b; }; // far first
@@ -116,14 +117,18 @@
       this.mat = G.spriteMat(tex, 0); this.mesh = new T.Mesh(this.geo, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = order; this.mesh.visible = false; scene.add(this.mesh);
     }
     draw(cam) {
-      let m = 0; cnt.fill(0); const K = this.key, Rf = this.ref, A = this.geo.attributes, P = A.iP.array, C = A.iC.array, M = A.iM.array;
+      let m = 0; cnt.fill(0); const K = this.key, Rf = this.ref, A = this.geo.attributes, P = A.iP.array, C = A.iC.array, M = A.iM.array, R = A.iR.array;
       this.pools.forEach((o, oi) => { if (!o.alive) return; const p = o.pos; for (let i = 0; i < o.n; i++) if (o.life[i] > 0) { const dx = p[i * 3] - cam.x, dy = p[i * 3 + 1] - cam.y, dz = p[i * 3 + 2] - cam.z, b = bucket(dx * dx + dy * dy + dz * dz); K[m] = b; Rf[m++] = i * 4 + oi; cnt[b + 1]++; } });
       this.mesh.visible = m > 0; this.geo.instanceCount = m; if (!m) return; for (let b = 0; b < BK; b++) cnt[b + 1] += cnt[b];
       for (let j = 0; j < m; j++) {
         const o = this.pools[Rf[j] & 3], i = Rf[j] >> 2, q = cnt[K[j]]++ * 4; P[q] = o.pos[i * 3]; P[q + 1] = o.pos[i * 3 + 1]; P[q + 2] = o.pos[i * 3 + 2]; P[q + 3] = o.size[i];
         C[q] = o.base[i * 4]; C[q + 1] = o.base[i * 4 + 1]; C[q + 2] = o.base[i * 4 + 2]; C[q + 3] = o.al[i]; M[q] = o.rot[i]; M[q + 1] = o.sd[i]; M[q + 2] = o.ht[i]; M[q + 3] = o.wr[i];
+        // its own "up", kept square to the line of sight as for the clouds below: flying over smoke never spins it round
+        const u = o.up, h = i * 3; let x = P[q] - cam.x, y = P[q + 1] - cam.y, z = P[q + 2] - cam.z; const l = 1 / (Math.sqrt(x * x + y * y + z * z) || 1); x *= l; y *= l; z *= l;
+        let d = u[h] * x + u[h + 1] * y + u[h + 2] * z, a = u[h] - x * d, b = u[h + 1] - y * d, e = u[h + 2] - z * d, n = Math.sqrt(a * a + b * b + e * e); if (n < 0.05) { a = 1 - x * x; b = -y * x; e = -z * x; n = Math.sqrt(a * a + b * b + e * e) || 1; }
+        R[q] = u[h] = a / n; R[q + 1] = u[h + 1] = b / n; R[q + 2] = u[h + 2] = e / n; R[q + 3] = 0;
       }
-      [A.iP, A.iC, A.iM].forEach((a) => { a.clearUpdateRanges(); a.addUpdateRange(0, m * 4); a.needsUpdate = true; });
+      [A.iP, A.iC, A.iM, A.iR].forEach((a) => { a.clearUpdateRanges(); a.addUpdateRange(0, m * 4); a.needsUpdate = true; });
     }
   }
   const SG = { value: 0 }, SU = { sunW: { value: new T.Vector3(0, 1, 0) }, drift: { value: new T.Vector3() }, fogC: { value: new T.Color(0xa9c3dc) }, fogD: { value: 0 }, uWx: G.WX.u };
@@ -223,7 +228,7 @@
           D.push([cx + Math.cos(a) * q * sp, cy + hgt * sp * 0.62 + sz * 0.16, cz + Math.sin(a) * q * sp * el, sz, sh, sh, sh, 0.62 + 0.3 * (1 - q), r() * 6.283, r() * 0.999, 0, 0.12 + 0.3 * q]);
         }
       }
-      this.cl0 = D; this.cl = D.slice(); const g = quadGeo(D.length + G.WX.MAX * G.WX.PUFFS); g.setAttribute('iR', new T.InstancedBufferAttribute(new Float32Array(g.attributes.iP.array.length), 4).setUsage(T.DynamicDrawUsage)); this.cloudMat = G.spriteMat(tex, 1); const m = this.cloudMesh = new T.Mesh(g, this.cloudMat); g.instanceCount = D.length; m.frustumCulled = false; m.renderOrder = 4; this.scene.add(m); this.clT = 0; this._sortClouds(new T.Vector3());
+      this.cl0 = D; this.cl = D.slice(); const g = quadGeo(D.length + G.WX.MAX * G.WX.PUFFS); this.cloudMat = G.spriteMat(tex, 1); const m = this.cloudMesh = new T.Mesh(g, this.cloudMat); g.instanceCount = D.length; m.frustumCulled = false; m.renderOrder = 4; this.scene.add(m); this.clT = 0; this._sortClouds(new T.Vector3());
     }
     _sortClouds(cam) {
       const W = G.game.weather, D = this.cl; // storm clouds join the same batch and move with their storm
@@ -270,7 +275,7 @@
     }
 
     ring(p, maxR, speed, color, opacity) {
-      const m = new T.Mesh(this.ringGeo, new T.MeshBasicMaterial({ color: color || 0xffffff, transparent: true, opacity: opacity || 0.5, depthWrite: false, side: T.DoubleSide }));
+      const m = new T.Mesh(this.ringGeo, this._ringMat(color || 0xffffff, opacity || 0.5));
       m.position.set(p.x, Math.max(p.y, 1), p.z); this.scene.add(m); this.rings.push({ m, r: 2, maxR, speed, o: opacity || 0.5 });
     }
     decal(p, r) {
@@ -282,6 +287,11 @@
       const l = this.lights[0].userData.t > this.lights[1].userData.t ? this.lights[1] : this.lights[0];
       l.position.set(p.x, p.y + 20, p.z); l.intensity = intensity; l.userData.t = dur; l.userData.d = dur; l.userData.i = intensity;
     }
+
+    // hidden stand-ins that keep the shaders of things seen only now and then (a fireball, a ring) built from the start
+    warm() { [this._ballMat(), this._ringMat(0xffffff, 0.5)].forEach((m) => { const o = new T.Mesh(this.ballGeo, m); o.visible = false; this.scene.add(o); }); }
+    _ballMat() { return new T.MeshBasicMaterial({ color: 0xfff1c9, transparent: true, opacity: 1, fog: false, depthWrite: false }); }
+    _ringMat(color, opacity) { return new T.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: T.DoubleSide }); }
 
     // conventional blast; R = damage radius. o.n: outward normal of the wall it went off against; o.air: nothing around it
     explosion(p, R, camPos, o) {
@@ -342,7 +352,7 @@
 
     megaBlast(p, R, camPos) {
       const y = Math.max(p.y, 30), f = this.fire, mu = this.mush, rnd = Math.random;
-      const ball = new T.Mesh(this.ballGeo, new T.MeshBasicMaterial({ color: 0xfff1c9, transparent: true, opacity: 1, fog: false, depthWrite: false }));
+      const ball = new T.Mesh(this.ballGeo, this._ballMat());
       ball.position.set(p.x, y, p.z); this.scene.add(ball); this.balls.push({ m: ball, t: 0, R: R * 0.24 });
       this.ring(p, R * 4, 450, 0xffffff, 0.5); this.ring({ x: p.x, y: 3, z: p.z }, R * 1.8, 160, 0xcbb89a, 0.6);
       for (let i = 0; i < 150; i++) { // base surge: dust rolling outward along the ground, stays for minutes

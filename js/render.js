@@ -164,8 +164,10 @@
       const R = this.r, M = this.mips, S = this.scene; this.size();
       R.setRenderTarget(this.rt); this.back.visible = false; R.render(S, camera);
       const au = R.shadowMap.autoUpdate; R.shadowMap.autoUpdate = false;
-      if (cockpit) { this.back.visible = true; camera.layers.set(1); R.render(S, camera); camera.layers.set(0); }
-      const ac = R.autoClear; R.autoClear = false;
+      const ac = R.autoClear;
+      // without multisampling nothing is thrown away, and a target cannot be read while it is drawn on (everything outside came out black): only the depth starts afresh
+      if (cockpit) { if (this.samples) this.back.visible = true; else { R.autoClear = false; R.clearDepth(); } camera.layers.set(1); R.render(S, camera); camera.layers.set(0); }
+      R.autoClear = false;
       this.pass(this.first, this.rt, M[0]); for (let i = 1; i < LV; i++) this.pass(this.down, M[i - 1], M[i]);
       for (let i = LV - 1; i > 0; i--) this.pass(this.up, M[i], M[i - 1]);
       const U = this.fin.uniforms; U.asp.value = camera.aspect; U.seed.value = (U.seed.value + 7.3) % 97;

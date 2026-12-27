@@ -259,13 +259,13 @@
     update(cam) {
       this.on = cam.y - Math.max(0, this.heightAt(cam.x, cam.z)) < this.far.value; if (!this.on) return;
       const cx = Math.floor(cam.x / CELL - GRID / 2 + 0.5), cz = Math.floor(cam.z / CELL - GRID / 2 + 0.5); if (cx === this.cx && cz === this.cz && !this.todo) return;
-      let left = this.cx === undefined || Math.abs(cx - this.cx) > 3 || Math.abs(cz - this.cz) > 3 ? 1e9 : 12, n = 0; this.cx = cx; this.cz = cz; this.todo = false;
+      let left = this.cx === undefined || Math.abs(cx - this.cx) > 3 || Math.abs(cz - this.cz) > 3 ? 1e9 : 4, n = 0; this.cx = cx; this.cz = cz; this.todo = false;
       for (let j = cz; j < cz + GRID; j++) for (let i = cx; i < cx + GRID; i++) {
         const s = ((j % GRID) + GRID) % GRID * GRID + ((i % GRID) + GRID) % GRID; if (this.has[s] === i && this.hasZ[s] === j) continue;
         if (left-- <= 0) { this.todo = true; j = 1e9; break; }
         this.has[s] = i; this.hasZ[s] = j; this._fill(s, i, j); n++;
       }
-      if (n) this.tex.needsUpdate = true;
+      if (n) this.fresh = true; if (this.fresh && !this.todo) { this.fresh = false; this.tex.needsUpdate = true; } // sent once, when the last of them is planted
     }
     // the ground there has changed: plant those squares again
     replant(x, z, r) { for (let j = Math.floor((z - r) / CELL); j <= Math.floor((z + r) / CELL); j++) for (let i = Math.floor((x - r) / CELL); i <= Math.floor((x + r) / CELL); i++) this.has[((j % GRID) + GRID) % GRID * GRID + ((i % GRID) + GRID) % GRID] = NaN; this.todo = true; }

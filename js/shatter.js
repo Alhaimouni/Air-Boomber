@@ -83,27 +83,38 @@
       if (o === ck || o === fp || fl.has(o) || (!o.visible && o !== model && o !== model.userData.core)) return;
       const mt = o.material;
       if (o.isMesh && mt && !Array.isArray(mt) && mt.visible && mt.blending !== T.AdditiveBlending && (o.layers.mask & 9) && o.geometry.attributes.position && o.geometry.attributes.normal && !o.isInstancedMesh) {
-        const geo = o.geometry, ix = geo.index, A = geo.attributes, cnt = ix ? ix.count : A.position.count, names = Object.keys(A).filter((k) => A[k].isBufferAttribute); _m.multiplyMatrices(inv, o.matrixWorld); _n.getNormalMatrix(_m);
-        const key0 = mt.uuid + '|' + names.sort().join();
-        for (let i = 0; i + 2 < cnt; i += 3) {
-          const id = [0, 1, 2].map((k) => (ix ? ix.getX(i + k) : i + k)); _w.set(0, 0, 0); const P = [];
-          for (let k = 0; k < 3; k++) { _v.fromBufferAttribute(A.position, id[k]).applyMatrix4(_m); P.push(_v.x, _v.y, _v.z); _w.addScaledVector(_v, 1 / 3); }
-          const ax = Math.abs(_w.x) / span, z = (_w.z - zc) / len, r = ax > 0.33 ? (_w.x < 0 ? 0 : 2) : ax > 0.13 ? (_w.x < 0 ? 1 : 3) : z < -0.2 ? 4 : z < 0.14 ? 5 : _w.y > len * 0.1 ? 7 : 6;
-          const k2 = r + '|' + key0; let e = bins.get(k2); if (!e) { e = { r, mt, names, a: {}, sz: {}, nm: {} }; names.forEach((q) => { e.a[q] = []; e.sz[q] = A[q].itemSize; }); bins.set(k2, e); }
-          for (let k = 0; k < 3; k++) names.forEach((q) => { if (q === 'position') e.a[q].push(P[k * 3], P[k * 3 + 1], P[k * 3 + 2]); else if (q === 'normal') { _v.fromBufferAttribute(A.normal, id[k]).applyMatrix3(_n).normalize(); e.a[q].push(_v.x, _v.y, _v.z); }
-            else { const a = A[q]; e.a[q].push(a.getX(id[k])); if (a.itemSize > 1) e.a[q].push(a.getY(id[k])); if (a.itemSize > 2) e.a[q].push(a.getZ(id[k])); if (a.itemSize > 3) e.a[q].push(a.getW(id[k])); } });
+        // every corner is moved once, the triangles are counted per piece, and only then copied: this runs in the very frame of the crash
+        const geo = o.geometry, ix = geo.index ? geo.index.array : null, A = geo.attributes, names = Object.keys(A).filter((k) => A[k].isBufferAttribute), nv = A.position.count, nt = Math.floor((ix ? ix.length : nv) / 3), src = {};
+        _m.multiplyMatrices(inv, o.matrixWorld); _n.getNormalMatrix(_m); const e = _m.elements, h = _n.elements;
+        names.forEach((q) => {
+          const a = A[q], z = a.itemSize; let d = a.array;
+          if (q === 'position' || q === 'normal' || a.normalized) { d = new Float32Array(nv * z); if (a.normalized) for (let i = 0; i < nv; i++) for (let k = 0; k < z; k++) d[i * z + k] = a.getComponent(i, k); else d.set(a.array.subarray(0, nv * z)); }
+          if (q === 'position') for (let i = 0; i < d.length; i += 3) { const x = d[i], y = d[i + 1], w = d[i + 2]; d[i] = e[0] * x + e[4] * y + e[8] * w + e[12]; d[i + 1] = e[1] * x + e[5] * y + e[9] * w + e[13]; d[i + 2] = e[2] * x + e[6] * y + e[10] * w + e[14]; }
+          else if (q === 'normal') for (let i = 0; i < d.length; i += 3) { const x = d[i], y = d[i + 1], w = d[i + 2], a0 = h[0] * x + h[3] * y + h[6] * w, a1 = h[1] * x + h[4] * y + h[7] * w, a2 = h[2] * x + h[5] * y + h[8] * w, l = 1 / (Math.sqrt(a0 * a0 + a1 * a1 + a2 * a2) || 1); d[i] = a0 * l; d[i + 1] = a1 * l; d[i + 2] = a2 * l; }
+          src[q] = d;
+        });
+        const P = src.position, reg = new Uint8Array(nt), num = new Uint32Array(REG);
+        for (let t = 0; t < nt; t++) {
+          const a = (ix ? ix[t * 3] : t * 3) * 3, b = (ix ? ix[t * 3 + 1] : t * 3 + 1) * 3, c = (ix ? ix[t * 3 + 2] : t * 3 + 2) * 3, wx = (P[a] + P[b] + P[c]) / 3, wy = (P[a + 1] + P[b + 1] + P[c + 1]) / 3, ax = Math.abs(wx) / span, z = ((P[a + 2] + P[b + 2] + P[c + 2]) / 3 - zc) / len;
+          num[reg[t] = ax > 0.33 ? (wx < 0 ? 0 : 2) : ax > 0.13 ? (wx < 0 ? 1 : 3) : z < -0.2 ? 4 : z < 0.14 ? 5 : wy > len * 0.1 ? 7 : 6]++;
+        }
+        const key0 = mt.uuid + '|' + names.map((q) => q + A[q].itemSize).sort().join();
+        for (let r = 0; r < REG; r++) {
+          if (!num[r]) continue; const k2 = r + '|' + key0; let g = bins.get(k2); if (!g) bins.set(k2, g = { r, mt, names, sz: {}, n: 0, parts: [] }); names.forEach((q) => { g.sz[q] = A[q].itemSize; });
+          const id = new Uint32Array(num[r] * 3); let w = 0; for (let t = 0; t < nt; t++) if (reg[t] === r) for (let k = 0; k < 3; k++) id[w++] = ix ? ix[t * 3 + k] : t * 3 + k; g.parts.push([src, id]); g.n += id.length;
         }
       }
       o.children.forEach(walk);
     };
     walk(model);
+    bins.forEach((g) => { g.a = {}; g.names.forEach((q) => { const z = g.sz[q], d = g.a[q] = new Float32Array(g.n * z); let w = 0; g.parts.forEach((p) => { const f = p[0][q], id = p[1]; for (let i = 0; i < id.length; i++) for (let k = 0, o = id[i] * z; k < z; k++) d[w++] = f[o + k]; }); }); });
     const out = [];
     for (let r = 0; r < REG; r++) {
       const es = [...bins.values()].filter((e) => e.r === r); let n = 0, x = 0, y = 0, z = 0; es.forEach((e) => { const p = e.a.position; for (let i = 0; i < p.length; i += 3) { x += p[i]; y += p[i + 1]; z += p[i + 2]; n++; } }); if (n < 12) continue;
       x /= n; y /= n; z /= n; const g = new T.Group(); let rad = 0;
-      es.forEach((e) => { const p = e.a.position; for (let i = 0; i < p.length; i += 3) { p[i] -= x; p[i + 1] -= y; p[i + 2] -= z; rad = Math.max(rad, Math.hypot(p[i], p[i + 1], p[i + 2])); }
-        const geo = new T.BufferGeometry(); e.names.forEach((q) => geo.setAttribute(q, new T.Float32BufferAttribute(e.a[q], e.sz[q]))); const m = new T.Mesh(geo, e.mt); m.castShadow = true; m.receiveShadow = true; g.add(m); });
-      out.push({ g, off: new T.Vector3(x, y, z), rad, r });
+      es.forEach((e) => { const p = e.a.position; for (let i = 0; i < p.length; i += 3) { p[i] -= x; p[i + 1] -= y; p[i + 2] -= z; rad = Math.max(rad, p[i] * p[i] + p[i + 1] * p[i + 1] + p[i + 2] * p[i + 2]); }
+        const geo = new T.BufferGeometry(); e.names.forEach((q) => geo.setAttribute(q, new T.BufferAttribute(e.a[q], e.sz[q]))); const m = new T.Mesh(geo, e.mt); m.castShadow = true; m.receiveShadow = true; g.add(m); });
+      rad = Math.sqrt(rad); out.push({ g, off: new T.Vector3(x, y, z), rad, r });
     }
     return out;
   }
