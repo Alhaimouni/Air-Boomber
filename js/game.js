@@ -219,12 +219,17 @@
   }
 
   // ---------- flight setup
+  // the shaders of the aircraft with its cockpit, all asked for together while the flight is being set up: the driver builds them side by side,
+  // and neither the first look into the cockpit nor a crash has to wait for one
+  function warmModel() {
+    const rt = renderer.getRenderTarget(); if (g.post && eff().post) renderer.setRenderTarget(g.post.rt); renderer.compile(g.model, camera, scene); renderer.setRenderTarget(rt);
+  }
   function startFlight(air, quiet) {
     if (!g.boarding) G.Walk.reset();
     const s = g.spec = G.Maks.spec(g.forceSpec || G.AIRCRAFT[hIdx], !g.forceSpec && g.mode === 'free' && maksOn()); wing.toggle(false);
     G.audio.init(); G.audio.setAircraft(s);
     if (g.model) scene.remove(g.model);
-    g.model = G.buildAircraft(s, { paint: g.boarding || paintOf(s.id) }); scene.add(g.model);
+    g.model = G.buildAircraft(s, { paint: g.boarding || paintOf(s.id) }); scene.add(g.model); warmModel();
     g.flight = s.rocket ? new G.RocketFlight(s) : new G.Flight(s);
     if (s.rocket) { air = false; G.Moon.init(scene, moon, g.world); }
     if (!s.rocket) G.Space.stop();
@@ -1271,7 +1276,13 @@
     if (isAuto()) auto.lvl = autoStart();
     applyGfx();
     if (g.post && eff().post) renderer.setRenderTarget(g.post.rt); // shaders differ between the HDR frame and the screen
+    g.world.street = new G.Street(g.world); G.fx.warm(); // these used to be made at the first city and the first big blast, which froze the picture there
     renderer.compile(scene, camera); renderer.setRenderTarget(null); // build every shader now, so none is compiled mid-flight (that is what causes first-look stutter)
+    { // the shadow passes use small shaders of their own, one for plain and one for repeated shapes
+      const b = new T.BoxGeometry(1, 1, 1), depth = (side) => new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, side });
+      renderer.setRenderTarget(g.cabin.a);
+      [[scene, depth(T.FrontSide), depth(T.BackSide), depth(T.DoubleSide), g.farShadow.mat], [g.cabin.s, g.cabin.s.overrideMaterial]].forEach((l) => { const all = new T.Group(); l.slice(1).forEach((m) => all.add(new T.Mesh(b, m), new T.InstancedMesh(b, m, 1))); renderer.compile(all, camera, l[0]); });
+      renderer.setRenderTarget(null); }
     g.scene = scene;
     G.Walk.init(g, { msg, fade,
       // take a parked aircraft: a flight like any other, but starting where it stood. It is only borrowed: it is not added to the hangar
