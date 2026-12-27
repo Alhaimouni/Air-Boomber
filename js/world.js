@@ -536,14 +536,10 @@
       const L = LAKES, rivers = this.rivers = [[0, 1], [1, 6], [2, 3], [2, 5], [4, 11], [6, 7], [3, 10]].map((p, i) => wiggle(L[p[0]].x, L[p[0]].z, L[p[1]].x, L[p[1]].z, 2600, i + 2)); // lake to lake, and out to the sea
       rivers.push(wiggle(L[0].x, L[0].z, 9000, -26000, 2200, 31), wiggle(L[1].x, L[1].z, 8500, 9000, 3000, 37), wiggle(L[4].x, L[4].z, 9500, -52000, 2600, 41));
       rivers.push(wiggle(-57200, 15500, L[12].x, L[12].z - 1500, 1100, 53)); // the River Jordan runs down to the Dead Sea
-      const cityXY = (n) => { if (typeof n !== 'string') return n; const c = CITIES.find((q) => q.name === n); return [c.x, c.z]; };
-      this.roadPaths = [['Corvessa', 'Dunmarrow'], ['Dunmarrow', 'Velmaris'], ['Corvessa', 'Northpoint'], ['Northpoint', 'Brackhollow'], ['Brackhollow', 'Velmaris'], ['Dunmarrow', 'Qasmira'], ['Qasmira', 'Zahrium'], ['Qasmira', 'Rashadun'], ['Velmaris', 'Rashadun']]
-        .concat([['Brackhollow', 'Rashadun'], ['Northpoint', 'Velmaris'], ['Zahrium', 'Corvessa']])
-        .concat([['Rashadun', 'Zerindal'], ['Rashadun', 'Taromere'], ['Taromere', 'Orbesh'], ['Zerindal', 'Orbesh'], ['Rashadun', 'Halvane'], ['Halvane', 'Sandrith'], ['Rashadun', [-42500, 40300]], ['Sandrith', 'Qasmira'], ['Zerindal', 'Qasmira'], ['Orbesh', 'Dunmarrow'], ['Velmaris', 'Dunmarrow'], ['Brackhollow', 'Corvessa']]).map((p, i) => {
-          const a = cityXY(p[0]), b = cityXY(p[1]), n = 12, dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz), nx = -dz / l, nz = dx / l, ctl = [];
-          for (let s = 0; s <= n; s++) { const t = s / n, o = Math.sin(t * Math.PI) * Math.min(1700, l * 0.13) * (vnoise(i * 3 + 60 + t * 4.3, (i * 3 + 60) * 1.7) - 0.5) * 2; ctl.push(V(a[0] + dx * t + nx * o, a[1] + dz * t + nz * o)); }
-          return new T.CatmullRomCurve3(ctl).getSpacedPoints(Math.ceil(l / 110));
-        });
+      // which places a highway runs between; the way it takes is worked out in _heights, once the land is there (js/roads.js)
+      this.roadPairs = [['Corvessa', 'Dunmarrow'], ['Corvessa', 'Northpoint'], ['Brackhollow', 'Velmaris'], ['Northpoint', 'Brackhollow'], ['Dunmarrow', 'Velmaris'], ['Dunmarrow', 'Qasmira'], ['Qasmira', 'Zahrium'], ['Qasmira', 'Rashadun'], ['Rashadun', 'Zerindal'], ['Rashadun', 'Taromere'], ['Taromere', 'Orbesh'],
+        ['Zerindal', 'Orbesh'], ['Rashadun', 'Halvane'], ['Halvane', 'Sandrith'], ['Sandrith', 'Qasmira'], ['Zerindal', 'Qasmira'], ['Orbesh', 'Dunmarrow'], ['Orbesh', 'Velmaris'], ['Zahrium', 'Corvessa'], ['Brackhollow', 'Dunmarrow'], ['Northpoint', 'Velmaris']];
+      const ap = AIRPORTS[6]; this.roadPairs.push(['Rashadun', { x: ap.x + 562, z: ap.z - 402.5, u: [1, 0] }]); // the only airport without a street to its city
     }
 
     // the shape of the land: broad ranges, then river gorges, then erosion that drains into them, then road cuttings
@@ -566,16 +562,15 @@
         h[k] = e;
       }
       this.heights = h;
-      // highways keep a gentle grade: smooth the ground along each one, then cut and fill the land to meet it
-      const roads = this.roadPaths; roads.forEach((P) => {
-        let y = P.map((p) => Math.max(0, this.rawHeight(p.x, p.z))); const flat = y.map((v) => v === 0);
-        const smooth = (n) => { for (let t = 0; t < n; t++) { const q = y.slice(); for (let i = 1; i < y.length - 1; i++) q[i] = (y[i - 1] + 2 * y[i] + y[i + 1]) / 4; y = q; } }; smooth(40);
-        const soft = y.slice(), G1 = 0.11 * P[0].distanceTo(P[1]); for (let i = 1; i < y.length; i++) y[i] = Math.min(y[i], y[i - 1] + G1); for (let i = y.length - 2; i >= 0; i--) y[i] = Math.min(y[i], y[i + 1] + G1); y = y.map((v, i) => Math.max(v, soft[i] - 300)); smooth(120); // gentle, with steeper passes only in the high mountains
-        P.forEach((p, i) => { p.y = flat[i] && y[i] < 0.5 ? 0 : y[i]; });
-      });
+      // highways keep a gentle grade: cut and fill the land to meet them
+      // ground they keep off: airports with their link roads, the space center, the devhouse and sights outside the cities
+      const keep = AIRPORTS.map((q, i) => [q.x - (i ? 900 : 1000), q.x + 1000, q.z - (i ? 2900 : 4700), q.z + (i ? 2900 : 3300)]); AIRPORTS.forEach((q) => { const c = CITIES.find((t) => t.name === q.city); if (c && !q.noLink) keep.push([Math.min(q.x, c.x), Math.max(q.x, c.x), q.z - 700, q.z + 100]); });
+      keep.push([PAD.x - 1900, PAD.x + 1900, PAD.z - 1900, PAD.z + 1900], [-59700, -57100, 49000, 51200], [-54900, -53800, 38500, 41400], [-25000, -23500, 44600, 46100], [-54300, -53400, 27700, 28800]);
+      const plan = G.Roads.plan(this.roadPairs, (x, z) => this.rawHeight(x, z), (x, z) => rf[clamp(Math.round((z + HALF) / CELL), 0, N) * a + clamp(Math.round((x + HALF) / CELL), 0, N)], SEA, keep), roads = this.roadPaths = plan.paths; this.roadHubs = plan.hubs; this.roadClose = plan.close;
       const f = TR.lineField(roads, N, SIZE, 1700); this.roadDist = f.dist;
       for (let k = 0; k < h.length; k++) { const d = f.dist[k]; if (d > 1700 || h[k] < 0 || (f.val[k] < 0.02 && h[k] < 0.02) || h[k] < SEA) continue; if (rf[k] < 330) { if (d < 135) h[k] = Math.min(h[k], f.val[k]); continue; } if (d < 460) h[k] = f.val[k] + (h[k] - f.val[k]) * smoothstep(135, 460, d); h[k] = Math.min(h[k], f.val[k] + Math.max(0, d - 135) * 0.8); }
-      roads.forEach((P) => P.forEach((p) => { let t = p.y; for (let q = -16; q <= 16; q += 16) t = Math.max(t, this.rawHeight(p.x + q, p.z), this.rawHeight(p.x, p.z + q)); if (t > p.y + 0.02) p.y = t; })); // where two highways meet
+      roads.forEach((P) => P.forEach((p, i) => { p.d = G.Roads.deck(p); if (!i || i === P.length - 1) return; const o = P[i - 1], q = P[i + 1], l = Math.hypot(q.x - o.x, q.z - o.z) || 1, nx = -(q.z - o.z) / l * 14, nz = (q.x - o.x) / l * 14; // never under the land beside another road
+        for (let s = -1; s <= 1; s++) for (let t = -0.5; t <= 0.5; t += 0.5) p.d = Math.max(p.d, this.rawHeight(p.x + nx * s + (q.x - o.x) * t * 0.5, p.z + nz * s + (q.z - o.z) * t * 0.5) + 0.2); }));
     }
 
     _terrain() {
@@ -601,7 +596,7 @@
       lx.globalCompositeOperation = 'lighter'; lx.filter = 'blur(7px)';
       CITIES.forEach((c) => { const R0 = (c.r + 5200) / SIZE * LS, g = lx.createRadialGradient(tm(c.x), tm(c.z), (c.r * 0.6) / SIZE * LS, tm(c.x), tm(c.z), R0); const gk = c.green === undefined ? 1 : c.green; g.addColorStop(0, 'rgba(0,255,0,' + 0.95 * gk + ')'); g.addColorStop(0.55, 'rgba(0,255,0,' + 0.6 * gk + ')'); g.addColorStop(1, 'rgba(0,255,0,0)'); lx.fillStyle = g; lx.beginPath(); lx.arc(tm(c.x), tm(c.z), R0, 0, 6.2832); lx.fill(); });
       lx.strokeStyle = 'rgba(0,255,0,0.4)'; lx.lineWidth = 22;
-      this.roadPaths.forEach((pts) => { lx.beginPath(); pts.forEach((q, k) => { if (k % 6 === 0) { if (k) lx.lineTo(tm(q.x), tm(q.z)); else lx.moveTo(tm(q.x), tm(q.z)); } }); lx.stroke(); });
+      this.roadPaths.forEach((pts) => { lx.beginPath(); pts.forEach((q, k) => { if (k % 12 === 0) { if (k) lx.lineTo(tm(q.x), tm(q.z)); else lx.moveTo(tm(q.x), tm(q.z)); } }); lx.stroke(); });
       lx.filter = 'none'; lx.globalCompositeOperation = 'source-over';
       const lineTex = new T.CanvasTexture(lc); lineTex.flipY = false; lineTex.anisotropy = 2;
       const U = TR.U; U.tDet.value = TR.detailTexture(); U.tGeo.value = TR.geoTexture(hs, CELL, SEA);
@@ -1195,25 +1190,23 @@
       rx.fillStyle = '#dcdcd6'; rx.fillRect(17, 0, 1.5, 60); rx.fillRect(45, 0, 1.5, 60);
       const tex = new T.CanvasTexture(rc); tex.wrapT = T.RepeatWrapping; tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 16;
       const pos = [], uv = [], idx = []; let vi = 0;
-      (this.roadPaths || []).forEach((pts) => {
-        let run = 0, prevOK = false; const runs = []; this.roadRuns.push(runs);
-        for (let i = 0; i < pts.length; i++) {
-          const p = pts[i], q = pts[Math.min(i + 1, pts.length - 1)], o = pts[Math.max(i - 1, 0)];
-          let dx = q.x - o.x, dz = q.z - o.z; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
-          const y = Math.max(p.y, SEA + 5) + (Math.abs(p.y) < 0.02 ? 0.45 : 1.6);
-          const blocked = CITIES.some((c) => Math.abs(p.x - c.x) < c.r + 300 && Math.abs(p.z - c.z) < c.r + 300 && G.cityPaved(c, p.x, p.z)) || AIRPORTS.some((a) => Math.abs(p.x - a.x) < 820 && Math.abs(p.z - a.z) < 2000);
-          if (i) run += Math.hypot(p.x - pts[i - 1].x, p.z - pts[i - 1].z);
-          pos.push(p.x - dz * 13, y, p.z + dx * 13, p.x + dz * 13, y, p.z - dx * 13); uv.push(0, run / 40, 1, run / 40);
-          if (i && !blocked && prevOK) idx.push(vi - 2, vi - 1, vi, vi - 1, vi + 1, vi);
-          runs.push({ x: p.x, y, z: p.z, run, on: i > 0 && !blocked && prevOK }); prevOK = !blocked; vi += 2;
-        }
+      const bank = [], stone = [], quad = (L, a, b, c, d) => L.push(a, b, c, a, c, d); // verges, and the concrete of the bridges
+      this.roadPaths.forEach((pts) => {
+        let run = 0, last = null; const runs = []; this.roadRuns.push(runs);
+        pts.forEach((p, i) => {
+          const q = pts[Math.min(i + 1, pts.length - 1)], o = pts[Math.max(i - 1, 0)]; let dx = q.x - o.x, dz = q.z - o.z; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+          if (i) run += Math.hypot(p.x - o.x, p.z - o.z); const y = p.d, gr = this.rawHeight(p.x, p.z), hi = y - gr > 3.2, at = (s, dy) => [p.x - dz * s, y + dy, p.z + dx * s];
+          pos.push(...at(p.w, 0), ...at(-p.w, 0)); uv.push(0, run / 40, 1, run / 40); if (i) idx.push(vi - 2, vi - 1, vi, vi - 1, vi + 1, vi); vi += 2; runs.push({ x: p.x, y, z: p.z, run, on: i > 0 });
+          if (p.gate && pts.length > 2) { const s0 = i ? pts[i - 1] : pts[1]; [1, -1].forEach((s) => { pos.push(...at(s * 13, 0), ...at(s * 17, 0), s0.x - dz * s * 13, s0.d - 0.02, s0.z + dx * s * 13); uv.push(0.02, 0, 0.02, 0, 0.02, 0); idx.push(vi, vi + 1, vi + 2); vi += 3; }); } // opens out to the width of the street
+          const now = { hi, e: [1, -1].map((s) => hi || (last && last.hi) ? { a: at(s * p.w, -0.03), b: at(s * (p.w + 0.1), 0.85), c: at(s * (p.w + 0.5), 0.85), d: at(s * (p.w + 0.55), -1.7), m: at(s * 2, -1.7) } : null), v: [1, -1].map((s) => [at(s * p.w, -0.03), at(s * (p.w + 6), -Math.max(0.5, y - gr) - 0.5)]) };
+          if (last) { const bridge = hi && last.hi; if (bridge && !last.e[0]) last.e = [1, -1].map((s) => null); for (let k = 0; k < 2; k++) { if (bridge && last.e[k] && now.e[k]) { const A = last.e[k], B = now.e[k]; quad(stone, A.a, B.a, B.b, A.b); quad(stone, A.b, B.b, B.c, A.c); quad(stone, A.c, B.c, B.d, A.d); quad(stone, A.d, B.d, B.m, A.m); if (!k) quad(stone, A.m, B.m, last.e[1].m, last.e[1].m); } else if (!p.gate && !pts[i - 1].gate) quad(bank, last.v[k][0], p && now.v[k][0], now.v[k][1], last.v[k][1]); } }
+          if (hi && i % 2 === 0) [6.5, -6.5].forEach((s) => { const n = 8, top = at(s, -1.6), low = Math.min(gr, SEA) - 8; for (let k = 0; k < n; k++) { const t = k / n * 6.2832, t2 = (k + 1) / n * 6.2832, f = (v, yy) => [top[0] + Math.cos(v) * 1.5, yy, top[2] + Math.sin(v) * 1.5]; quad(stone, f(t, low), f(t2, low), f(t2, top[1]), f(t, top[1])); } });
+          last = now;
+        });
       });
-      // where a highway stops short of an airport or a city it ends in a roundabout instead of being cut off, with a short link on to the nearest street
-      this.roadEnds = []; this.roadLinks = []; const paved = (x, z) => CITIES.some((c) => Math.abs(x - c.x) < c.r + 300 && Math.abs(z - c.z) < c.r + 300 && G.cityPaved(c, x, z));
-      this.roadRuns.forEach((R) => R.forEach((p, i) => { const a = p.on, b = !!(R[i + 1] && R[i + 1].on); if (a !== b && !this.roadEnds.some((e) => Math.hypot(e.x - p.x, e.z - p.z) < 60)) this.roadEnds.push({ x: p.x, z: p.z, y: p.y, r: 30 }); }));
-      this.roadEnds.forEach((e) => { let best = 0; for (let d = 30; d < 330 && !best; d += 4) [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach((u) => { if (!best && paved(e.x + u[0] * d, e.z + u[1] * d) && paved(e.x + u[0] * d + u[1] * 12, e.z + u[1] * d + u[0] * 12) && paved(e.x + u[0] * d - u[1] * 12, e.z + u[1] * d - u[0] * 12)) best = [u, d + 3]; }); if (!best || best[1] < 36) return;
-        const [u, d] = best, L = [28, d].map((k, i) => ({ x: e.x + u[0] * k, z: e.z + u[1] * k, y: i ? 0.1 : e.y, run: k })); this.roadLinks.push(L);
-        L.forEach((p) => { pos.push(p.x - u[1] * 13, p.y, p.z + u[0] * 13, p.x + u[1] * 13, p.y, p.z - u[0] * 13); uv.push(0, p.run / 40, 1, p.run / 40); }); idx.push(vi, vi + 1, vi + 2, vi + 1, vi + 3, vi + 2); vi += 4; });
+      // where highways meet, and where one ends, there is a roundabout
+      this.roadEnds = this.roadHubs.map((h) => ({ x: h.x, z: h.z, y: G.Roads.deck(h), r: 30 })); this.roadLinks = [];
+      [[bank, 0x565240], [stone, 0x8f8b82]].forEach((L) => { const b = new T.BufferGeometry(); b.setAttribute('position', new T.Float32BufferAttribute(L[0].flat(), 3)); b.computeVertexNormals(); const o = new T.Mesh(b, G.sunShadow(new T.MeshStandardMaterial({ color: L[1], roughness: 1, side: T.DoubleSide }))); o.receiveShadow = true; o.frustumCulled = false; this.scene.add(o); });
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
       const m = new T.Mesh(g, G.highwayMaterial(tex));
       m.receiveShadow = true; m.frustumCulled = false; this.scene.add(m);
@@ -1228,10 +1221,9 @@
       const r = G.rng(77), Q = this.lamps;
       (this.streetPlans || []).forEach((c) => c.blocks.forEach((k) => { const q = k.split(','), x = c.x + q[0] * 170, z = c.z + q[1] * 170; [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach((d, i) => { const w = r(), s = i % 3 ? 21.25 : -21.25; Q.push([x + d[0] * 69.5 + d[1] * s, 8.1, z + d[1] * 69.5 + d[0] * s, 1, w > 0.7 ? 0.86 : 0.6, w > 0.7 ? 0.7 : 0.26, 0.75 + 0.5 * r(), 0]); }); }));
       this.buildings.forEach((b) => { if (b.top > 110 && b.hw < 90) Q.push([b.x, b.top + 1.5, b.z, 1, 0.06, 0.03, 1.1, 0]); }); // warning lights for aircraft
-      const blocked = (p) => CITIES.some((c) => Math.abs(p.x - c.x) < c.r + 300 && Math.abs(p.z - c.z) < c.r + 300 && G.cityPaved(c, p.x, p.z)) || AIRPORTS.some((a) => Math.abs(p.x - a.x) < 820 && Math.abs(p.z - a.z) < 2000);
-      const y = (p) => Math.max(p.y, SEA + 5) + 2.6;
-      (this.roadPaths || []).forEach((pts) => { const ph = [r(), r()]; for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1]; if (blocked(a) || blocked(b)) continue; const l = Math.hypot(b.x - a.x, b.z - a.z) || 1, nx = -(b.z - a.z) / l * 6, nz = (b.x - a.x) / l * 6;
-        if (i % 3 < 2) Q.push([a.x + nx, y(a), a.z + nz, 1, 0.95, 0.82, 1, 0, [b.x + nx, y(b), b.z + nz], ph[0]]); if (i % 4) Q.push([b.x - nx, y(b), b.z - nz, 1, 0.95, 0.82, 1, 0, [a.x - nx, y(a), a.z - nz], ph[1]]); } });
+      const y = (p) => p.d + 1;
+      (this.roadPaths || []).forEach((pts) => { const ph = [r(), r()]; for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1]; const l = Math.hypot(b.x - a.x, b.z - a.z) || 1, nx = -(b.z - a.z) / l * 6, nz = (b.x - a.x) / l * 6;
+        if (i % 10 < 2) Q.push([a.x + nx, y(a), a.z + nz, 1, 0.95, 0.82, 1, 0, [b.x + nx, y(b), b.z + nz], ph[0]]); if (i % 9 < 2) Q.push([b.x - nx, y(b), b.z - nz, 1, 0.95, 0.82, 1, 0, [a.x - nx, y(a), a.z - nz], ph[1]]); } });
       this.lampMesh = G.Sky.makeLamps(Q); this.scene.add(this.lampMesh); this.lamps = null; this._papi();
     }
     // height lights (PAPI) on the left of both ends of every runway, level with the touchdown zone
@@ -1302,6 +1294,7 @@
       const put = (key, x, y, z, sx, sy, sz, ry, hex) => { let a = lists.get(key); if (!a) lists.set(key, a = []); a.push([x, y, z, sx, sy, sz, ry, hex]); };
       const nearAp = (x, z, pad) => AIRPORTS.some((a) => Math.abs(x - a.x) < 900 + (pad || 0) && Math.abs(z - a.z) < 3700 + (pad || 0)) || Math.hypot(x - PAD.x, z - PAD.z) < 1500;
       const ok = (x, z, flat) => {
+        if (this.roadClose(x, z, 42)) return -9;
         const h = self.rawHeight(x, z); if (h < -0.2 || h > 1400) return -1;
         if (self.surfaceAt(x, z) !== 'grass' || nearAp(x, z) || self.airdef.holds(x, z, 12)) return -1;
         if (flat && (Math.abs(self.rawHeight(x + 30, z) - h) > flat || Math.abs(self.rawHeight(x, z + 30) - h) > flat)) return -1;
@@ -1354,7 +1347,7 @@
         let since = 900 + r() * 900, gap = 1500 + r() * 1500;
         for (let i = 1; i < pts.length - 1; i++) {
           const p = pts[i], q = pts[i + 1]; let dx = q.x - p.x, dz = q.z - p.z; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; since += l;
-          if (i % 4 === 0) { const x = p.x - dz * 58, z = p.z + dx * 58, h = ok(x, z); if (h >= 0) put('pylon', x, h, z, 1, 1, 1, Math.atan2(dx, dz), 0xffffff); }
+          if (i % 14 === 0) { const x = p.x - dz * 58, z = p.z + dx * 58, h = ok(x, z); if (h >= 0) put('pylon', x, h, z, 1, 1, 1, Math.atan2(dx, dz), 0xffffff); }
           if (since > gap) {
             since = 0; gap = 1500 + r() * 1800; const sd = r.chance(0.5) ? 1 : -1, off = r.range(170, 360);
             village(p.x - dz * off * sd, p.z + dx * off * sd, r.int(7, 18), r.range(110, 210));
