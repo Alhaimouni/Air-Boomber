@@ -21,10 +21,10 @@
   // ---------- the ground a wheel meets
   // The highways are drawn as a deck above the land (World._roads). Their surface, with a slope down to the land at the sides
   function deckMap() {
-    decks = new Map(); const CT = G.CITIES, AP = G.AIRPORTS, blocked = (p) => CT.some((c) => Math.abs(p.x - c.x) < c.r + 300 && Math.abs(p.z - c.z) < c.r + 300 && G.cityPaved(c, p.x, p.z)) || AP.some((a) => Math.abs(p.x - a.x) < 820 && Math.abs(p.z - a.z) < 2000);
+    decks = new Map(); 
     const add = (was, q) => { const s = [was, q]; for (let i = Math.floor((Math.min(was.x, q.x) - 20) / 200); i <= Math.floor((Math.max(was.x, q.x) + 20) / 200); i++) for (let j = Math.floor((Math.min(was.z, q.z) - 20) / 200); j <= Math.floor((Math.max(was.z, q.z) + 20) / 200); j++) { const k = i + ',' + j; if (!decks.has(k)) decks.set(k, []); decks.get(k).push(s); } };
     (world.roadLinks || []).forEach((L) => add(L[0], L[1]));
-    (world.roadPaths || []).forEach((P) => { let was = null; P.forEach((p) => { const q = blocked(p) ? null : { x: p.x, z: p.z, y: Math.max(p.y, G.SEA + 5) + (Math.abs(p.y) < 0.02 ? 0.45 : 1.6) };
+    (world.roadPaths || []).forEach((P) => { let was = null; P.forEach((p) => { const q = { x: p.x, z: p.z, y: p.d };
       if (q && was) add(was, q); was = q; }); });
   }
   let onDeck = 0; // how far the last point asked about was up on a highway: 1 on the road, 0 off it
