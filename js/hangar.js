@@ -215,8 +215,8 @@
   G.Hangar = Hangar;
 
   // ---------- wing test
-  const NAMES = { flap: 'Flap', flaperon: 'Flaperon', ail: 'Aileron', ailbU: 'Aileron and air brake', ailbL: 'Aileron and air brake', splitU: 'Split rudder', splitL: 'Split rudder', elevon: 'Elevon', elev: 'Tailplane', elevTE: 'Elevator', canard: 'Canard', rud: 'Rudder', rudb: 'Rudder', lef: 'Leading-edge flap', slat: 'Slat', spoiler: 'Spoiler', spoilr: 'Spoiler', brake: 'Air brake', sweep: 'Swing wing' };
-  const CTRL = { flap: 'flaps', flaperon: 'flaps', lef: 'flaps', slat: 'flaps', ail: 'roll', ailbU: 'roll', ailbL: 'roll', elev: 'pitch', elevTE: 'pitch', canard: 'pitch', tvc: 'pitch', elevon: 'pitch', rud: 'yaw', rudb: 'yaw', splitU: 'brake', splitL: 'brake', spoiler: 'brake', spoilr: 'brake', brake: 'brake', sweep: 'sweep' };
+  const NAMES = { flap: 'Flap', flaperon: 'Flaperon', ail: 'Aileron', ailbU: 'Aileron and air brake', ailbL: 'Aileron and air brake', splitU: 'Split rudder', splitL: 'Split rudder', elevon: 'Elevon', elev: 'Tailplane', elevTE: 'Elevator', canard: 'Canard', rud: 'Rudder', rudb: 'Rudder', lef: 'Leading-edge flap', slat: 'Slat', spoiler: 'Spoiler', spoilr: 'Spoiler', brake: 'Air brake', sweep: 'Swing wing', nose: 'Drooping nose' };
+  const CTRL = { flap: 'flaps', flaperon: 'flaps', lef: 'flaps', slat: 'flaps', ail: 'roll', ailbU: 'roll', ailbL: 'roll', elev: 'pitch', elevTE: 'pitch', canard: 'pitch', tvc: 'pitch', elevon: 'pitch', rud: 'yaw', rudb: 'yaw', splitU: 'brake', splitL: 'brake', spoiler: 'brake', spoilr: 'brake', brake: 'brake', sweep: 'sweep', nose: 'flaps' };
   // name, lowest value, speed in full travels a second, the two ends of the slider
   const DEF = { sweep: ['Wing sweep', 0, 0.16, 'Spread', 'Swept'], flaps: ['Flaps', 0, 0.45, 'Up', 'Full'], roll: ['Ailerons (roll)', -1, 1.9, 'Left', 'Right'], pitch: ['Elevators (pitch)', -1, 1.9, 'Nose down', 'Nose up'], yaw: ['Rudder (yaw)', -1, 1.9, 'Left', 'Right'], brake: ['Air brakes', 0, 1.1, 'Closed', 'Open'] };
   const KEYS = ['sweep', 'flaps', 'roll', 'pitch', 'yaw', 'brake'], ray = new T.Raycaster(), p2 = new T.Vector2(), va = new V3(), vb = new V3(), qa = new T.Quaternion();
@@ -246,13 +246,14 @@
       this.has = {}; KEYS.forEach((k) => { this.has[k] = this.moved(k); this.rows[k].el.classList.toggle('hidden', !this.has[k].length); });
       this.rows.flaps.el.querySelector('b').textContent = this.surf.some((s) => s.kind === 'slat' || s.kind === 'lef') ? 'Flaps and slats' : 'Flaps';
       this.rows.brake.el.querySelector('b').textContent = this.surf.some((s) => /^spoil/.test(s.kind)) ? 'Spoilers / air brakes' : 'Air brakes';
+      this.rows.sweep.el.querySelector('b').textContent = this.swing && this.swing.fold ? 'Wing tips' : 'Wing sweep'; { const e = this.rows.sweep.el.querySelectorAll('.ends span'), fold = this.swing && this.swing.fold; e[0].textContent = fold ? 'Level' : 'Spread'; e[1].textContent = fold ? 'Folded' : 'Swept'; }
       this.count = this.surf.length; this.pose(0); this.note();
     }
     state(v) { const w = this.swing; return { flaps: v.flaps, brake: v.brake, pitch: v.pitch, roll: v.roll, yaw: v.yaw, alpha: 0, onGround: true, sweep: w ? (w.min + (w.max - w.min) * v.sweep - w.zero) / DEG : 0 }; }
     moved(k) { const z = {}; KEYS.forEach((q) => { z[q] = 0; }); const a = this.state(z); z[k] = 1; const b = this.state(z); return this.surf.filter((s) => Math.abs(G.surfAngle(s, a) - G.surfAngle(s, b)) > 0.02); }
     ctrlOf(s) { return this.outer.has(s) ? 'roll' : CTRL[s.kind]; }
     locked() { return !!this.swing && this.v.sweep > this.sw0 + 0.12; }
-    note(t) { $('wtNote').textContent = t || (this.locked() ? 'Flaps are locked while the wings are swept back.' : 'Drag any part of the wing or tail to move it.'); }
+    note(t) { $('wtNote').textContent = t || (this.locked() ? this.swing.fold ? 'Flaps are locked while the wing tips are folded.' : 'Flaps are locked while the wings are swept back.' : 'Drag any part of the wing or tail to move it.'); }
     toggle(on) {
       if (on === this.open) return; this.open = on; $('hangar').classList.toggle('testing', on); $('wingTest').classList.toggle('hidden', !on); $('modePanel').classList.toggle('hidden', on); $('btnTest').textContent = on ? 'Close wing test' : 'Test and move the wings';
       this.light(null); this.drag = null; this.auto = -1; this.tip(null); this.ev = null; document.body.classList.remove('grab'); this.zero(!on); if (on) { G.audio.init(); this.note(); } this.hum(false); this.view('all');

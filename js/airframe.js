@@ -1,5 +1,5 @@
 // Airframe kit: smooth lofted bodies, aerofoil wings, hollow intakes, canopies, landing gear, stores and markings.
-// Nose points to -Z, up +Y, right wing +X. Units: metres. The aircraft themselves are in fleet.js.
+// Nose points to -Z, up +Y, right wing +X. Units: metres. The aircraft themselves are in fleet.js and fleet2.js.
 (function () {
   'use strict';
   const T = THREE, clamp = G.clamp, V3 = T.Vector3, XA = new V3(1, 0, 0), YA = new V3(0, 1, 0);
@@ -241,6 +241,7 @@
     return { out, panels };
   }
   const regSurf = (m, rec) => { (m.userData.surf || (m.userData.surf = [])).push(rec); };
+  K.regSurf = regSurf;
   const mirrored = (m, grp, side) => { if (side < 0) { const f = new T.Group(); f.scale.x = -1; f.add(grp); m.add(f); } else m.add(grp); };
   // a flat plate hinged at its front edge (speed brakes, spoilers)
   const plate = K.plate = function (m, parent, o) {
@@ -405,8 +406,8 @@
   };
   // on a wing (zi 1) or fin (zi 0): centred at span s, chord z, size w (span) x h (chord); face +1 top/outboard, -1 underside
   K.mark = function (m, zi, pts, t, place, s, z, w, h, mat, face, o) {
-    if (!K.full) return; o = o || {}; const H = thick(pts, 1 - zi, zi, t), N = 8, pos = [], uv = [], idx = [], grp = new T.Group(); place(grp);
-    for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) { const a = i / N - 0.5, b = j / N - 0.5, sp = s + a * w, zz = z + b * h, y = face * (H(sp, zz) + 0.008); if (zi) { pos.push(sp, y, zz); uv.push(o.flip ? 0.5 - a : a + 0.5, 0.5 - b); } else { pos.push(y, sp, zz); uv.push((face > 0) !== !!o.flip ? 0.5 - b : 0.5 + b, a + 0.5); } }
+    if (!K.full) return; o = o || {}; const H = thick(pts, 1 - zi, zi, t), N = o.n || 8, pos = [], uv = [], idx = [], grp = new T.Group(); place(grp);
+    for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) { const a = i / N - 0.5, b = j / N - 0.5, sp = s + a * w, zz = z + b * h, y = face * (H(sp, zz) + (o.lift || 0.008)); if (zi) { pos.push(sp, y, zz); uv.push(o.flip ? 0.5 - a : a + 0.5, 0.5 - b); } else { pos.push(y, sp, zz); uv.push((face > 0) !== !!o.flip ? 0.5 - b : 0.5 + b, a + 0.5); } }
     for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { const a = i * (N + 1) + j, b = a + 1, c = a + N + 1, d = c + 1; idx.push(a, b, c, b, d, c); }
     const g = quads(pos, uv, idx, 'u'), nm = g.attributes.normal, up = zi ? 1 : 0; if (nm.array[up] * face < 0) for (let i = 0; i < nm.array.length; i++) nm.array[i] *= -1;
     const ms = new T.Mesh(g, mat); ms.renderOrder = 1; ms.userData.noCast = true; if (o.left) { const f = new T.Group(); f.scale.x = -1; grp.add(ms); f.add(grp); m.add(f); } else { grp.add(ms); m.add(grp); }
