@@ -46,7 +46,9 @@
   const isAuto = () => gfx.preset === 'auto';
   const useAA = () => (isAuto() ? !(isMobile && (window.devicePixelRatio || 1) >= 2) : gfx.aa); // on a dense phone screen MSAA costs a lot and shows little
   const bootGfx = { aa: useAA(), power: gfx.power }; // these two only take effect when the renderer is created
-  const renderer = new T.WebGLRenderer({ canvas, antialias: bootGfx.aa, logarithmicDepthBuffer: true, powerPreference: gfx.power, stencil: false });
+  // The film-look frame smooths its own edges. Smoothing the canvas under it as well shows nothing and costs a laptop chip milliseconds, so that is only for settings that draw straight to the canvas
+  bootGfx.screen = bootGfx.aa && !(isAuto() ? gfx.autoLvl < 0 || (LADDER[gfx.autoLvl] || LADDER[0]).post : gfx.post);
+  const renderer = new T.WebGLRenderer({ canvas, antialias: bootGfx.screen, logarithmicDepthBuffer: true, powerPreference: gfx.power, stencil: false });
   const auto = { lvl: 0, n: 0, t: 0, low: 0, ok: 0, hold: 0, backoff: 20, wait: 3, from: -1 };
   const eff = () => (isAuto() ? LADDER[auto.lvl] : gfx); // the settings actually in force
   // device pixels per CSS pixel: Auto never renders above 2x (a 3x phone screen is nine times the work of 1x for no visible gain)
@@ -140,7 +142,7 @@
     $('gShadows').checked = E.shadows; $('gPost').checked = !!E.post; $('gSea').checked = E.sea; $('gAA').checked = bootGfx.aa && useAA();
     $('gAuto').textContent = isAuto() ? 'Auto is holding ' + Math.min(60, gfx.fpsCap || 60) + ' FPS by adjusting resolution and detail. Now on step ' + (auto.lvl + 1) + ' of ' + LADDER.length + (auto.lvl ? '' : ' (full detail)') + '. Moving any slider below switches to Custom.' : 'Fixed settings. Choose Auto to let the game adjust itself to this device.'; $('gFpsCap').value = String(gfx.fpsCap); $('gShowFps').checked = gfx.showFps; $('gPower').value = gfx.power;
     $('gGpu').textContent = gpuName();
-    $('gReload').classList.toggle('hidden', useAA() === bootGfx.aa && gfx.power === bootGfx.power);
+    $('gReload').classList.toggle('hidden', useAA() === bootGfx.aa && (!bootGfx.aa || bootGfx.screen || !!E.post || isAuto()) && gfx.power === bootGfx.power);
     const px = renderer.getDrawingBufferSize(new T.Vector2()); $('gRes').textContent = px.x + ' × ' + px.y + ' pixels';
   }
   function setGfx(k, v, custom) { if ((custom || k === 'aa') && isAuto()) { Object.assign(gfx, LADDER[auto.lvl], { aa: bootGfx.aa }); gfx.preset = 'custom'; } gfx[k] = v; if (custom) gfx.preset = 'custom'; saveGfx(); applyGfx(); syncGfxUI(); }
@@ -1269,7 +1271,8 @@
   setTimeout(() => {
     G.fx = new G.FX(scene);
     g.world = new G.World(scene, cityEnv);
-    const post = new G.Post(renderer, scene, bootGfx.aa ? 4 : 0); g.post = post.ok ? post : null; g.farShadow = new G.FarShadow(renderer, scene); g.cabin = new G.CabinLight(renderer);
+    const shared = /intel|uhd|iris|mali|adreno|powervr/i.test(gpuName()) && !/arc\(tm\) a/i.test(gpuName()); // graphics built into the processor share its memory: two samples a pixel cost them a fifth of the frame less than four
+    const post = new G.Post(renderer, scene, bootGfx.aa ? (shared ? 2 : 4) : 0); g.post = post.ok ? post : null; g.farShadow = new G.FarShadow(renderer, scene); g.cabin = new G.CabinLight(renderer);
     g.weather = new G.WX.Weather(scene, g.world);
     g.weather.onHit = () => { G.fx.flash = 1; G.fx.shake = Math.max(G.fx.shake, 0.8); G.audio.explosion(20, 0.5); msg('Lightning strike — the metal skin carried it round you', 'bad'); };
     spawnTraffic(); spawnNaval(); spawnBalloons();
