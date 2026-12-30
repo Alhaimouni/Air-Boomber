@@ -38,7 +38,9 @@
   }
   function near(sh) {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = position;').replace('#include <logdepthbuf_vertex>', `#include <logdepthbuf_vertex>
-      #if defined(P_PULL) && defined(USE_LOGDEPTHBUF) && defined(USE_LOGDEPTHBUF_EXT) // cloth lies over what is just under it, so that skin never comes through; arms and hands lie over both
+      #if defined(P_PULL) && defined(REV_DEPTH)
+        if (isPerspectiveMatrix(projectionMatrix)) gl_Position.z *= gl_Position.w / max(gl_Position.w - P_PULL, 0.01);
+      #elif defined(P_PULL) && defined(USE_LOGDEPTHBUF) && defined(USE_LOGDEPTHBUF_EXT) // cloth lies over what is just under it, so that skin never comes through; arms and hands lie over both
         if (vIsPerspective != 0.0) vFragDepth -= P_PULL;
       #elif defined(P_PULL)
         { vec4 q = projectionMatrix * (mvPosition + vec4(0.0, 0.0, P_PULL, 0.0)); gl_Position.z = q.z / q.w * gl_Position.w; }

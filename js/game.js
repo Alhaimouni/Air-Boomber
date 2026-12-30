@@ -48,7 +48,7 @@
   const bootGfx = { aa: useAA(), power: gfx.power }; // these two only take effect when the renderer is created
   // The film-look frame smooths its own edges. Smoothing the canvas under it as well shows nothing and costs a laptop chip milliseconds, so that is only for settings that draw straight to the canvas
   bootGfx.screen = bootGfx.aa && !(isAuto() ? gfx.autoLvl < 0 || (LADDER[gfx.autoLvl] || LADDER[0]).post : gfx.post);
-  const renderer = new T.WebGLRenderer({ canvas, antialias: bootGfx.screen, logarithmicDepthBuffer: true, powerPreference: gfx.power, stencil: false });
+  const renderer = new T.WebGLRenderer({ canvas, antialias: bootGfx.screen, logarithmicDepthBuffer: true, powerPreference: gfx.power, stencil: false }); G.depth.init(renderer);
   const auto = { lvl: 0, n: 0, t: 0, low: 0, ok: 0, hold: 0, backoff: 20, wait: 3, from: -1 };
   const eff = () => (isAuto() ? LADDER[auto.lvl] : gfx); // the settings actually in force
   // device pixels per CSS pixel: Auto never renders above 2x (a 3x phone screen is nine times the work of 1x for no visible gain)
@@ -1203,8 +1203,8 @@
   function renderWorld() {
     const cp = g.model && g.model.userData.cockpit; if (!(g.spec && g.spec.rocket && G.Moon.away)) g.world.view(camera, scene.fog.density); if (g.state === 'cine' && cp) cp.visible = false;
     if (cp && cp.visible && g.view === 1) { const P = g.model.userData.cp, S = P.stick.rotation; P.light.move = S.x + S.z * 1.37 + P.thr.position.z * 3 + (P.co ? P.co.S.e * 0.4 : 0); g.cabin.update(cp, P.light, camera, eff().shadows); }
-    if (g.post && eff().post) { g.post.render(camera, !!(cp && cp.visible && g.view === 1), G.fx.shocks.map((k) => ({ p: k.p, r: k.r, k: k.k }))); return; }
-    if (g.post) g.post.back.visible = false; renderer.setRenderTarget(null); renderer.render(scene, camera);
+    if (g.post && eff().post) { g.post.render(camera, cp && cp.visible && g.view === 1 ? cp : null, G.fx.shocks.map((k) => ({ p: k.p, r: k.r, k: k.k }))); return; }
+    renderer.setRenderTarget(null); renderer.render(scene, camera);
     if (cp && cp.visible && g.view === 1) {
       renderer.autoClear = false; renderer.shadowMap.autoUpdate = false; renderer.clearDepth(); camera.layers.set(1);
       renderer.render(scene, camera);
@@ -1288,7 +1288,7 @@
     { // the shadow passes use small shaders of their own, one for plain and one for repeated shapes
       const b = new T.BoxGeometry(1, 1, 1), depth = (side) => new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, side });
       renderer.setRenderTarget(g.cabin.a);
-      [[scene, depth(T.FrontSide), depth(T.BackSide), depth(T.DoubleSide), g.farShadow.mat], [g.cabin.s, g.cabin.s.overrideMaterial]].forEach((l) => { const all = new T.Group(); l.slice(1).forEach((m) => all.add(new T.Mesh(b, m), new T.InstancedMesh(b, m, 1))); renderer.compile(all, camera, l[0]); });
+      [[scene, depth(T.FrontSide), depth(T.BackSide), depth(T.DoubleSide), g.farShadow.mat], [g.cabin.s, g.cabin.s.overrideMaterial]].concat(g.post ? [[g.post.mask, g.post.mask.overrideMaterial]] : []).forEach((l) => { const all = new T.Group(); l.slice(1).forEach((m) => all.add(new T.Mesh(b, m), new T.InstancedMesh(b, m, 1))); renderer.compile(all, camera, l[0]); });
       renderer.setRenderTarget(null); }
     g.scene = scene;
     G.Walk.init(g, { msg, fade,

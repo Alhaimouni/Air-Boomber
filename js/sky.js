@@ -124,9 +124,9 @@
   // ---------- the sky, drawn behind everything. k: brightness, for the copies that light the scene
   G.makeSky = function (k) {
     const mat = new T.ShaderMaterial({
-      side: T.BackSide, depthWrite: false, depthTest: false, fog: false,
+      side: T.BackSide, depthWrite: false, depthTest: !k, fog: false,
       uniforms: Object.assign({ space: { value: 0 }, dip: { value: 0 }, gain: { value: k || 1 }, disc: { value: k ? 0 : 1 }, uWx: k ? { value: Array.from({ length: G.WX.u.value.length }, () => new T.Vector4()) } : G.WX.u, uWxT: G.WX.t }, U),
-      vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); vec4 p = modelViewMatrix*vec4(position,1.0); gl_Position = projectionMatrix*p; }',
+      vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); vec4 p = modelViewMatrix*vec4(position,1.0); gl_Position = projectionMatrix*p;\n' + G.farDepth + '\n}',
       fragmentShader: `#include <common>
         varying vec3 vDir; uniform float space; uniform float dip; uniform float gain; uniform float disc; uniform sampler2D tLut; uniform float uDay; uniform vec3 uSunC; uniform vec3 uSunD; uniform vec3 uNight; uniform vec3 uCir; uniform vec3 uFogA; uniform vec3 uFogB; uniform vec3 uFogC; uniform vec3 uFogD; uniform float uSee; uniform float uIn; uniform vec3 uMoonD; uniform float uMoonL;
         float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
@@ -149,7 +149,7 @@
           if (uWx[0].x > 0.5) { vec3 w = wxSee(wxGet(d * 160000.0)); if (w.y > 0.0) gl_FragColor.rgb = wxMix(gl_FragColor.rgb, uWx[0].z < 0.9 ? uFogD : haze, w, uWx[0].z); }
         }`
     });
-    const m = new T.Mesh(new T.SphereGeometry(1000, 32, 16), mat); m.frustumCulled = false; m.renderOrder = -10; return m;
+    const m = new T.Mesh(new T.SphereGeometry(1000, 32, 16), mat); m.frustumCulled = false; m.renderOrder = k ? -10 : 90; return m; // after everything solid, so that it is only worked out where it can be seen
   };
 
   // ---------- stars: the brightest are the real ones, so the constellations are there; the rest are scattered, thicker along the Milky Way
@@ -165,20 +165,22 @@
       add(Math.atan2(v.y, v.x), Math.asin(v.z), Math.max(2.4, 5.9 + Math.log10(r() + 1e-6) * 1.9), r() * r() * 1.8 - 0.2);
     }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('star', new T.Float32BufferAttribute(C, 4));
-    const mat = new T.ShaderMaterial({ depthTest: false, depthWrite: false, fog: false, transparent: false, blending: T.AdditiveBlending, uniforms: { on: { value: 0 }, space: { value: 0 }, px: { value: 1 }, moon: U.uMoonD, mr: { value: 0.01 }, inn: U.uIn, time: { value: 0 }, uWx: G.WX.u, uWxT: G.WX.t },
+    const mat = new T.ShaderMaterial({ depthWrite: false, fog: false, transparent: false, blending: T.AdditiveBlending, uniforms: { on: { value: 0 }, space: { value: 0 }, px: { value: 1 }, moon: U.uMoonD, mr: { value: 0.01 }, inn: U.uIn, time: { value: 0 }, uWx: G.WX.u, uWxT: G.WX.t },
       vertexShader: `#include <common>
         attribute vec4 star; uniform float on; uniform float space; uniform float px; uniform vec3 moon; uniform float mr; uniform float inn; uniform float time; varying vec3 vC;
         void main(){ vec3 d = normalize((modelMatrix * vec4(position, 0.0)).xyz); float f = pow(10.0, -0.4 * (star.w - 2.0)), hz = mix(smoothstep(0.0, 0.3, d.y), 1.0, space); // the air near the ground swallows faint stars and makes bright ones flicker
           float tw = 1.0 + (1.0 - hz * 0.75) * (1.0 - space) * 0.55 * sin(time * (7.0 + fract(star.w * 91.7) * 9.0) + position.x * 90.0);
           float s = clamp(1.25 + 0.85 * pow(f, 0.33), 1.4, 3.6) * px; vC = star.rgb * pow(f, 0.8) * 2.6 * hz * tw * on * (1.0 - inn) * (px * px * 2.6 / (s * s)) * 1.6; if (dot(d, moon) > cos(mr)) vC = vec3(0.0);
           if (uWx[0].x > 0.5) vC *= 1.0 - wxGet(d * 160000.0).y;
-          gl_PointSize = s; gl_Position = projectionMatrix * vec4((viewMatrix * vec4(d, 0.0)).xyz * 900.0, 1.0); if (dot(vC, vec3(1.0)) < 0.002) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }`,
+          gl_PointSize = s; gl_Position = projectionMatrix * vec4((viewMatrix * vec4(d, 0.0)).xyz * 900.0, 1.0);
+          ${G.farDepth}
+          if (dot(vC, vec3(1.0)) < 0.002) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }`,
       fragmentShader: `#include <common>
         varying vec3 vC; void main(){ vec2 q = gl_PointCoord - 0.5; float a = max(0.0, 1.0 - dot(q, q) * 4.0); gl_FragColor = vec4(min(vC, vec3(6.0)) * a, 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }` });
-    const m = new T.Points(g, mat); m.frustumCulled = false; m.renderOrder = -9; m.matrixAutoUpdate = false;
+    const m = new T.Points(g, mat); m.frustumCulled = false; m.renderOrder = 91; m.matrixAutoUpdate = false;
     const X = new V3(), Y = new V3(), E = new V3(1, 0, 0);
     m.turn = (th) => { X.copy(E0).multiplyScalar(Math.cos(th)).addScaledVector(E, -Math.sin(th)); Y.copy(E0).multiplyScalar(Math.sin(th)).addScaledVector(E, Math.cos(th)); m.matrix.makeBasis(X, Y, POLE); m.matrixWorld.copy(m.matrix); };
     return m;
@@ -206,11 +208,17 @@
         vec3 E = normalize(cross(vec3(0.0, 1.0, 0.0), p) + vec3(1e-5, 0.0, 0.0)), N = cross(p, E); float h = hgt(p, m); vec2 g = vec2(hgt(normalize(p + E * e), m), hgt(normalize(p + N * e), m)) - h; a -= h * 1.3 * (1.0 - 0.5 * m);
         ${RAYS.map((q) => `{ vec3 c = ${vec(D(q[0], q[1]))}; float d = acos(clamp(dot(p, c), -1.0, 1.0)) * 57.29578, x = d / ${f(q[2])}; vec3 t = normalize(cross(vec3(0.0, 1.0, 0.0), c)), b = cross(c, t); float an = atan(dot(p, b), dot(p, t)); float ry = pow(max(0.0, vn(vec3(cos(an) * 7.0, sin(an) * 7.0, ${f(q[0])})) * 0.6 + vn(vec3(cos(an) * 19.0, sin(an) * 19.0, ${f(q[1])})) * 0.6 - 0.32), 1.5) * 2.2 * exp(-d / ${f(q[4])}) * (0.55 + 0.7 * vn(p * 38.0)); a += ${f(q[3])} * (ry * smoothstep(1.0, 2.0, x) * 0.42 + 0.26 * exp(-x * x * 0.32) + 0.16 * exp(-pow((x - 1.0) * 4.0, 2.0)) - 0.10 * exp(-pow((x - 0.55) * 4.5, 2.0))); }`).join('\n')}
         gl_FragColor = vec4(clamp(a, 0.05, 1.0), 0.5 - g / e * 0.55, 1.0); }` });
-    const geo = new T.SphereGeometry(R, 128, 96), mat = new T.ShaderMaterial({ transparent: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, depthTest: false, depthWrite: false, fog: false, uniforms: { map: { value: rt.texture }, L: { value: new V3(0, 0, 1) }, tint: { value: new V3(1, 1, 1) }, solid: { value: 0 }, near: { value: 0 }, site: { value: new V3() }, hole: { value: 2 }, tTile: { value: null }, uIn: U.uIn, uWx: G.WX.u, uWxT: G.WX.t },
+    const geo = new T.SphereGeometry(R, 128, 96), mat = new T.ShaderMaterial({ transparent: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, depthWrite: false, fog: false, uniforms: { behind: { value: 1 }, map: { value: rt.texture }, L: { value: new V3(0, 0, 1) }, tint: { value: new V3(1, 1, 1) }, solid: { value: 0 }, near: { value: 0 }, site: { value: new V3() }, hole: { value: 2 }, tTile: { value: null }, uIn: U.uIn, uWx: G.WX.u, uWxT: G.WX.t },
       vertexShader: `#include <common>
         #include <logdepthbuf_pars_vertex>
-        varying vec3 vP; varying vec3 vW; varying vec3 vE; void main(){ vP = normalize(position); vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz - cameraPosition; vE = (vec4(-vW, 0.0) * modelMatrix).xyz; gl_Position = projectionMatrix * viewMatrix * w;
+        uniform float behind; varying vec3 vP; varying vec3 vW; varying vec3 vE; void main(){ vP = normalize(position); vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz - cameraPosition; vE = (vec4(-vW, 0.0) * modelMatrix).xyz; gl_Position = projectionMatrix * viewMatrix * w;
         #include <logdepthbuf_vertex>
+        if (behind > 0.5) { // behind everything, until it is near enough to fly to
+          ${G.farDepth}
+          #ifndef REV_DEPTH
+            vFragDepth = 1e12;
+          #endif
+        }
         }`,
       fragmentShader: `#include <common>
         #include <logdepthbuf_pars_fragment>
@@ -227,14 +235,14 @@
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }` });
-    const m = new T.Mesh(geo, mat), look = new T.Matrix4(), X = new V3(), Y = new V3(), Z = new V3(), l = new V3(); m.frustumCulled = false; m.renderOrder = -8; m.matrixAutoUpdate = false; m.R = R; m.ang = 0.0115;
+    const m = new T.Mesh(geo, mat), look = new T.Matrix4(), X = new V3(), Y = new V3(), Z = new V3(), l = new V3(); m.frustumCulled = false; m.renderOrder = 92; m.matrixAutoUpdate = false; m.R = R; m.ang = 0.0115;
     m.bake = (r) => { const sc = new T.Scene(), q = new T.Mesh(new T.PlaneGeometry(2, 2), bake); q.frustumCulled = false; sc.add(q); const o = r.getRenderTarget(); r.setRenderTarget(rt); r.render(sc, new T.Camera()); r.setRenderTarget(o); bake.dispose(); };
     // rocket: the real one, 570 km away; it grows from its size in the sky to its true size as the rocket leaves the air
     m.set = (cam, rocket, space, sunDir) => {
       const d = Sky.moon, u = mat.uniforms, big = rocket ? smoothstep(15000, 160000, cam.y) : 0; if (rocket) m.position.copy(G.MOON.pos); else m.position.copy(cam).addScaledVector(d, 3e5);
       const D0 = m.position.distanceTo(cam), k = mix(m.ang * D0 / R, 1, big * big); Z.copy(rocket ? G.MOON.pos : d).normalize().negate(); X.crossVectors(POLE, Z).normalize(); Y.crossVectors(Z, X); look.makeBasis(X, Y, Z);
       l.copy(rocket ? G.MOON.sun : sunDir); u.L.value.set(l.dot(X), l.dot(Y), l.dot(Z));
-      m.matrix.copy(look).scale(X.setScalar(k)).setPosition(m.position); m.matrixWorld.copy(m.matrix); mat.depthTest = mat.depthWrite = big > 0.02; u.solid.value = Math.max(space, big > 0 ? 1 : 0) * (space > 0.3 ? 1 : 0); u.near.value = rocket ? 1 - smoothstep(12000, 90000, D0 - R) : 0;
+      m.matrix.copy(look).scale(X.setScalar(k)).setPosition(m.position); m.matrixWorld.copy(m.matrix); mat.depthWrite = big > 0.02; u.behind.value = big > 0.02 ? 0 : 1; u.solid.value = Math.max(space, big > 0 ? 1 : 0) * (space > 0.3 ? 1 : 0); u.near.value = rocket ? 1 - smoothstep(12000, 90000, D0 - R) : 0;
       const e = Math.asin(clamp(d.y, -1, 1)), t = trans(0.4, Math.sin(Math.max(e, -0.01)), []), t1 = trans(0.4, 0.7, []), b = mix(mix(0.36, 1.35, Sky.night), 0.95, space) * mix(0.25 + 0.75 * Sky.seeMoon, 1, space) * (rocket ? 1 : Sky.seeMoon); u.tint.value.set(b * mix(Math.pow(t[0] / t1[0], 0.7), 1, space), b * mix(Math.pow(t[1] / t1[1], 0.7), 1, space), b * mix(Math.pow(t[2] / t1[2], 0.7), 1, space)); m.visible = d.y > -0.03 || space > 0.1; return m;
     };
     return m;

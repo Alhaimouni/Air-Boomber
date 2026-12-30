@@ -208,7 +208,7 @@
         u.mRef.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(v.projectionMatrix).multiply(v.matrixWorldInverse);
         const rf = H.roof.visible; H.roof.visible = true; H.floor.visible = this.blob.visible = false; u.tRef.value = null; R.setRenderTarget(this.rt); R.render(s, v); R.setRenderTarget(null); H.floor.visible = this.blob.visible = true; H.roof.visible = rf; u.tRef.value = this.rt.texture; R.shadowMap.autoUpdate = false;
       }
-      if (post) { const ps = post.scene; post.scene = s; post.render(c, false, null); post.scene = ps; } else { R.setRenderTarget(null); R.render(s, c); }
+      if (post) { const ps = post.scene; post.scene = s; post.render(c, null, null); post.scene = ps; } else { R.setRenderTarget(null); R.render(s, c); }
       R.shadowMap.autoUpdate = au;
     }
   }

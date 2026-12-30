@@ -4,6 +4,43 @@
   'use strict';
   const T = THREE;
 
+  // ---------- depth
+  // The world runs from 4 cm to beyond the Moon, and three.js covers that by letting every pixel write its own logarithmic depth. A pixel
+  // that does so cannot be skipped before it is shaded, so everything hidden behind a building or a wing was worked out in full. Depth
+  // counted backwards (1 at the eye, 0 at infinity) in floating point is just as fine at every distance and needs nothing from the pixel, so the
+  // graphics chip drops hidden pixels unseen. It needs EXT_clip_control and a depth buffer in floating point, which the canvas does not
+  // have: without them, or when drawing straight to the canvas, the logarithm stays. Shaders tell the two apart by REV_DEPTH.
+  const SC = T.ShaderChunk;
+  SC.logdepthbuf_pars_vertex = '#ifndef REV_DEPTH\n' + SC.logdepthbuf_pars_vertex + '\n#endif';
+  SC.logdepthbuf_vertex = '#ifdef REV_DEPTH\n if (isPerspectiveMatrix(projectionMatrix)) gl_Position.z = -0.5 * projectionMatrix[3][2];\n#else\n' + SC.logdepthbuf_vertex + '\n#endif'; // over w, which is the distance: near / distance
+  SC.logdepthbuf_pars_fragment = '#ifndef REV_DEPTH\n' + SC.logdepthbuf_pars_fragment + '\n#endif';
+  SC.logdepthbuf_fragment = '#ifndef REV_DEPTH\n' + SC.logdepthbuf_fragment + '\n#endif';
+  // for things as far away as can be: seen only where nothing else was drawn. Goes after the code that sets gl_Position
+  G.farDepth = '#ifdef REV_DEPTH\n gl_Position.z = 0.0;\n#else\n gl_Position.z = gl_Position.w;\n#endif';
+  const D = G.depth = { rev: false, plain: false, keep: false }; // rev: in use; plain: ordinary depth for the next pass; keep: leave the samples of the frame where they are
+  D.init = function (R) {
+    const gl = R.getContext(), clip = gl.getExtension('EXT_clip_control'), P = Object.getPrototypeOf(gl), own = (n) => P[n].bind(gl); if (!R.capabilities.isWebGL2) return;
+    // smoothed frames are copied out at the end of every pass; the next pass over the same picture carries on with the samples instead
+    const blit = own('blitFramebuffer'), inv = own('invalidateFramebuffer'); gl.blitFramebuffer = function () { if (!D.keep) blit.apply(null, arguments); }; gl.invalidateFramebuffer = function (t, l) { if (!D.keep) inv(t, l); };
+    if (!clip) return; D.rev = true;
+    const src = own('shaderSource'), store = own('renderbufferStorage'), storeMs = own('renderbufferStorageMultisample'), clear = own('clear'), clearD = own('clearDepth'), func = own('depthFunc'), off = own('polygonOffset');
+    const flip = { [gl.LESS]: gl.GREATER, [gl.LEQUAL]: gl.GEQUAL, [gl.GREATER]: gl.LESS, [gl.GEQUAL]: gl.LEQUAL }, fine = (f) => (f === gl.DEPTH_COMPONENT24 || f === gl.DEPTH_COMPONENT16 ? gl.DEPTH_COMPONENT32F : f);
+    let on = false, fn = gl.LEQUAL, pf = 0, pu = 0;
+    gl.shaderSource = (s, t) => src(s, R.getRenderTarget() ? t.replace(/^(#version [^\n]*\n)?/, '$1#define REV_DEPTH\n') : t); // three.js already builds separate programs for the canvas and for frames kept in memory
+    gl.renderbufferStorage = (t, f, w, h) => store(t, fine(f), w, h); gl.renderbufferStorageMultisample = (t, n, f, w, h) => storeMs(t, n, fine(f), w, h);
+    gl.depthFunc = (f) => { fn = f; func(on ? flip[f] || f : f); };
+    gl.polygonOffset = (f, u) => { pf = f; pu = u; if (on) off(0, 0); else off(f, u); }; // never had any effect on logarithmic depth
+    const set = (v) => { if (v === on) return; on = v; clip.clipControlEXT(clip.LOWER_LEFT_EXT, v ? clip.ZERO_TO_ONE_EXT : clip.NEGATIVE_ONE_TO_ONE_EXT); func(v ? flip[fn] || fn : fn); if (v) off(0, 0); else off(pf, pu); };
+    const during = (v, f, self, a) => { const o = on; set(v); try { f.apply(self, a); } finally { set(o); } };
+    // frames whose depth was last wiped to 0, infinity counted backwards. A new buffer, or one wiped the ordinary way, holds 1 and is wiped again before use: reflections are drawn without clearing first
+    const ready = new WeakSet(), cut = gl.SCISSOR_TEST, wipe = (m) => { clearD(0); clear(m); clearD(1); };
+    gl.clear = (m) => { if (!(m & gl.DEPTH_BUFFER_BIT)) { clear(m); return; } const rt = R.getRenderTarget(); if (on) { wipe(m); ready.add(rt); } else { clear(m); if (rt) ready.delete(rt); } };
+    const start = (rt) => { if (ready.has(rt)) return; ready.add(rt); const c = gl.isEnabled(cut); R.state.buffers.depth.setMask(true); if (c) gl.disable(cut); wipe(gl.DEPTH_BUFFER_BIT); if (c) gl.enable(cut); };
+    const render = R.render, sh = R.shadowMap, shadows = sh.render;
+    R.render = function (s, c) { const rt = R.getRenderTarget(), v = !!rt && !!c.isPerspectiveCamera && !D.plain; if (v && !R.autoClear) start(rt); during(v, render, R, arguments); };
+    sh.render = function () { during(false, shadows, sh, arguments); };
+  };
+
   // ---------- city-wide sun shadow
   const FAR = G.farU = { tFar: { value: null }, mFar: { value: new T.Matrix4() }, uFarOn: { value: 0 }, uFarPx: { value: 1 / 2048 } };
   const FAR_PARS = `varying vec3 vFsw; uniform sampler2D tFar; uniform mat4 mFar; uniform float uFarOn; uniform float uFarPx;
@@ -128,7 +165,8 @@
       this.r = renderer; this.scene = scene; this.samples = samples; this.ok = !!(renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float'));
       if (!this.ok) return;
       const o = { type: T.HalfFloatType, minFilter: T.LinearFilter, magFilter: T.LinearFilter, depthBuffer: false, generateMipmaps: false };
-      this.rt = new T.WebGLRenderTarget(4, 4, Object.assign({}, o, { depthBuffer: true, samples })); this.mips = []; for (let i = 0; i < LV; i++) this.mips.push(new T.WebGLRenderTarget(4, 4, o));
+      // nobody reads the depth of the frame, so it is not copied out with the colours
+      this.rt = new T.WebGLRenderTarget(4, 4, Object.assign({}, o, { depthBuffer: true, samples })); renderer.properties.get(this.rt).__ignoreDepthValues = true; this.mips = []; for (let i = 0; i < LV; i++) this.mips.push(new T.WebGLRenderTarget(4, 4, o));
       this.quad = new T.Mesh(tri, null); this.quad.frustumCulled = false; this.qs = new T.Scene(); this.qs.add(this.quad); this.qc = new T.Camera();
       this.first = qmat(`uniform sampler2D t; uniform vec2 px; varying vec2 vUv;
         ${VALID} vec3 g(vec2 o){ vec3 c = min(valid(texture2D(t, vUv + o * px).rgb), vec3(40.0)); float l = max(c.r, max(c.g, c.b)); c *= smoothstep(0.9, 2.6, l); return c / (1.0 + l * 0.25); }
@@ -150,9 +188,8 @@
           vec3 o = gl_FragColor.rgb; o = mix(o, o * o * (3.0 - 2.0 * o), 0.16);
           o += (fract(sin(dot(gl_FragCoord.xy + seed, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.012; gl_FragColor = vec4(o, 1.0); }`, { t: { value: this.rt.texture }, b: { value: this.mips[0].texture }, shock: { value: [new T.Vector4(), new T.Vector4()] }, asp: { value: 1 }, seed: { value: 0 } });
       this.fin.toneMapped = true;
-      // The cockpit is drawn over the finished outside view with a fresh depth buffer. Resolving a multisampled target throws its
-      // samples away, so the second pass starts by putting the first one back.
-      this.back = new T.Mesh(tri, qmat('uniform sampler2D t; varying vec2 vUv; void main(){ gl_FragColor = texture2D(t, vUv); }', { t: { value: this.rt.texture } })); this.back.frustumCulled = false; this.back.renderOrder = -1000; this.back.layers.set(1); scene.add(this.back);
+      // what the outside view leaves out: the places the cockpit will cover, drawn first as nothing but depth
+      this.mask = new T.Scene(); this.mask.matrixWorldAutoUpdate = false; this.mask.overrideMaterial = new T.MeshBasicMaterial({ colorWrite: false }); this.clr = new T.Color();
       this.sz = new T.Vector2(); this.v = new T.Vector3();
     }
     size() {
@@ -162,11 +199,15 @@
     pass(mat, src, dst) { const R = this.r; mat.uniforms.t.value = src.texture; if (mat.uniforms.px) mat.uniforms.px.value.set(1 / src.width, 1 / src.height); this.quad.material = mat; R.setRenderTarget(dst); R.render(this.qs, this.qc); }
     render(camera, cockpit, shocks) {
       const R = this.r, M = this.mips, S = this.scene; this.size();
-      R.setRenderTarget(this.rt); this.back.visible = false; R.render(S, camera);
-      const au = R.shadowMap.autoUpdate; R.shadowMap.autoUpdate = false;
-      const ac = R.autoClear;
-      // without multisampling nothing is thrown away, and a target cannot be read while it is drawn on (everything outside came out black): only the depth starts afresh
-      if (cockpit) { if (this.samples) this.back.visible = true; else { R.autoClear = false; R.clearDepth(); } camera.layers.set(1); R.render(S, camera); camera.layers.set(0); }
+      const au = R.shadowMap.autoUpdate, ac = R.autoClear, D = G.depth; R.setRenderTarget(this.rt);
+      if (cockpit) { // laid down first as bare depth, so that nothing outside is worked out behind it; then the world; then the cockpit itself, with the depth started afresh
+        // (only plain solid parts, by the side that shows: anything else keeps the outside drawn behind it)
+        if (!cockpit.userData.mask) { cockpit.userData.mask = true; cockpit.traverse((o) => { const m = o.material; if (o.isMesh && !o.isSkinnedMesh && !Array.isArray(m) && !m.transparent && !m.alphaTest && m.side !== T.BackSide && m.depthWrite) o.layers.enable(4); }); }
+        const l = camera.layers.mask, fog = S.fog; R.getClearColor(this.clr); if (fog) R.setClearColor(fog.color, 1); // should a sample on the very edge be missed by the cockpit, it has the colour of haze
+        cockpit.updateWorldMatrix(true, true); D.keep = true; R.shadowMap.autoUpdate = false; camera.layers.set(4); this.mask.children = [cockpit]; R.render(this.mask, camera); this.mask.children = []; camera.layers.mask = l; R.shadowMap.autoUpdate = au; R.autoClear = false; R.setClearColor(this.clr, 1);
+        R.render(S, camera); D.keep = false; R.shadowMap.autoUpdate = false; R.clearDepth(); D.plain = true; camera.layers.set(1); const mu = S.matrixWorldAutoUpdate; S.matrixWorldAutoUpdate = false; R.render(S, camera); S.matrixWorldAutoUpdate = mu; camera.layers.mask = l; D.plain = false; // everything already stands where the pass before put it
+      } else R.render(S, camera);
+      R.shadowMap.autoUpdate = false;
       R.autoClear = false;
       this.pass(this.first, this.rt, M[0]); for (let i = 1; i < LV; i++) this.pass(this.down, M[i - 1], M[i]);
       for (let i = LV - 1; i > 0; i--) this.pass(this.up, M[i], M[i - 1]);
