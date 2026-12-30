@@ -231,6 +231,12 @@ def main():
     for name, faces, low, ao, size in done:
         steps = min(POS, math.floor(32000 / max(abs(c) for f in faces for q in f[0] for c in q)))
         ran = random.Random(7)
+        if KIT == 'airport':  # corners that meet in one place on one wall get one shade
+            meet, key = {}, lambda f, q: (round(q[0], 2), round(q[1], 2), round(q[2], 2), *(round(v, 1) for v in (Vector(f[0][1]) - Vector(f[0][0])).cross(Vector(f[0][2]) - Vector(f[0][0])).normalized()))
+            for f, sh in zip(faces, ao):
+                for q, v in zip(f[0], sh):
+                    meet.setdefault(key(f, q), []).append(v)
+            ao = [[sum(meet[key(f, q)]) / len(meet[key(f, q)]) for q in f[0]] for f in faces]
         ids = {}
         C, M, V, N, K, X = [], [], [], [], [], []
         for f, sh in zip(faces, ao):
@@ -243,8 +249,8 @@ def main():
             for j, q in enumerate(p):
                 s = sh[j] ** 0.9
                 if KIT == 'airport':  # wide bare walls: thin ribs must not draw triangles of shade on them
-                    e = min(1, max(0, (s - 0.45) / 0.3))
-                    s += (1 - s) * 0.65 * e * e * (3 - 2 * e)
+                    e = min(1, max(0, (s - 0.35) / 0.3))
+                    s += (1 - s) * 0.85 * e * e * (3 - 2 * e)
                 l = lin(c) * s
                 C.append((*([0.02 * s] * 3 if glass else l), 1))
                 M.append((1 if glass else 0, 1 if paint == 1 else 0, wid if glass else 1 if paint == 2 else 0, 1))
@@ -266,6 +272,8 @@ def main():
         for (pts, wt), uv in zip(low, uvs):
             p = [Vector(q) for q in pts]
             nor = (p[1] - p[0]).cross(p[2] - p[0]).normalized()
+            if KIT == 'airport' and abs(nor.z) < 0.3 and (p[1] - p[0]).cross(p[2] - p[0]).length > 30:
+                p = [q - nor * 0.35 for q in p]  # big plain walls stand a little behind the real ones, or their shadow falls on them in triangles
             k0 = len(L)
             for q, e in zip(p, uv):
                 L.append((round(q.x * steps), round(q.z * steps), round(-q.y * steps), 0))
