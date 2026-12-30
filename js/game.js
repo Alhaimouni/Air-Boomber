@@ -1289,7 +1289,8 @@
   }
 
   // ---------- boot
-  setTimeout(() => {
+  setTimeout(async () => {
+    await G.Terrain.loadRelief();
     G.fx = new G.FX(scene);
     g.world = new G.World(scene, cityEnv);
     const shared = /intel|uhd|iris|mali|adreno|powervr/i.test(gpuName()) && !/arc\(tm\) a/i.test(gpuName()); // graphics built into the processor share its memory: two samples a pixel cost them a fifth of the frame less than four

@@ -618,7 +618,7 @@
         const d = rf[k]; if (d < 520) { const w = 120 + 50 * vnoise(x / 1500 + 8, z / 1500), bed = -14 + 14.5 * smoothstep(w * 0.55, w + 150, d); if (e > bed) e = d < w + 150 ? bed : bed + (e - bed) * smoothstep(w + 150, 520, d); }
         h[k] = e;
       }
-      this.heights = h;
+      this.heights = h; this.hN = N;
       // highways keep a gentle grade: cut and fill the land to meet them
       // ground they keep off: airports with their link roads, the space center, the devhouse and sights outside the cities
       const keep = AIRPORTS.map((q, i) => [q.x - (i ? 900 : 1000), q.x + 1000, q.z - (i ? 2900 : 4700), q.z + (i ? 2900 : 3300)]); AIRPORTS.forEach((q) => { const c = CITIES.find((t) => t.name === q.city); if (c && !q.noLink) keep.push([Math.min(q.x, c.x), Math.max(q.x, c.x), q.z - 700, q.z + 100]); });
@@ -628,22 +628,23 @@
       for (let k = 0; k < h.length; k++) { const d = f.dist[k]; if (d > 1700 || h[k] < 0 || (f.val[k] < 0.02 && h[k] < 0.02) || h[k] < SEA) continue; if (rf[k] < 330) { if (d < 135) h[k] = Math.min(h[k], f.val[k]); continue; } if (d < 460) h[k] = f.val[k] + (h[k] - f.val[k]) * smoothstep(135, 460, d); h[k] = Math.min(h[k], f.val[k] + Math.max(0, d - 135) * 0.8); }
       roads.forEach((P) => P.forEach((p, i) => { p.d = G.Roads.deck(p); if (!i || i === P.length - 1) return; const o = P[i - 1], q = P[i + 1], l = Math.hypot(q.x - o.x, q.z - o.z) || 1, nx = -(q.z - o.z) / l * 14, nz = (q.x - o.x) / l * 14; // never under the land beside another road
         for (let s = -1; s <= 1; s++) for (let t = -0.5; t <= 0.5; t += 0.5) p.d = Math.max(p.d, this.rawHeight(p.x + nx * s + (q.x - o.x) * t * 0.5, p.z + nz * s + (q.z - o.z) * t * 0.5) + 0.2); }));
+      this.heights = TR.sharpen(h); this.hN = TR.NF;
     }
 
     _terrain() {
-      this._paths(); this._heights(); const hs = this.heights;
+      this._paths(); this._heights(); const hs = this.heights, NH = this.hN, CH = SIZE / NH, wf = TR.flow;
       // land-cover textures: forest, farmland, desert and the beds of streams, plus highways drawn as lines
       const CS = this.coverN = 1024, cim = this.cover = new Uint8Array(CS * CS * 4), fw = this.flowN + 1;
       for (let j = 0; j < CS; j++) for (let i = 0; i < CS; i++) {
         const x = (i + 0.5) / CS * SIZE - HALF, z = (j + 0.5) / CS * SIZE - HALF, k = (j * CS + i) * 4;
-        const fx = Math.min(N - 1, (x + HALF) / CELL) | 0, fz = Math.min(N - 1, (z + HALF) / CELL) | 0, q = fz * (N + 1) + fx, hh = hs[q]; if (hh < -2) { cim[k + 2] = hh > -40 ? desertF(x, z) * 255 : 0; continue; }
-        let fo = 0, fa = 0; const slope = Math.hypot(hs[q + 1] - hh, hs[q + N + 1] - hh) / CELL;
-        if (hh < 1500) { fo = forestF(x, z); if (hh > 25) fo = Math.max(fo, smoothstep(0.4, 0.52, fbm(x / 1500 + 2, z / 1500 + 8, 2)) * smoothstep(25, 160, hh) * (1 - desertF(x, z))); fo *= (1 - smoothstep(1000, 1350, hh)) * (1 - smoothstep(0.55, 0.85, slope)); if (hh < 40) fa = farmF(x, z, fo) * (1 - smoothstep(0.06, 0.16, slope)); }
+        const fx = Math.min(NH - 2, (x + HALF) / CH) | 0, fz = Math.min(NH - 2, (z + HALF) / CH) | 0, q = fz * (NH + 1) + fx, hh = hs[q]; if (hh < -2) { cim[k + 2] = hh > -40 ? desertF(x, z) * 255 : 0; continue; }
+        let fo = 0, fa = 0; const slope = Math.hypot(hs[q + 2] - hh, hs[q + 2 * NH + 2] - hh) / CH / 2;
+        if (hh < 1500) { fo = forestF(x, z); if (hh > 25) fo = Math.max(fo, smoothstep(0.4, 0.52, fbm(x / 1500 + 2, z / 1500 + 8, 2)) * smoothstep(25, 160, hh) * (1 - desertF(x, z))); fo *= (1 - smoothstep(1000, 1350, hh)) * (1 - smoothstep(0.72, 1.0, slope)); if (hh < 40) fa = farmF(x, z, fo) * (1 - smoothstep(0.06, 0.16, slope)); }
         if (this._nearField(x, z)) fo = fa = 0; else if (this._keepOff(x, z)) fo = 0;
         const sx = Math.round((x + HALF) / SIZE * (fw - 1)), sz = Math.round((z + HALF) / SIZE * (fw - 1));
-        cim[k] = fo * 255; cim[k + 1] = fa * 255; cim[k + 2] = desertF(x, z) * 255; cim[k + 3] = hh > 2 ? clamp(Math.log2(this.flow[sz * fw + sx]) * 24, 0, 255) : 0;
+        cim[k] = fo * 255; cim[k + 1] = fa * 255; cim[k + 2] = desertF(x, z) * 255; const wr = wf ? wf[(fz >> 1) * (N + 1) + (fx >> 1)] : 0; cim[k + 3] = wr ? Math.min(255, wr * 1.15) : hh > 2 ? clamp(Math.log2(this.flow[sz * fw + sx]) * 24, 0, 255) : 0;
       }
-      this.flow = null;
+      this.flow = TR.flow = null;
       const coverTex = new T.DataTexture(cim, CS, CS, T.RGBAFormat, T.UnsignedByteType); coverTex.magFilter = coverTex.minFilter = T.LinearFilter; coverTex.needsUpdate = true;
       const LS = 2048, lc = document.createElement('canvas'); lc.width = lc.height = LS; const lx = lc.getContext('2d');
       const tm = (v) => (v + HALF) / SIZE * LS;
@@ -656,12 +657,12 @@
       this.roadPaths.forEach((pts) => { lx.beginPath(); pts.forEach((q, k) => { if (k % 12 === 0) { if (k) lx.lineTo(tm(q.x), tm(q.z)); else lx.moveTo(tm(q.x), tm(q.z)); } }); lx.stroke(); });
       lx.filter = 'none'; lx.globalCompositeOperation = 'source-over';
       const lineTex = new T.CanvasTexture(lc); lineTex.flipY = false; lineTex.anisotropy = 2;
-      const U = TR.U; U.tDet.value = TR.detailTexture(); U.tGeo.value = TR.geoTexture(hs, CELL, SEA);
+      const U = TR.U; U.tDet.value = TR.detailTexture(); U.tGeo.value = TR.geoTexture(hs, CH, SEA);
       // how much a place belongs to the open sea: 1 on the coast and beyond, 0 inland (lakes and rivers)
       const LD = G.Lands, ON = 256, od = new Uint8Array(ON * ON); for (let j = 0; j < ON; j++) for (let i = 0; i < ON; i++) od[j * ON + i] = (1 - smoothstep(1700, 5700, LD.home((i + 0.5) / ON * SIZE - HALF, (j + 0.5) / ON * SIZE - HALF))) * 255;
       const ot = LD.U.tOcean.value = new T.DataTexture(od, ON, ON, T.RedFormat, T.UnsignedByteType); ot.magFilter = ot.minFilter = T.LinearFilter; ot.needsUpdate = true; LD.build();
       const heightU = { value: null }, crown = { value: TR.crownTexture() };
-      const GUV = `(p * ${(1 / SIZE).toExponential(8)} + 0.5) * ${(N / (N + 1)).toFixed(8)} + ${(0.5 / (N + 1)).toFixed(8)}`;
+      const NG = TR.NF, GUV = `(p * ${(1 / SIZE).toExponential(8)} + 0.5) * ${(NG / (NG + 1)).toFixed(8)} + ${(0.5 / (NG + 1)).toFixed(8)}`;
       // far: the same ground for the other countries, whose shape comes from another set of pictures
       const makeLand = (far) => { const landMat = new T.MeshLambertMaterial(); landMat.onBeforeCompile = (sh) => {
         Object.assign(sh.uniforms, U, G.Photo.U, LD.U, { tCover: { value: coverTex }, tLines: { value: lineTex }, tCrown: crown, tH: heightU });
@@ -733,8 +734,10 @@
               if (fo > 0.0) { vec4 cr = texture2D(tCrown, p * 0.0042); vec4 cr2 = texture2D(tCrown, p.yx * 0.00151 + 0.2); vec3 leaf = mix(vec3(0.020, 0.042, 0.014), vec3(0.058, 0.088, 0.026), cr.a * 0.6 + dB.r * 0.5); leaf = mix(leaf, leaf * vec3(0.62, 0.80, 0.85), smoothstep(250.0, 600.0, h));
                 leaf *= (0.35 + 1.0 * cr.b) * (0.75 + 0.5 * cr2.b); c = mix(c, leaf, fo); bump = mix(bump, (cr.rg - 0.5) * 0.95 * clamp(1.4 - dst / 16000.0, 0.35, 1.0) + (cr2.rg - 0.5) * 0.4, fo); }
               // rock shows wherever the ground is too steep to hold soil; layered sandstone in the south
-              float rk = smoothstep(0.20, 0.36, slope + smoothstep(700.0, 1700.0, h) * 0.10); 
-              if (rk > 0.0) { float band = texture2D(tDet, vec2(h * 0.0042 + dB.r * 0.10, 0.31)).r; vec3 rc = mix(mix(vec3(0.120, 0.112, 0.102), vec3(0.265, 0.245, 0.220), dC.r * 0.65 + dB.r * 0.35), mix(vec3(0.260, 0.120, 0.070), vec3(0.500, 0.300, 0.185), band), des); rc *= 0.70 + 0.6 * mix(dD.r, 0.5, phF);
+              float gul = ${far ? '0.0' : 'smoothstep(0.30, 0.62, cov.a) * smoothstep(0.05, 0.16, steep)'}; // gullies on the slopes: worn debris instead of bare rock
+              float rk = smoothstep(0.30, 0.46, slope + smoothstep(700.0, 1700.0, h) * 0.16 + (dB.r - 0.5) * 0.10); 
+              if (rk > 0.0) { float band = texture2D(tDet, vec2(h * 0.0042 + dB.r * 0.10, 0.31)).r; vec3 rc = mix(mix(vec3(0.120, 0.112, 0.102), vec3(0.265, 0.245, 0.220), dC.r * 0.65 + dB.r * 0.35), mix(vec3(0.260, 0.120, 0.070), vec3(0.500, 0.300, 0.185), band), des); rc *= 0.70 + 0.6 * mix(dD.r, 0.5, phF); rc *= 0.80 + 0.40 * texture2D(tDet, vec2(h * 0.0021 + dA.g * 0.25, dot(p, vec2(0.000031, 0.000047)))).r; // beds of paler and darker stone
+                rc = mix(rc, mix(vec3(0.30, 0.285, 0.26), vec3(0.50, 0.36, 0.23), des) * (0.75 + 0.5 * dC.r), gul * 0.55);
                 if (phF > 0.0) { // rock faces are looked at from the side: the picture is laid on the plane the face is turned to, so it is not drawn out down the slope
                   vec2 an = abs(sl); float ax = smoothstep(-0.12, 0.12, an.x - an.y + (dC.g - 0.5) * 0.12), flatK = step(max(an.x, an.y), 0.70 + (dC.g - 0.5) * 0.1); vec2 side = ax > 0.5 ? vec2(p.y, h) : vec2(p.x, h), q = flatK > 0.5 ? p : side; vec2 bq = flatK > 0.5 ? vec2(1.0) : vec2(0.8, 0.5);
                   vec4 r0 = phG(1.0, R2 * q / 830.0), r1 = phG(1.0, q / 173.0 + dB.rg * 0.15), r2 = phG(0.0, R1 * q / 61.0); r1.w *= 0.6; rc = phTint(rc, r0, phF * 0.4); rc = phTint(rc, r1, phF * (0.25 + 0.75 * dB.g)); rc = phTint(rc, r2, phF * 0.8); vec2 rb = r1.xy * 0.35 + r2.xy * 0.3;
@@ -742,7 +745,7 @@
                   bump += rb * bq * rk * phF; }
                 c = mix(c, rc, rk); bump += (bB * 0.6 + bC * 0.2 + bD * 0.25 * nearK) * rk * (1.0 - 0.5 * phF); }
               // snow lies on high ground but slides off the steep faces
-              float sn = smoothstep(1180.0, 1620.0, h + ${far ? '-250.0 + cold * 1900.0' : '0.0'} + (dB.r - 0.5) * 520.0 + (geo.b - 0.59) * -500.0) * (1.0 - smoothstep(0.26, 0.42, slope)) * (1.0 - des); c = mix(c, vec3(0.80, 0.84, 0.90), sn); bump *= 1.0 - sn * 0.55;
+              float sn = smoothstep(1180.0, 1620.0, h + ${far ? '-250.0 + cold * 1900.0' : '0.0'} + (dB.r - 0.5) * 520.0 + (geo.b - 0.59) * -500.0) * (1.0 - smoothstep(0.36, 0.58, slope - gul * 0.10)) * (1.0 - des); c = mix(c, vec3(0.80, 0.84, 0.90), sn); bump *= 1.0 - sn * 0.55;
               // beaches, darker where the waves reach
               float bh = h + (dC.r - 0.5) * 1.2, sand = smoothstep(-0.4, -1.4, bh); float ocean = ${far ? '1.0 - cold * 0.6' : `texture2D(tOcean, uv).r`}; // lakes and rivers have muddy, grown-over banks instead
               c = mix(c, mix(vec3(0.150, 0.150, 0.085), vec3(0.50, 0.42, 0.28), max(ocean, des * 0.8)) * (0.85 + 0.3 * dD.r), sand); c *= 1.0 - mix(0.12, 0.45, ocean) * smoothstep(-4.4, -5.6, bh); c = mix(c, vec3(0.055, 0.085, 0.035) * (0.7 + 0.9 * dD.r), smoothstep(-2.2, -3.6, bh) * smoothstep(-6.4, -5.0, bh) * (1.0 - max(ocean, des * 0.8)) * 0.6);
@@ -801,10 +804,10 @@
 
     rawHeight(x, z) {
       if (x < -HALF || x > HALF || z < -HALF || z > HALF) return G.Lands.height(x, z);
-      const fx = clamp((x + HALF) / CELL, 0, N - 0.001), fz = clamp((z + HALF) / CELL, 0, N - 0.001);
-      const ix = Math.floor(fx), iz = Math.floor(fz), u = fx - ix, v = fz - iz, hs = this.heights, k = iz * (N + 1) + ix;
+      const n = this.hN, c = SIZE / n, fx = clamp((x + HALF) / c, 0, n - 0.001), fz = clamp((z + HALF) / c, 0, n - 0.001);
+      const ix = Math.floor(fx), iz = Math.floor(fz), u = fx - ix, v = fz - iz, hs = this.heights, k = iz * (n + 1) + ix;
       // the same two triangles the GPU draws, so wheels meet the ground exactly where it is seen
-      return u + v <= 1 ? hs[k] + u * (hs[k + 1] - hs[k]) + v * (hs[k + N + 1] - hs[k]) : hs[k + N + 2] + (1 - u) * (hs[k + N + 1] - hs[k + N + 2]) + (1 - v) * (hs[k + 1] - hs[k + N + 2]);
+      return u + v <= 1 ? hs[k] + u * (hs[k + 1] - hs[k]) + v * (hs[k + n + 1] - hs[k]) : hs[k + n + 2] + (1 - u) * (hs[k + n + 1] - hs[k + n + 2]) + (1 - v) * (hs[k + 1] - hs[k + n + 2]);
     }
     groundHeight(x, z) { return onDeck(x, z) ? CARRIER.deckY : Math.max(this.rawHeight(x, z), SEA) + this.airdef.rise(x, z); }
     onDeck(x, z) { return onDeck(x, z); }
@@ -1561,7 +1564,7 @@
     // last thing before a frame is drawn: choose the ground patches this camera needs
     view(camera, dens) { const y = Math.max(camera.position.y, 1), far = 3.3 / dens / G.airK(y, 0); this.land.update(camera, far); this.abroad.update(camera, far); this.trees.view(camera); (this.street || (this.street = new G.Street(this))).view(camera); (this.fittings || (this.fittings = new G.Fittings(this))).view(camera.position); }
     // how far the finest ground and the trees reach, from the graphics settings
-    setDetail(viewKm, fx) { this.land.range = this.abroad.range = clamp(viewKm / 46, 0.6, 1.4) * 8000; this.trees.far.value = clamp(2200 + 2400 * fx, 2800, 4700); }
+    setDetail(viewKm, fx) { this.abroad.range = clamp(viewKm / 46, 0.6, 1.4) * 8000; this.land.range = this.abroad.range / 2; this.trees.far.value = clamp(2200 + 2400 * fx, 2800, 4700); }
 
     // ---------- minimap
     _map() {
