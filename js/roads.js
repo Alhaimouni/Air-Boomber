@@ -8,10 +8,10 @@
 
   // where a road can leave a city: the outer ends of a few avenues on each side, so that it runs on straight from the street
   function gates(c, raw) {
-    const L = [], R = Math.max(c.r, c.rz || 0) + 400, far = Math.max(1, Math.round(c.r * 0.3 / 170)), paved = (x, z) => G.cityPaved(c, x, z);
+    const L = [], R = Math.max(c.r, c.rz || 0) + 400, far = 3 * Math.max(1, Math.round(c.r * 0.3 / 510)), paved = (x, z) => G.cityPaved(c, x, z);
     [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach((u) => [0, far, -far].forEach((k) => {
-      const m = 85 + k * 170, at = (d, s) => [c.x + (u[0] ? u[0] * d : m + s), c.z + (u[0] ? m + s : u[1] * d)];
-      for (let d = R; d > 200; d -= 5) { if (!paved(...at(d, 14)) || !paved(...at(d, -14))) continue; const p = at(d - 4, 0), q = at(d + 420, 0); if (raw(q[0], q[1]) < 0 || raw((p[0] + q[0]) / 2, (p[1] + q[1]) / 2) < 0) return; L.push({ x: p[0], z: p[1], u }); return; }
+      const m = 85 + k * 170, P = G.CityPlan.of(c), at = (d, s) => P.at(u[0] ? u[0] * d : m + s, u[0] ? m + s : u[1] * d); // along the avenue, which need not run straight
+      for (let d = R; d > 200; d -= 5) { if (!paved(...at(d, 14)) || !paved(...at(d, -14))) continue; const p = at(d - 4, 0), o = at(d - 24, 0), l = Math.hypot(p[0] - o[0], p[1] - o[1]), e = [(p[0] - o[0]) / l, (p[1] - o[1]) / l], q = [p[0] + e[0] * 424, p[1] + e[1] * 424]; if (raw(q[0], q[1]) < 0 || raw((p[0] + q[0]) / 2, (p[1] + q[1]) / 2) < 0) return; L.push({ x: p[0], z: p[1], u: e }); return; }
     }));
     return L;
   }

@@ -7,10 +7,11 @@
   // the same whole-number hash in the shader and here; anything with fractions would round differently on the two
   const ih = (a, b, c) => { let n = Math.imul(a, 1597334677) ^ Math.imul(b, 3812015801 | 0) ^ Math.imul(c, 2798796415 | 0); n = Math.imul(n ^ (n >>> 15), 2246822519 | 0); n ^= n >>> 13; return (n & 0xffffff) / 16777216; };
   G.STREET = {
-    HASH: `float ihash(int a, int b, int c){ uint n = uint(a) * 1597334677u ^ uint(b) * 3812015801u ^ uint(c) * 2798796415u; n = (n ^ (n >> 15u)) * 2246822519u; n ^= n >> 13u; return float(n & 0xffffffu) / 16777216.0; }`,
+    HASH: `float ihash(int a, int b, int c){ uint n = uint(a) * 1597334677u ^ uint(b) * 3812015801u ^ uint(c) * 2798796415u; n = (n ^ (n >> 15u)) * 2246822519u; n ^= n >> 13u; return float(n & 0xffffffu) / 16777216.0; }
+      bool minor(int k){ return ((k % 3) + 3) % 3 != 0; }`, // every third street is an avenue with four lanes; the others have two and a planted verge
     // p: place in the city; ns: the street runs along z; a: metres from its middle; l: metres along it. Leaves the car's own coordinates in q and its number in h
     PARKED: `float pi = floor(l / ${SPOT.toFixed(1)}), lc = (pi + 0.5) * ${SPOT.toFixed(1)}, sd = a > 0.0 ? 1.0 : -1.0, dir = ns ? -sd : sd, h = ihash(int(pi), int(ns ? id.x : id.y) * 4 + (ns ? 0 : 2) + (sd > 0.0 ? 1 : 0), 7);
-          bool there = abs(mod(lc, 170.0) - 85.0) > 32.0 && h > 0.42; vec2 q = vec2(aa - 14.95, (l - lc + (h - 0.7) * 1.2) * dir);`,
+          bool there = abs(mod(lc, 170.0) - 85.0) > 32.0 && h > 0.42; vec2 q = vec2(aa - po, (l - lc + (h - 0.7) * 1.2) * dir);`,
     MOVING: `float ln = step(6.6, aa), L = l * dir - ${V.toFixed(1)} * uNow - (ns ? 0.0 : 85.0), cl = floor(L / 170.0), u = L - cl * 170.0, sl = clamp(floor((u - 12.5) / 15.0), 0.0, 2.0), hm = ihash(int(cl) * 3 + int(sl), int(ns ? id.x : id.y) * 8 + (ns ? 0 : 4) + (ln > 0.5 ? 2 : 0) + (dir > 0.0 ? 1 : 0), 11);
           vec2 qm = vec2(aa - 3.3 - ln * 6.6, u - 20.0 - sl * 15.0 - (hm - 0.75) * 9.0); bool runs = hm > 0.45;`,
     // on a highway: r = metres along it
@@ -18,6 +19,7 @@
           vec2 qm = vec2(aa - 2.9 - ln * 5.4, L - (cl + 0.5) * ${HWC.toFixed(1)} - (hm - 0.7) * 120.0); bool runs = hm > 0.4;`,
     NEAR
   };
+  const minor = (k) => ((k % 3) + 3) % 3 !== 0;
   const PAINT = [[0.34, 0.62, 0.63, 0.63], [0.52, 0.27, 0.28, 0.3], [0.72, 0.025, 0.027, 0.03], [0.8, 0.32, 0.03, 0.025], [0.9, 0.03, 0.08, 0.2], [2, 0.34, 0.27, 0.17]]; // as in carTop
   const colour = (h, out, i) => { const k = (h * 7.31) % 1; for (let n = 0; n < 6; n++) if (k < PAINT[n][0]) { out[i] = PAINT[n][1]; out[i + 1] = PAINT[n][2]; out[i + 2] = PAINT[n][3]; return; } };
 
@@ -73,9 +75,9 @@
     _done(m) { m.visible = m.count > 0; if (!m.count) return; m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, m.count * 16); m.instanceMatrix.needsUpdate = true; m.pa.clearUpdateRanges(); m.pa.addUpdateRange(0, m.count * 4); m.pa.needsUpdate = true; }
     // everything that stands still, laid out again whenever the camera has moved a little
     _still(cam) {
-      const c = this.city; this.segs.length = 0; const L = this.L; L.park.length = L.post.length = L.sig.length = 0;
+      const c = this.city, put = (L, u, v, y, yaw, h) => { const e = c.plan.lie(u, v), a = c.plan.at(u, v); L.push(a[0], y, a[1], yaw - e.rot, h); }; this.segs.length = 0; const L = this.L; L.park.length = L.post.length = L.sig.length = 0;
       if (c) {
-        const cx = cam.x - c.x, cz = cam.z - c.z, R = POSTS, i0 = Math.floor((cx - R) / BS), i1 = Math.ceil((cx + R) / BS), j0 = Math.floor((cz - R) / BS), j1 = Math.ceil((cz + R) / BS), has = c.has;
+        const o = c.plan.back(cam.x - c.x, cam.z - c.z), cx = o[0], cz = o[1], R = POSTS * 1.15, i0 = Math.floor((cx - R) / BS), i1 = Math.ceil((cx + R) / BS), j0 = Math.floor((cz - R) / BS), j1 = Math.ceil((cz + R) / BS), has = c.has;
         for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
           // the street along z on the +x side of block i, the one along x on the +z side of block j, and the crossing at their corner
           for (let ns = 1; ns >= 0; ns--) {
@@ -83,14 +85,14 @@
             const mid = (ns ? i : j) * BS + 85, l0 = (ns ? j : i) * BS, sx = ns ? mid : l0, sz = ns ? l0 : mid; if (Math.abs(sx - cx) > R + 85 || Math.abs(sz - cz) > R + 85) continue;
             if (Math.abs(sx - cx) < NEAR + 90 && Math.abs(sz - cz) < NEAR + 90) this.segs.push([ns, mid, l0, ns ? i : j]);
             for (let sd = -1; sd <= 1; sd += 2) {
-              if (ns ? has(sd < 0 ? i : i + 1, j) : has(i, sd < 0 ? j : j + 1)) for (let q = 0; q < 4; q++) { const l = l0 - 63.75 + q * 42.5, a = mid + sd * 17.9; L.post.push(c.x + (ns ? a : l), 0.3, c.z + (ns ? l : a), ns ? (sd < 0 ? Math.PI / 2 : -Math.PI / 2) : (sd < 0 ? 0 : Math.PI), -1); }
+              if (ns ? has(sd < 0 ? i : i + 1, j) : has(i, sd < 0 ? j : j + 1)) for (let q = 0; q < 4; q++) { const l = l0 - 63.75 + q * 42.5, a = mid + sd * 17.9; put(L.post, ns ? a : l, ns ? l : a, 0.3, ns ? (sd < 0 ? Math.PI / 2 : -Math.PI / 2) : (sd < 0 ? 0 : Math.PI), -1); }
               if (Math.abs(sx - cx) > NEAR + 70 || Math.abs(sz - cz) > NEAR + 70) continue;
               for (let p = Math.floor((l0 - 53) / SPOT); (p + 0.5) * SPOT <= l0 + 53; p++) { const lc = (p + 0.5) * SPOT; if (Math.abs(lc - l0) >= 53) continue; const h = ih(p, (ns ? i : j) * 4 + (ns ? 0 : 2) + (sd > 0 ? 1 : 0), 7); if (h <= 0.42) continue;
-                const l = lc - (h - 0.7) * 1.2, a = mid + sd * 14.95, dir = ns ? -sd : sd; L.park.push(c.x + (ns ? a : l), 0.06, c.z + (ns ? l : a), ns ? (dir > 0 ? 0 : Math.PI) : dir * Math.PI / 2, h); }
+                const l = lc - (h - 0.7) * 1.2, a = mid + sd * (minor(ns ? i : j) ? 9.1 : 14.95), dir = ns ? -sd : sd; put(L.park, ns ? a : l, ns ? l : a, 0.06, ns ? (dir > 0 ? 0 : Math.PI) : dir * Math.PI / 2, h); }
             }
           }
-          const n4 = has(i, j) + has(i + 1, j) + has(i, j + 1) + has(i + 1, j + 1), X = i * BS + 85, Z = j * BS + 85; if (n4 < 3 || c.one(i, j, i + 1, j) || c.one(i, j, i, j + 1) || c.one(i + 1, j, i + 1, j + 1) || c.one(i, j + 1, i + 1, j + 1) || Math.abs(X - cx) > R || Math.abs(Z - cz) > R) continue;
-          [[1, 1, 0, 0], [-1, -1, Math.PI, 0], [-1, 1, -Math.PI / 2, 1], [1, -1, Math.PI / 2, 1]].forEach((s) => L.sig.push(c.x + X + s[0] * 18.2, 0.3, c.z + Z + s[1] * 18.2, s[2], s[3])); // at the near right corner of each approach
+          const n4 = has(i, j) + has(i + 1, j) + has(i, j + 1) + has(i + 1, j + 1), X = i * BS + 85, Z = j * BS + 85; if (n4 < 3 || (minor(i) && minor(j)) || c.one(i, j, i + 1, j) || c.one(i, j, i, j + 1) || c.one(i + 1, j, i + 1, j + 1) || c.one(i, j + 1, i + 1, j + 1) || Math.abs(X - cx) > R || Math.abs(Z - cz) > R) continue;
+          [[1, 1, 0, 0], [-1, -1, Math.PI, 0], [-1, 1, -Math.PI / 2, 1], [1, -1, Math.PI / 2, 1]].forEach((s) => put(L.sig, X + s[0] * 18.2, Z + s[1] * 18.2, 0.3, s[2], s[3])); // at the near right corner of each approach
         }
       }
       this.near = this.hw.filter((s) => Math.min(Math.hypot(s[0].x - cam.x, s[0].z - cam.z), Math.hypot(s[1].x - cam.x, s[1].z - cam.z)) < NEAR + 120);
@@ -99,10 +101,10 @@
       const c = this.city;
       if (c) for (let n = 0; n < this.segs.length; n++) {
         const [ns, mid, l0, id] = this.segs[n];
-        for (let sd = -1; sd <= 1; sd += 2) for (let ln = 0; ln < 2; ln++) {
+        for (let sd = -1; sd <= 1; sd += 2) for (let ln = 0; ln < (minor(id) ? 1 : 2); ln++) {
           const dir = ns ? -sd : sd, off = V * now + (ns ? 0 : 85), La = Math.min((l0 - 85) * dir, (l0 + 85) * dir) - off;
           for (let cl = Math.floor(La / BS); cl * BS < La + BS; cl++) for (let sl = 0; sl < 3; sl++) { const h = ih(cl * 3 + sl, id * 8 + (ns ? 0 : 4) + ln * 2 + (dir > 0 ? 1 : 0), 11); if (h <= 0.45) continue; const Lp = cl * BS + 20 + sl * 15 + (h - 0.75) * 9; if (Lp < La || Lp >= La + BS) continue;
-            const l = (Lp + off) * dir, a = mid + sd * (3.3 + ln * 6.6); this._car(this.move, c.x + (ns ? a : l), 0.06, c.z + (ns ? l : a), ns ? (dir > 0 ? 0 : Math.PI) : dir * Math.PI / 2, h); }
+            const l = (Lp + off) * dir, a = mid + sd * (3.3 + ln * 6.6); const P = c.plan, O = G.CityPlan.OUT; P.bend(ns ? a : l, ns ? l : a); const x = c.x + O[0], z = c.z + O[1]; if (!this._seen(x, 0, z, 6, NEAR + 20)) continue; P.bend(ns ? a : l + dir, ns ? l + dir : a); this._car(this.move, x, 0.06, z, Math.atan2(c.x + O[0] - x, c.z + O[1] - z), h); }
         }
       }
       for (let n = 0; n < this.near.length; n++) {
@@ -118,9 +120,9 @@
     // keep someone of radius r on foot out of the parked cars and the posts
     push(p, r, y) {
       if (!this.on || y - this.w.groundHeight(p.x, p.z) > 1.3) return;
-      const out = (dx, dz, hx, hz) => { const cx = clamp(dx, -hx, hx), cz = clamp(dz, -hz, hz), ex = dx - cx, ez = dz - cz, d = Math.hypot(ex, ez); if (d >= r) return; if (d > 1e-4) { p.x += ex / d * (r - d); p.z += ez / d * (r - d); } else if (hx - Math.abs(dx) < hz - Math.abs(dz)) p.x += (dx < 0 ? -1 : 1) * (hx - Math.abs(dx) + r); else p.z += (dz < 0 ? -1 : 1) * (hz - Math.abs(dz) + r); };
-      const P = this.L.park; for (let i = 0; i < P.length; i += 5) { const dx = p.x - P[i], dz = p.z - P[i + 2]; if (Math.abs(dx) > 4 || Math.abs(dz) > 4) continue; const along = Math.abs(Math.cos(P[i + 3])) > 0.5; out(dx, dz, along ? 0.92 : 2.25, along ? 2.25 : 0.92); }
-      [this.L.post, this.L.sig].forEach((Q) => { for (let i = 0; i < Q.length; i += 5) { const dx = p.x - Q[i], dz = p.z - Q[i + 2]; if (Math.abs(dx) < 2 && Math.abs(dz) < 2) out(dx, dz, 0.2, 0.2); } });
+      const out = (q, hx, hz) => { const dx = q.x, dz = q.z, cx = clamp(dx, -hx, hx), cz = clamp(dz, -hz, hz), ex = dx - cx, ez = dz - cz, d = Math.hypot(ex, ez); if (d >= r) return; if (d > 1e-4) { q.x += ex / d * (r - d); q.z += ez / d * (r - d); } else if (hx - Math.abs(dx) < hz - Math.abs(dz)) q.x += (dx < 0 ? -1 : 1) * (hx - Math.abs(dx) + r); else q.z += (dz < 0 ? -1 : 1) * (hz - Math.abs(dz) + r); };
+      const P = this.L.park; for (let i = 0; i < P.length; i += 5) { const dx = p.x - P[i], dz = p.z - P[i + 2]; if (Math.abs(dx) > 4 || Math.abs(dz) > 4) continue; const c = Math.cos(P[i + 3]), n = Math.sin(P[i + 3]), q = { x: dx * c - dz * n, z: dx * n + dz * c }, x0 = q.x, z0 = q.z; out(q, 0.92, 2.25); if (q.x !== x0 || q.z !== z0) { p.x = P[i] + q.x * c + q.z * n; p.z = P[i + 2] - q.x * n + q.z * c; } }
+      [this.L.post, this.L.sig].forEach((Q) => { for (let i = 0; i < Q.length; i += 5) { const dx = p.x - Q[i], dz = p.z - Q[i + 2]; if (Math.abs(dx) < 2 && Math.abs(dz) < 2) { const q = { x: dx, z: dz }; out(q, 0.2, 0.2); p.x = Q[i] + q.x; p.z = Q[i + 2] + q.z; } } });
     }
     // called with the camera as it will be drawn: only what is in the picture is sent to the graphics card
     view(camera) {

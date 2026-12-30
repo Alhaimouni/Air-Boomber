@@ -96,8 +96,8 @@
     let bx = 0, bz = 0, bd = 0, arm = 0;
     for (let n = -1; n <= 1; n++) {
       const off = n * 1.38, R = 0.87; at(0, off, _a); const x0 = _a.x, z0 = _a.z; _a.y = pos.y;
-      world.forNear(x0, z0, 2, (b) => { if (!b.alive || (b.shield && b.name === G.DEVHOUSE.name) || pos.y > b.h - 0.4) return; const cx = clamp(_a.x, b.x - b.hw, b.x + b.hw), cz = clamp(_a.z, b.z - b.hd, b.z + b.hd), dx = _a.x - cx, dz = _a.z - cz, d = Math.hypot(dx, dz); if (d >= R) return;
-        if (d > 1e-5) { _a.x = cx + dx / d * R; _a.z = cz + dz / d * R; } else { const ex = b.hw - Math.abs(_a.x - b.x), ez = b.hd - Math.abs(_a.z - b.z); if (ex < ez) _a.x = b.x + Math.sign(_a.x - b.x || 1) * (b.hw + R); else _a.z = b.z + Math.sign(_a.z - b.z || 1) * (b.hd + R); } });
+      world.forNear(x0, z0, 2, (b) => { if (!b.alive || (b.shield && b.name === G.DEVHOUSE.name) || pos.y > b.h - 0.4) return; const l = G.inBox(b, _a.x, _a.z), lx = l.x, lz = l.z, cx = clamp(lx, -b.hw, b.hw), cz = clamp(lz, -b.hd, b.hd), dx = lx - cx, dz = lz - cz, d = Math.hypot(dx, dz); if (d >= R) return; let nx = lx, nz = lz;
+        if (d > 1e-5) { nx = cx + dx / d * R; nz = cz + dz / d * R; } else if (b.hw - Math.abs(lx) < b.hd - Math.abs(lz)) nx = Math.sign(lx || 1) * (b.hw + R); else nz = Math.sign(lz || 1) * (b.hd + R); const o = G.outBox(b, nx, nz); _a.x = b.x + o.x; _a.z = b.z + o.z; });
       const plane = (e) => { if (e.out || Math.abs(_a.x - e.x) > 60 || Math.abs(_a.z - e.z) > 60 || Math.abs(pos.y - e.y) > 4) return; const s = e.spec, r = clamp(s.span * 0.045, 0.75, 2.8) + R, fx = -Math.sin(e.yaw), fz = -Math.cos(e.yaw), k = clamp((_a.x - e.x) * fx + (_a.z - e.z) * fz, -s.length * 0.42, s.length * 0.44), px = e.x + fx * k, pz = e.z + fz * k, d = Math.hypot(_a.x - px, _a.z - pz); if (d < r && d > 1e-4) { _a.x = px + (_a.x - px) / d * r; _a.z = pz + (_a.z - pz) / d * r; } };
       (world.parked || []).forEach(plane); G.Walk.left.forEach(plane);
       if (house && Math.hypot(x0 - G.DEVHOUSE.x, z0 - G.DEVHOUSE.z) < G.DEVHOUSE.R + 15) { _l.set(_a.x, house.y0 + 0.2, _a.z); house.local(_l, _l); house.push(_l, R); _l.applyMatrix4(house.root.matrixWorld); _a.x = _l.x; _a.z = _l.z; }

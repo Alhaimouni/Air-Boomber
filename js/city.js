@@ -740,10 +740,19 @@
   });
 
   let W = null;
-  const place = (gen, x, z, w, d, h, o) => {
-    const gb = new GB();
-    const info = gen(gb, w, d, h) || {};
-    return W.addBuilding(gb, x, 0, z, Object.assign(info, o || {}));
+  // Everything below is laid out on the plan of the city (js/cityplan.js): u, v are metres on it from the middle. lay finds the place on the land, the
+  // angle a building takes there, and how much of its size fits where the plan is drawn tighter or out of square
+  let P = null, CT = null;
+  const lay = (u, v) => { const e = P.lie(u, v), a = P.at(u, v); return { x: a[0], z: a[1], rot: e.rot, k: Math.min(1.08, e.size) * (1 - e.skew * 0.75) }; };
+  const put = (gb, L, o) => W.addBuilding(gb, L.x, 0, L.z, Object.assign({ rot: L.rot }, o || {}));
+  // several lots under one building: each stands where its own piece of the plan is
+  const lot = (gb, L, u, v) => { const e = lay(u, v), dx = e.x - L.x, dz = e.z - L.z, c = Math.cos(L.rot), s = Math.sin(L.rot); gb.ox = dx * c + dz * s; gb.oz = dz * c - dx * s; gb.or = e.rot - L.rot; return e.k; };
+  // the same for a row of lots: it lies along the line from its one end to the other, so the box round it stays off the street
+  const row = (u, v, h, alongX) => { const L = lay(u, v), a = alongX ? P.at(u - h, v) : P.at(u, v - h), b = alongX ? P.at(u + h, v) : P.at(u, v + h), dx = b[0] - a[0], dz = b[1] - a[1]; L.rot = alongX ? Math.atan2(dz, dx) : Math.atan2(-dx, dz); return L; };
+  const tree = (u, v, size, kind) => { const a = P.at(u, v); W.parkTrees.push(kind ? [a[0], a[1], size, kind] : [a[0], a[1], size]); };
+  const place = (gen, u, v, w, d, h, o) => {
+    const gb = new GB(), L = lay(u, v), info = gen(gb, w * L.k, d * L.k, h) || {};
+    return put(gb, L, Object.assign(info, o || {}));
   };
   const BS = 170, BL = 136;
   const COL = { plaza: 0x8f8b80, yard: 0x5a5750 };
@@ -752,39 +761,64 @@
   // Each block also tells the shader (cityPatch in world.js) where its middle is, how wide it is and what is laid out on it:
   // 1 and 2 gardens of houses in rows along x or z, 3 paving, 4 works yard, 5 park, 6 plaza.
   const kerbed = () => {
-    const gb = new GB(), box = gb.box; let from = 0;
-    gb.box = function (x, y, z, w, h, d) { W.addKerb(x, z, w / 2, d / 2, y + h); from = this.f.length; box.apply(this, arguments); return this.lay(3, x, z, w / 2); };
-    gb.lay = function (kind, x, z, hw) { for (let i = from; i < this.f.length; i += 4) { this.f[i + 2] = -kind; if (hw) { this.f[i] = x; this.f[i + 1] = z; this.f[i + 3] = hw; } } return this; };
+    const gb = new GB(), F = 2; let from = 0;
+    gb.slab = function (u, v, w, d, h, col, kind) { // the top follows the bend of the plan; the texture place is metres from the middle of the block
+      W.addKerb(CT, u, v, w / 2, d / 2, h); from = this.f.length; const pt = (a, b) => { const o = P.at(u + a, v + b); return [o[0], o[1], a, b]; }, C0 = this;
+      const vert = (q, y, n) => C0._v([q[0], y, q[1]], n[0], n[1], n[2], col, q[2], q[3], [u, v, -kind, w / 2]), up = [0, 1, 0];
+      const g = []; for (let j = 0; j <= F; j++) { g.push([]); for (let i = 0; i <= F; i++) g[j].push(pt((i / F - 0.5) * w, (j / F - 0.5) * d)); }
+      for (let j = 0; j < F; j++) for (let i = 0; i < F; i++) [g[j][i], g[j + 1][i + 1], g[j][i + 1], g[j][i], g[j + 1][i], g[j + 1][i + 1]].forEach((q) => vert(q, h, up));
+      const rim = []; for (let i = 0; i < F; i++) rim.push(g[0][i]); for (let i = 0; i < F; i++) rim.push(g[i][F]); for (let i = F; i > 0; i--) rim.push(g[F][i]); for (let i = F; i > 0; i--) rim.push(g[i][0]);
+      rim.forEach((a, i) => { const b = rim[(i + 1) % rim.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = [(b[1] - a[1]) / l, 0, -(b[0] - a[0]) / l]; [[a, 0], [a, h], [b, h], [a, 0], [b, h], [b, 0]].forEach((q) => vert(q[0], q[1], n)); });
+      return this;
+    };
+    gb.lay = function (kind) { for (let i = from; i < this.f.length; i += 4) this.f[i + 2] = -kind; return this; };
     return gb;
   };
-  function resBlock(slabs, x, z) {
-    slabs.box(x, 0, z, BL, 0.3, BL, C(ST.lawn));
-    if (ST.trees) for (let i = 0; i < 5; i++) W.parkTrees.push([x + R.range(-64, 64), z + R.range(-8, 8) + (R.chance(0.5) ? 0 : R.range(-60, 60)), R.range(0.45, 0.8)]);
-    const vertical = R.chance(0.5), gb = new GB(); slabs.lay(vertical ? 2 : 1);
+  function resBlock(slabs, x, z, dn) {
+    slabs.slab(x, z, BL, BL, 0.3, C(ST.lawn), 1);
+    if (ST.trees) for (let i = 0; i < 5; i++) tree(x + R.range(-64, 64), z + R.range(-8, 8) + (R.chance(0.5) ? 0 : R.range(-60, 60)), R.range(0.45, 0.8));
+    const vertical = R.chance(0.5), gb = new GB(), L = lay(x, z), thin = clamp((dn - 0.72) / 0.26, 0, 1); slabs.lay(vertical ? 2 : 1); let any = false;
     [-1, 1].forEach((l) => {
-      gb.ox = vertical ? l * BL / 4 : 0; gb.oz = vertical ? 0 : l * BL / 4;
-      lows[R.pick(lowKeys)](gb, vertical ? 46 : 112, vertical ? 112 : 46, 0);
+      if (R.chance(thin * 0.45)) { if (ST.trees) for (let i = 0; i < 5; i++) { const a = R.range(-58, 58), b = l * R.range(14, 56); tree(x + (vertical ? b : a), z + (vertical ? a : b), R.range(0.5, 1.1)); } return; } // towards the edge some gardens have no house yet
+      const k = lot(gb, L, x + (vertical ? l * BL / 4 : 0), z + (vertical ? 0 : l * BL / 4)), key = thin > 0.35 && R.chance(0.6) ? R.pick(['villa', 'villa', 'houses']) : R.pick(lowKeys); any = true;
+      lows[key](gb, (vertical ? 46 : 112) * k, (vertical ? 112 : 46) * k, 0);
     });
-    if (R.chance(0.1)) { gb.ox = 0; gb.oz = 0; mids[R.pick(midKeys)](gb, 30, 30, R.range(30, 60)); }
-    W.addBuilding(gb, x, 0, z, { fill: 0.22 });
+    if (R.chance(0.1 * (1 - thin))) { gb.ox = gb.oz = gb.or = 0; mids[R.pick(midKeys)](gb, 30, 30, R.range(30, 60)); any = true; }
+    if (any) put(gb, L, { fill: 0.22 });
+  }
+  // The old quarter: narrow fronts wall to wall round the edge of the block, no two alike, with yards and a lane inside
+  function oldBlock(slabs, x, z) {
+    slabs.slab(x, z, BL, BL, 0.3, C(ST.walk), 3); const gap = R.range(-22, 22);
+    [[0, -1], [1, 0], [0, 1], [-1, 0]].forEach((s, side) => {
+      const gb = new GB(), alongX = s[0] === 0, half = side % 2 ? 43 : 60, L = row(x + s[0] * 52, z + s[1] * 52, half * 0.8, alongX); let a = -half; shops = 0.25;
+      while (a < half - 6) {
+        let w = R.range(9, 19); if (a + w > half - 7) w = half - a; const mid = a + w / 2; a += w; if (side % 2 === 0 && Math.abs(mid - gap) < 6) continue; // the way into the yard
+        const d = R.range(12, 17), off = 60 - d / 2 - (R.chance(0.2) ? R.range(0.5, 2) : 0), u = x + (alongX ? mid : s[0] * off), v = z + (alongX ? s[1] * off : mid), k = lot(gb, L, u, v), h = 3.4 + 3.1 * R.int(ST.oldLow || 2, ST.oldHigh || 5), ww = (alongX ? w : d) * k, dd = (alongX ? d : w) * k, col = pc(R.pick([PAINT, PAINT, STONE, BRICK]));
+        gb.box(0, 0, 0, ww * 1.01, h, dd * 1.01, col, fc(R.range(2.3, 3.1), R.range(3, 3.5), 1), roofC()); gb.box(0, h, 0, ww + 0.5, 0.45, dd + 0.5, pc(STONE));
+        if (ST.trees && R.chance(0.75)) gb.gable(0, h + 0.45, 0, ww + 0.3, dd + 0.3, R.range(2.6, 4.6), pc(ROOF), alongX, col); else if (R.chance(0.5)) gb.box(ww * 0.2, h, dd * 0.15, 3.2, 2.7, 3.4, col);
+      }
+      shops = 0; put(gb, L, { fill: 0.6 });
+    });
+    if (R.chance(0.6)) { const gb = new GB(), L = lay(x + R.range(-12, 12), z + R.range(-12, 12)); (R.chance(0.5) && ST.trees ? lows.rowhouse : lows.smallApt)(gb, 34, 26); put(gb, L, { fill: 0.4 }); }
+    for (let i = 0; i < 4; i++) tree(x + R.range(-34, 34), z + (R.chance(0.5) ? 1 : -1) * R.range(24, 36), R.range(0.35, 0.6));
   }
   // trees in the planters along the pavement. Not from R, which would move every building after them
-  function streetTrees(x, z) { const h = G.rng(((x * 7 + z * 13) | 0) >>> 0 || 1); [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach((d) => [-42.5, 8.5, 42.5].forEach((s) => { if (h() < (ST.trees ? 0.2 : 0.45)) return; W.parkTrees.push([x + d[0] * 61 + d[1] * s, z + d[1] * 61 + d[0] * s, 0.42 + h() * 0.25, 1]); })); }
+  function streetTrees(x, z) { const h = G.rng(((x * 7 + z * 13 + CT.x) | 0) >>> 0 || 1); [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach((d) => [-42.5, 8.5, 42.5].forEach((s) => { if (h() < (ST.trees ? 0.2 : 0.45)) return; tree(x + d[0] * 61 + d[1] * s, z + d[1] * 61 + d[0] * s, 0.42 + h() * 0.25, 1); })); }
   function midBlock(slabs, x, z, hm, tallP) {
-    slabs.box(x, 0, z, BL, 0.3, BL, C(ST.walk)); streetTrees(x, z);
+    slabs.slab(x, z, BL, BL, 0.3, C(ST.walk), 3); streetTrees(x, z);
     [-1, 1].forEach((lz) => {
-      const gb = new GB(); let any = false;
+      const gb = new GB(), L = row(x, z + lz * BL / 4, BL / 4, true); let any = false;
       [-1, 1].forEach((lx) => {
         if (R.chance(0.03)) return;
-        any = true; gb.ox = lx * BL / 4; gb.oz = 0;
+        any = true; const k = lot(gb, L, x + lx * BL / 4, z + lz * BL / 4);
         const tall = R.chance(tallP === undefined ? 0.14 : tallP), s = R.range(40, 56);
-        shops = 0.25; (tall ? towers[R.pick(towerKeys)] : mids[R.pick(midKeys)])(gb, s, R.range(40, 56), (tall ? hm * 1.8 : hm) * R.range(0.6, 1.15)); shops = 0;
+        shops = 0.25; (tall ? towers[R.pick(towerKeys)] : mids[R.pick(midKeys)])(gb, s * k, R.range(40, 56) * k, (tall ? hm * 1.8 : hm) * R.range(0.6, 1.15)); shops = 0;
       });
-      if (any) W.addBuilding(gb, x, 0, z + lz * BL / 4, { fill: 0.45 });
+      if (any) put(gb, L, { fill: 0.45 });
     });
   }
   function towerBlock(slabs, x, z, hmax) {
-    slabs.box(x, 0, z, BL, 0.3, BL, C(ST.walk)); streetTrees(x, z); shops = 0.25;
+    slabs.slab(x, z, BL, BL, 0.3, C(ST.walk), 3); streetTrees(x, z); shops = 0.25;
     if (R.chance(0.42)) {
       const s = R.range(54, 92);
       place(towers[R.pick(towerKeys)], x, z, s, s * R.range(0.75, 1), hmax * R.range(0.62, 1));
@@ -799,35 +833,47 @@
     shops = 0;
   }
   function indBlock(slabs, x, z) {
-    slabs.box(x, 0, z, BL, 0.3, BL, C(COL.yard)).lay(4);
+    slabs.slab(x, z, BL, BL, 0.3, C(COL.yard), 4);
     if (R.chance(0.5)) place(inds[R.pick(indKeys)], x, z, R.range(80, 120), R.range(60, 110), 0);
     else [[-1, 0], [1, 0]].forEach((l) => place(inds[R.pick(indKeys)], x + l[0] * BL / 4, z, 54, R.range(60, 110), 0));
   }
   function parkBlock(slabs, x, z) {
-    slabs.box(x, 0, z, BL, 0.3, BL, C(ST.park)).lay(5);
-    for (let i = 0; i < 16; i++) W.parkTrees.push([x + R.range(-60, 60), z + R.range(-60, 60), R.range(0.6, 1.2)]);
+    slabs.slab(x, z, BL, BL, 0.3, C(ST.park), 5);
+    for (let i = 0; i < 16; i++) tree(x + R.range(-60, 60), z + R.range(-60, 60), R.range(0.6, 1.2));
+  }
+  // here and there two blocks are one, so that a street ends against a garden or a square in place of running on for ever
+  function join(slabs, c, kinds, res) {
+    const h = G.rng((c.seed || 5) * 17 + 3), has = (i, j) => kinds.has(i + ',' + j);
+    kinds.forEach((kind, k) => {
+      const q = k.split(','), i = +q[0], j = +q[1], ew = h() < 0.5, a = ew ? i + 1 : i, b = ew ? j : j + 1, o = a + ',' + b, mod = (((ew ? i : j) % 3) + 3) % 3; if (h() > 0.3 || kind === 'ind' || kinds.get(o) !== kind || mod === 0 || res.own.has(k) || res.own.has(o)) return;
+      if (!(ew ? has(i, j - 1) && has(i, j + 1) && has(a, j - 1) && has(a, j + 1) : has(i - 1, j) && has(i + 1, j) && has(i - 1, b) && has(i + 1, b))) return; // never the mouth of a street
+      res.own.set(k, 'j' + k); res.own.set(o, 'j' + k); const u = (i + a) / 2 * BS, v = (j + b) / 2 * BS, S = BS - BL;
+      if (kind === 'res') slabs.slab(u, v, ew ? S : BL, ew ? BL : S, 0.3, C(ST.park), 5).lay(3); else slabs.slab(u, v, ew ? S : BL, ew ? BL : S, 0.3, C(ST.walk), 3);
+      for (let n = 0; n < 10; n++) { const s = -58 + n * 13, t = n % 2 ? 7 : -7; tree(u + (ew ? t : s), v + (ew ? s : t), 0.45 + h() * 0.45); }
+    });
   }
   // the streets: 34 m wide, running between the blocks, laid only where a block stands beside them. The shader paints the lanes,
   // crossings, parked cars and moving traffic, so a city's streets cost one flat mesh.
   function streets(parent, city, blocks, res) {
     const own = res.own;
     const has = (i, j) => blocks.has(i + ',' + j), one = (i, j, k, l) => { const a = own.get(i + ',' + j); return a !== undefined && a === own.get(k + ',' + l); }; // one: both lie under the same big square
-    (W.streetPlans || (W.streetPlans = [])).push({ x: city.x, z: city.z, r: Math.max(city.r, city.rz || 0), has, one, blocks, plain: new Set([...blocks].filter((k) => !res.has(k))) });
-    const pos = [], idx = [], n = 40, H = BS / 2, K = BL / 2 - 0.5; let v = 0;
-    const quad = (x0, x1, z0, z1) => { pos.push(x0, 0, z0, x1, 0, z0, x1, 0, z1, x0, 0, z1); idx.push(v, v + 2, v + 1, v, v + 3, v + 2); v += 4; };
+    (W.streetPlans || (W.streetPlans = [])).push({ x: city.x, z: city.z, r: Math.max(city.r, city.rz || 0), plan: P, has, one, blocks, plain: new Set([...blocks].filter((k) => !res.has(k))) });
+    const pos = [], at = [], idx = [], n = 44, H = BS / 2, K = BL / 2 - 0.5; let v = 0;
+    const quad = (x0, x1, z0, z1) => { const nx = x1 - x0 > 60 ? 2 : 1, nz = z1 - z0 > 60 ? 2 : 1; for (let b = 0; b <= nz; b++) for (let a = 0; a <= nx; a++) { const x = x0 + (x1 - x0) * a / nx, z = z0 + (z1 - z0) * b / nz, o = P.bend(x, z); pos.push(o[0], 0, o[1]); at.push(x, z, 0); }
+      for (let b = 0; b < nz; b++) for (let a = 0; a < nx; a++) { const k = v + b * (nx + 1) + a, m = k + nx + 1; idx.push(k, m + 1, k + 1, k, m, m + 1); } v += (nx + 1) * (nz + 1); };
     for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) {
       const x = i * BS, z = j * BS, a = has(i, j), b = has(i + 1, j), c = has(i, j + 1), d = has(i + 1, j + 1);
       if ((a || b) && !one(i, j, i + 1, j)) quad(x + K, x + BS - K, z - K, z + K); if ((a || c) && !one(i, j, i, j + 1)) quad(x - K, x + K, z + K, z + BS - K); if ((a || b || c || d) && !one(i, j, i + 1, j + 1)) quad(x + K, x + BS - K, z + K, z + BS - K);
     }
-    const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+    const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setAttribute('lay', new T.Float32BufferAttribute(at, 3)); geo.setIndex(idx); geo.computeVertexNormals();
     const base = new T.Mesh(geo, G.streetMaterial(ST.road || 0x3e3e3f)); base.position.set(city.x, 0.06, city.z); base.receiveShadow = true; parent.add(base);
   }
   function landmarkAt(slabs, def, cx, cz, sz) {
-    if (slabs) slabs.box(cx, 0, cz, sz, 0.3, sz, C(COL.plaza)).lay(6);
+    let L = { x: cx, z: cz, rot: 0 }; if (slabs) { slabs.slab(cx, cz, sz, sz, 0.3, C(COL.plaza), 6); L = lay(cx, cz); }
     const gb = new GB(), info = landmarks[def.t](gb, def.size || 0) || {};
     info.landmark = true; info.mult = (info.mult || 1) * 2.5; if (def.name) info.name = def.name;
-    const b = W.addBuilding(gb, cx, 0, cz, info);
-    if (info.stacks) b.stacks = info.stacks.map((p) => [cx + p[0], p[1], cz + p[2]]);
+    const b = put(gb, L, info), rc = Math.cos(L.rot), rs = Math.sin(L.rot);
+    if (info.stacks) b.stacks = info.stacks.map((p) => [L.x + p[0] * rc - p[2] * rs, p[1], L.z + p[0] * rs + p[2] * rc]);
   }
   function reserve(defs) {
     const m = new Map(); m.own = new Map(); // own: which big square a block belongs to
@@ -858,24 +904,34 @@
     Qasmira: [{ t: 'gpyr', dx: -2900, dz: 3000, size: 230 }, { t: 'gpyr', dx: -3260, dz: 3360, size: 215 }, { t: 'gpyr', dx: -3520, dz: 3640, size: 105 }]
   };
 
+  const MAIN = [
+      { gx: 0, gz: 0, t: 'empire' }, { gx: 2, gz: -1, t: 'twin' }, { gx: -2, gz: 1, t: 'shard', name: 'Glass Spire' }, { gx: -1, gz: -3, t: 'tvtower' },
+      { gx: 4, gz: 2, t: 'capitol', s: 2 }, { gx: 7, gz: -5, t: 'stadium', s: 2 },
+      { gx: 1, gz: 5, t: 'pagoda' }, { gx: -3, gz: 6, t: 'pyramid' }, { gx: 7, gz: 1, t: 'arch' }, { gx: -8, gz: 0, t: 'ferris' },
+      { gx: 3, gz: -5, t: 'clock' }, { gx: -1, gz: 8, t: 'obelisk' }, { gx: 8, gz: 6, t: 'globe' }, { gx: -16, gz: -6, t: 'power', s: 2 }, { gx: 4, gz: -10, t: 'needle' },
+      { gx: -9, gz: 7, t: 'twin' }, { gx: 10, gz: -9, t: 'tvtower' }, { gx: 12, gz: 4, t: 'clock' }
+    ];
+  // the roads are planned before the cities are built, so the plan must know at once where the landmarks stand
+  G.CITIES.forEach((c, n) => { c.keep = new Set(reserve(n ? LANDMARKS[c.name] || [] : MAIN).keys()); });
+
   function buildCityGeneric(world, c) {
     setStyle(c.style); R = G.rng(c.seed);
     const group = new T.Group(); world.addCityGroup(c, group); world.curGroup = group;
-    const slabs = kerbed(), n = Math.ceil(c.r / BS), res = reserve(LANDMARKS[c.name] || []);
-    const here = new Set(); // which blocks exist
-    for (let gx = -n; gx <= n; gx++) for (let gz = -n; gz <= n; gz++) {
-      const x = c.x + gx * BS, z = c.z + gz * BS, dn = G.cityDn(c, x, z);
-      const rv = res.get(gx + ',' + gz);
-      if (rv || (dn <= 0.98 && world.rawHeight(x, z) >= -0.3)) here.add(gx + ',' + gz);
-      if (rv === 'skip') continue;
-      if (!rv && (dn > 0.98 || world.rawHeight(x, z) < -0.3)) continue;
-      if (rv) { const s = rv.s || 1; landmarkAt(slabs, rv, x + (s - 1) * BS / 2, z + (s - 1) * BS / 2, BL + (s - 1) * BS); continue; }
-      if (dn < c.core) towerBlock(slabs, x, z, G.lerp(c.hmax, c.hmax * 0.45, dn / c.core));
+    CT = c; P = G.CityPlan.of(c); const slabs = kerbed(), res = reserve(LANDMARKS[c.name] || []), here = new Set(), kinds = new Map(); // here: which blocks exist
+    P.blocks.forEach((k) => {
+      const q = k.split(','), x = q[0] * BS, z = q[1] * BS, a = P.at(x, z), dn = G.cityDn(c, a[0], a[1]), rv = res.get(k);
+      if (!rv && world.rawHeight(a[0], a[1]) < -0.3) return; here.add(k); if (rv === 'skip') return;
+      if (rv) { const s = rv.s || 1; landmarkAt(slabs, rv, x + (s - 1) * BS / 2, z + (s - 1) * BS / 2, BL + (s - 1) * BS); return; }
+      const old = P.old(x, z); let kind = 'mid';
+      if (old > 0 && (old > 0.25 || R.chance(0.6))) oldBlock(slabs, x, z);
+      else if (dn < c.core) towerBlock(slabs, x, z, G.lerp(c.hmax, c.hmax * 0.45, dn / c.core));
       else if (dn < c.mid) midBlock(slabs, x, z, G.lerp(c.hmid, 22, (dn - c.core) / (c.mid - c.core)), c.tallP);
-      else if (R.chance(0.06)) parkBlock(slabs, x, z);
-      else if (R.chance(c.ind != null ? c.ind : c.town ? 0.12 : 0)) indBlock(slabs, x, z);
-      else resBlock(slabs, x, z);
-    }
+      else if (R.chance(0.06)) { parkBlock(slabs, x, z); kind = 'park'; }
+      else if (R.chance(c.ind != null ? c.ind : c.town ? 0.12 : 0)) { indBlock(slabs, x, z); kind = 'ind'; }
+      else { resBlock(slabs, x, z, dn); kind = 'res'; }
+      kinds.set(k, kind);
+    });
+    join(slabs, c, kinds, res);
     (EXTRAS[c.name] || []).forEach((e) => landmarkAt(null, e, c.x + e.dx, c.z + e.dz, 0));
     const sm = new T.Mesh(slabs.build(), world.cityMat); sm.receiveShadow = true; group.add(sm); streets(group, c, here, res);
     if (!c.town) samRing(world, c, 3);
@@ -899,31 +955,23 @@
 
   G.buildCity = function (world) {
     W = world; setStyle('temperate'); R = G.rng(2024);
-    const main = G.CITY, CX = main.x, CZ = main.z, RX = main.rx, RZ = main.rz;
+    const main = G.CITY;
     const group = new T.Group(); world.addCityGroup(main, group); world.curGroup = group;
-    const slabs = kerbed(), here = new Set();
-    world.parkTrees = [];
-    const res = reserve([
-      { gx: 0, gz: 0, t: 'empire' }, { gx: 2, gz: -1, t: 'twin' }, { gx: -2, gz: 1, t: 'shard', name: 'Glass Spire' }, { gx: -1, gz: -3, t: 'tvtower' },
-      { gx: 4, gz: 2, t: 'capitol', s: 2 }, { gx: 7, gz: -5, t: 'stadium', s: 2 },
-      { gx: 1, gz: 5, t: 'pagoda' }, { gx: -3, gz: 6, t: 'pyramid' }, { gx: 7, gz: 1, t: 'arch' }, { gx: -8, gz: 0, t: 'ferris' },
-      { gx: 3, gz: -5, t: 'clock' }, { gx: -1, gz: 8, t: 'obelisk' }, { gx: 8, gz: 6, t: 'globe' }, { gx: -16, gz: -6, t: 'power', s: 2 }, { gx: 4, gz: -10, t: 'needle' },
-      { gx: -9, gz: 7, t: 'twin' }, { gx: 10, gz: -9, t: 'tvtower' }, { gx: 12, gz: 4, t: 'clock' }
-    ]);
-    for (let gx = -36; gx <= 36; gx++) for (let gz = -31; gz <= 31; gz++) {
-      const x = CX + gx * BS, z = CZ + gz * BS, dn = G.cityDn(main, x, z);
-      const rv = res.get(gx + ',' + gz);
-      if (rv || (dn <= 0.98 && world.rawHeight(x, z) >= -0.3)) here.add(gx + ',' + gz);
-      if (rv === 'skip') continue;
-      if (!rv && (dn > 0.98 || world.rawHeight(x, z) < -0.3)) continue;
-      if (rv) { const s = rv.s || 1; landmarkAt(slabs, rv, x + (s - 1) * BS / 2, z + (s - 1) * BS / 2, BL + (s - 1) * BS); continue; }
-      if ((gx >= -4 && gx <= -3 && gz >= -1 && gz <= 0) || (dn > 0.2 && R.chance(0.045))) { parkBlock(slabs, x, z); continue; }
-      const industrial = gx < -12 && Math.abs(gz + 3) < 7 && dn > 0.55;
+    world.parkTrees = []; CT = main; P = G.CityPlan.of(main); const slabs = kerbed(), here = new Set(), kinds = new Map(), res = reserve(MAIN);
+    P.blocks.forEach((k) => {
+      const q = k.split(','), gx = +q[0], gz = +q[1], x = gx * BS, z = gz * BS, a = P.at(x, z), dn = G.cityDn(main, a[0], a[1]), rv = res.get(k);
+      if (!rv && world.rawHeight(a[0], a[1]) < -0.3) return; here.add(k); if (rv === 'skip') return;
+      if (rv) { const s = rv.s || 1; landmarkAt(slabs, rv, x + (s - 1) * BS / 2, z + (s - 1) * BS / 2, BL + (s - 1) * BS); return; }
+      if ((gx >= -4 && gx <= -3 && gz >= -1 && gz <= 0) || (dn > 0.2 && R.chance(0.045))) { parkBlock(slabs, x, z); kinds.set(k, 'park'); return; }
+      const industrial = gx < -12 && Math.abs(gz + 3) < 7 && dn > 0.55, old = P.old(x, z); let kind = 'mid';
       if (dn < 0.27) towerBlock(slabs, x, z, G.lerp(340, 140, dn / 0.27));
-      else if (industrial) indBlock(slabs, x, z);
+      else if (industrial) { indBlock(slabs, x, z); kind = 'ind'; }
+      else if (old > 0 && (old > 0.25 || R.chance(0.6))) oldBlock(slabs, x, z);
       else if (dn < 0.6) midBlock(slabs, x, z, G.lerp(125, 30, (dn - 0.27) / 0.33), G.lerp(0.4, 0.1, (dn - 0.27) / 0.33));
-      else resBlock(slabs, x, z);
-    }
+      else { resBlock(slabs, x, z, dn); kind = 'res'; }
+      kinds.set(k, kind);
+    });
+    join(slabs, main, kinds, res);
     const sm = new T.Mesh(slabs.build(), world.cityMat); sm.receiveShadow = true; group.add(sm); streets(group, main, here, res);
     samRing(world, main, 6);
     world.curGroup = null;
