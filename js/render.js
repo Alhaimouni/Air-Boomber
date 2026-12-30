@@ -205,7 +205,7 @@
         if (!cockpit.userData.mask) { cockpit.userData.mask = true; cockpit.traverse((o) => { const m = o.material; if (o.isMesh && !o.isSkinnedMesh && !Array.isArray(m) && !m.transparent && !m.alphaTest && m.side !== T.BackSide && m.depthWrite) o.layers.enable(4); }); }
         const l = camera.layers.mask, fog = S.fog; R.getClearColor(this.clr); if (fog) R.setClearColor(fog.color, 1); // should a sample on the very edge be missed by the cockpit, it has the colour of haze
         cockpit.updateWorldMatrix(true, true); D.keep = true; R.shadowMap.autoUpdate = false; camera.layers.set(4); this.mask.children = [cockpit]; R.render(this.mask, camera); this.mask.children = []; camera.layers.mask = l; R.shadowMap.autoUpdate = au; R.autoClear = false; R.setClearColor(this.clr, 1);
-        R.render(S, camera); D.keep = false; R.shadowMap.autoUpdate = false; R.clearDepth(); D.plain = true; camera.layers.set(1); R.render(S, camera); camera.layers.mask = l; D.plain = false;
+        R.render(S, camera); D.keep = false; R.shadowMap.autoUpdate = false; R.clearDepth(); D.plain = true; camera.layers.set(1); const mu = S.matrixWorldAutoUpdate; S.matrixWorldAutoUpdate = false; R.render(S, camera); S.matrixWorldAutoUpdate = mu; camera.layers.mask = l; D.plain = false; // everything already stands where the pass before put it
       } else R.render(S, camera);
       R.shadowMap.autoUpdate = false;
       R.autoClear = false;
