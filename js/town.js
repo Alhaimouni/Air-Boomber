@@ -4,8 +4,8 @@
 (function () {
   'use strict';
   const T = THREE, S0 = G.WX.S0, V3 = T.Vector3, CELL = 700;
-  // near: how far the full models reach, in metres; most: how many of them are drawn at once, the nearest first; look: how stained the walls are, and how bright
-  const SETS = { town: { data: 'TOWNDATA', near: 210, most: 260, look: [0.42, 1] }, levant: { data: 'LEVANTDATA', near: 180, most: 190, look: [0.15, 1.2] } };
+  // near: how far the full models reach, in metres; most: how many of them are drawn at once, the nearest first (of these only the ones in view); look: how stained the walls are, and how bright
+  const SETS = { town: { data: 'TOWNDATA', near: 170, most: 170, look: [0.42, 1] }, levant: { data: 'LEVANTDATA', near: 135, most: 120, look: [0.15, 1.2] } };
   function open(id) {
     const S = SETS[id]; if (S.kits) return S; const D = G[S.data], s = atob(D.bin), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); D.bin = null; S.buf = u.buffer; S.D = D; S.kits = {};
     const blank = (r, g, b) => { const t = new T.DataTexture(new Uint8Array([r, g, b, 255]), 1, 1); t.needsUpdate = true; return t; }, U = S.U = { uLk: { value: new T.Vector2(S.look[0], S.look[1]) }, tTown: { value: blank(150, 140, 125) }, tTownM: { value: blank(0, 0, 0) } }; // the pictures for far off
@@ -155,7 +155,15 @@
       if (!L.length && !this.on.length) { this.sets.forEach((s) => { s.near.visible = false; }); return; }
       if (L.length > this.S.most) { L.sort((a, b) => a[0] - b[0]); L.length = this.S.most; }
       this.sets.forEach((s) => { s.N.length = 0; }); const now = new Set(); L.forEach((q) => { now.add(q[1]); this.sets.get(q[1].name).N.push(q[1]); }); this.on.forEach((e) => { if (!now.has(e)) this.hide(e, false); }); this.on = L.map((q) => q[1]); this.on.forEach((e) => this.hide(e, true));
-      this.sets.forEach((s) => { this.fill(s.near, s.N); s.near.boundingSphere.center.copy(cam); s.near.boundingSphere.radius = lim + 60; });
+      this.fresh = true; this.sets.forEach((s) => { s.near.boundingSphere.center.copy(cam); s.near.boundingSphere.radius = lim + 60; });
+    }
+    // every frame, with the final camera: only the full models in view are sent. Their shadows come from the plain shapes, so none goes missing
+    cut(pl) {
+      if (!this.on.length) return; const fresh = this.fresh; this.fresh = false;
+      this.sets.forEach((s) => {
+        const V = s.V || (s.V = []); let n = 0, same = !fresh; for (let i = 0; i < s.N.length; i++) { const e = s.N[i], h = e.b.top / 2, R = Math.hypot(e.r, h) + 2; let on = true; for (let k = 0; k < 4 && on; k++) { const q = pl[k]; on = q.normal.x * e.x + q.normal.y * h + q.normal.z * e.z + q.constant > -R; } if (!on) continue; if (V[n] !== e) { V[n] = e; same = false; } n++; }
+        if (same && V.length === n) return; V.length = n; this.fill(s.near, V);
+      });
     }
     fill(m, L) {
       m.count = L.length; m.visible = L.length > 0; if (!m.visible) return; const A = m.geometry.attributes, M = m.instanceMatrix, W = A.iWall.array, C = A.iAcc.array; L.forEach((e, i) => { e.M.toArray(M.array, i * 16); W[i * 4] = e.wall.r; W[i * 4 + 1] = e.wall.g; W[i * 4 + 2] = e.wall.b; W[i * 4 + 3] = e.seed; C[i * 3] = e.accent.r; C[i * 3 + 1] = e.accent.g; C[i * 3 + 2] = e.accent.b; });

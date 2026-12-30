@@ -1007,6 +1007,8 @@
         [1, 2].forEach((k) => { if (bm[k]) { const bs = bm[k].geometry.boundingSphere; this.fineBatches.push({ m: bm[k], x: cx + bs.center.x, y: bs.center.y, z: cz + bs.center.z, r: bs.radius, far: k === 1 ? 4200 : 10000 }); } });
       });
     }
+    // tells the towns of Blender models what is in view
+    cutTowns(cam) { if (!this.towns) return; const F = this._fr || (this._fr = new T.Frustum()), M = this._fm || (this._fm = new T.Matrix4()); F.setFromProjectionMatrix(M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); for (let i = 0; i < this.towns.length; i++) this.towns[i].cut(F.planes); }
     // lift a building out of its batch into a mesh of its own, so it can be moved
     _detach(b) {
       if (b.mesh) return b.mesh; if (b.kit) return b.kit.lift(b); this.fitDirty = true;

@@ -18,4 +18,4 @@ Run it with Blender as a Python module (about two minutes for everything):
 
 Do not edit the output files by hand. Raise `?v=` in `index.html` after a new run.
 
-In the game, `js/town.js` draws the full models as instances up to about 200 m from the camera, a limited number of them (`SETS`), and beyond that a plain shape with the baked picture. The plain shapes of each 700 m square are one mesh. `kitTown` and `kitLevant` in `js/city.js` place the buildings. A city picks its set with `kit` in the list of cities (`js/world.js`).
+In the game, `js/town.js` draws the full models as instances up to 135 or 170 m from the camera, a limited number of them (`SETS`) and only those in view, and beyond that a plain shape with the baked picture. The plain shapes of each 700 m square are one mesh. `kitTown` and `kitLevant` in `js/city.js` place the buildings. A city picks its set with `kit` in the list of cities (`js/world.js`).
