@@ -103,7 +103,7 @@
       const g = new T.InstancedBufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(pos.map((v, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setIndex(idx);
       this.nodes = new T.InstancedBufferAttribute(new Float32Array(this.cap * 4), 4); this.nodes.setUsage(T.DynamicDrawUsage); g.setAttribute('iNode', this.nodes); g.instanceCount = 0; this.geo = g;
       if (!far) { const tex = this.tex = new T.DataTexture(heights, W, W, T.RedFormat, T.FloatType); tex.minFilter = tex.magFilter = T.NearestFilter; tex.needsUpdate = true; }
-      const m = this.mesh = new T.Mesh(g, mat); m.frustumCulled = false; m.receiveShadow = true; m.matrixAutoUpdate = false; scene.add(m);
+      const m = this.mesh = new T.Mesh(g, mat); m.frustumCulled = false; m.receiveShadow = true; m.matrixAutoUpdate = false; m.renderOrder = far ? 81 : 80; scene.add(m); // after buildings, trees and aircraft: the ground is dear, and they hide much of it
       // lowest and highest ground in every patch, level by level
       this.lv = []; let n = far ? far.n : NF / Q, lo = far ? far.lo : new Float32Array(n * n).fill(1e9), hi = far ? far.hi : new Float32Array(n * n).fill(-1e9);
       if (!far) for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) for (let y = 0; y <= Q; y++) for (let x = 0; x <= Q; x++) { const v = heights[(j * Q + y) * W + i * Q + x], k = j * n + i; if (v < lo[k]) lo[k] = v; if (v > hi[k]) hi[k] = v; }
@@ -120,7 +120,8 @@
       const y0 = b.min.y; if (away > 30000 || s > 30000) { const X = Math.max(Math.abs(b.min.x - this.p.x), Math.abs(b.max.x - this.p.x)), Z = Math.max(Math.abs(b.min.z - this.p.z), Math.abs(b.max.z - this.p.z)), d = Math.hypot(X, Z) + 2000; b.min.y -= d * d / 1.27e7; } // sunk below the horizon
       if (!this.fr.intersectsBox(b)) return; b.min.y = y0;
       if (L === 0 || away > this.range * (1 << (L - 1))) { this._add(L, i, j); return; } // far enough for the coarser patch
-      for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) this._pick(L - 1, i * 2 + x, j * 2 + y);
+      const qx = this.p.x > (i + 0.5) * s - h ? 1 : 0, qz = this.p.z > (j + 0.5) * s - h ? 1 : 0; // nearest quarter first, so that hills hide what is behind them before it is worked out
+      this._pick(L - 1, i * 2 + qx, j * 2 + qz); this._pick(L - 1, i * 2 + 1 - qx, j * 2 + qz); this._pick(L - 1, i * 2 + qx, j * 2 + 1 - qz); this._pick(L - 1, i * 2 + 1 - qx, j * 2 + 1 - qz);
     }
     // flat water: a tile wherever a patch, or one beside it, dips below `level`. Beyond the home map the ocean sheet takes over
     seaGeometry(level) {
@@ -133,7 +134,8 @@
     // reach: how far away ground can still be made out through the haze
     update(cam, reach) {
       this.reach = reach || 1e9; this.p.copy(cam.position); this.fr.setFromProjectionMatrix(this.m4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); this.cnt = 0;
-      const t = this.lv.length - 1, n = this.lv[t].n; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) this._pick(t, i, j);
+      const t = this.lv.length - 1, n = this.lv[t].n, S = this.leaf * (1 << t), h = this.size / 2, T0 = this.tops || (this.tops = Array.from({ length: n * n }, (_, k) => ({ i: k % n, j: Math.floor(k / n), d: 0 })));
+      T0.forEach((q) => { q.d = Math.hypot((q.i + 0.5) * S - h - this.p.x, (q.j + 0.5) * S - h - this.p.z); }); T0.sort((a, b) => a.d - b.d); for (let k = 0; k < T0.length; k++) this._pick(t, T0[k].i, T0[k].j);
       this.geo.instanceCount = this.cnt; this.mesh.visible = this.cnt > 0; this.nodes.clearUpdateRanges(); this.nodes.addUpdateRange(0, this.cnt * 4); this.nodes.needsUpdate = true;
     }
   }
