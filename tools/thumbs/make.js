@@ -4,12 +4,12 @@
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), pg = await b.newPage({ viewport: { width: 640, height: 360 } });
-  await pg.goto(process.argv[2]); await pg.waitForFunction(() => window.G && G.game && G.game.state === 'hangar', null, { timeout: 240000 });
+  await pg.goto(process.argv[2], { waitUntil: 'commit' }); await pg.waitForFunction(() => window.G && G.game && G.game.state === 'hangar', null, { timeout: 240000 });
   await pg.evaluate(() => { window.requestAnimationFrame = () => 0; });
   for (const id of await pg.evaluate(() => G.AIRCRAFT.map((s) => s.id))) {
     const url = await pg.evaluate((id) => {
       const T = THREE, R = G.game.renderer, s = G.aircraftById(id), W = 480, H = 264, sc = new T.Scene(), k = new T.DirectionalLight(0xfff3e0, 3), h = new T.HemisphereLight(0xffffff, 0xa0a4a8, 1.6), m = G.buildAircraft(s, { noCockpit: true, detail: true });
-      if (m.userData.gear && m.userData.gear.isObject3D) m.userData.gear.visible = false; (m.userData.flames || []).forEach((f) => { f.visible = false; });
+      if (m.userData.gear && m.userData.gear.isObject3D) m.userData.gear.visible = false; (m.userData.flames || []).forEach((f) => { f.visible = false; }); m.traverse((o) => { if (o.material && o.material.blending === T.AdditiveBlending) o.visible = false; }); // a glow on a clear background comes out as a black ball
       k.position.set(-1, 2.2, -1); sc.add(k, h, m); sc.environment = G.game.hangar.scene.environment;
       const c = new T.PerspectiveCamera(20, W / H, 1, 3000), a = s.rocket ? 0 : 2.3, p = s.rocket ? 0 : 0.42, d = new T.Vector3(Math.sin(a) * Math.cos(p), Math.sin(p), Math.cos(a) * Math.cos(p)); if (s.rocket) { m.rotation.x = Math.PI / 2; m.rotation.order = 'ZXY'; m.rotation.z = -1.1; }
       m.updateMatrixWorld(true); const bx = new T.Box3().setFromObject(m), mid = bx.getCenter(new T.Vector3()), size = bx.getSize(new T.Vector3()).length();

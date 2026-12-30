@@ -106,9 +106,10 @@
       let wave = 0;
       if (mach > 0.82) {
         wave = mach < 1.05 ? G.smoothstep(0.82, 1.05, mach) : Math.max(0.55, 1 - (mach - 1.05) * 0.45);
-        if (mach > s.machLimit) wave += (mach - s.machLimit) * 6;
       }
-      const cd = s.CD0 + s.k * cl * cl + wave * s.CDw + this.gear * 0.022 + this.flaps * 0.035 +
+      const past = Math.max(0, mach - s.machLimit) * Math.max(0.2, s.CDw * 6); // a wall at the type's own limit, also for the types whose limit lies below the transonic rise
+      const over = s.vq ? Math.max(0, kias / s.vq - 1) : 0; // the Mach 3 types reach their speed only in thin air: low down the air pressure holds them back
+      const cd = s.CD0 + s.k * cl * cl + wave * s.CDw + past + over * over * 0.35 + this.gear * 0.022 + this.flaps * 0.035 +
         this.brake * (this.onGround ? 0.05 : 0.065) + (this.gearOver ? 0.01 : 0) + stallDrag + 0.6 * beta * beta +
         (this.health < 50 ? 0.01 : 0);
 
@@ -167,9 +168,8 @@
 
       // --- ground reaction
       const gh = world.groundHeight(this.pos.x, this.pos.z);
-      const gearH = s.gearH * (0.45 + 0.55 * (this.gear > 0.95 ? 1 : 0));
-      let agl = this.pos.y - gearH - gh;
-      this.agl = this.pos.y - s.gearH - gh;
+      this.agl = this.pos.y - this.stand(1) - gh;
+      const held = this.onGround && _F.y <= 0;
       if (this.onGround) {
         if (_F.y < 0) _F.y = 0; // supported by gear
         const surf = world.surfaceAt(this.pos.x, this.pos.z);
@@ -202,7 +202,7 @@
       if (this.onGround) {
         _e.setFromQuaternion(this.q, 'YXZ');
         _e.z *= Math.exp(-8 * dt);
-        _e.x = clamp(_e.x + this.w.x * dt, 0, s.maxRot);
+        _e.x = clamp(_e.x + this.w.x * dt, 0, Math.max(s.maxRot, _e.x - 0.5 * dt)); // a tail that touched first comes up again smoothly
         _e.y += this.w.y * dt;
         this.q.setFromEuler(_e);
       } else {
@@ -216,8 +216,8 @@
 
       // contact
       const gh2 = world.groundHeight(this.pos.x, this.pos.z);
-      agl = this.pos.y - gearH - gh2;
-      if (agl <= 0) {
+      const gearH = this.stand(this.gear > 0.95 ? 1 : 0.45), agl = this.pos.y - gearH - gh2;
+      if (agl <= 0 || (held && agl < 0.15)) { // while the wheels carry weight they stay on the ground as the nose comes up or down
         if (!this.onGround) {
           _e.setFromQuaternion(this.q, 'YXZ');
           const sink = -this.vel.y, surf = world.surfaceAt(this.pos.x, this.pos.z);
@@ -241,6 +241,13 @@
         this.events.push({ type: 'liftoff' });
       }
       if (this.onGround && this.gear < 0.95 && this.gearTarget < 1) this.gearTarget = 1; // can't retract on the ground
+    }
+
+    // Height of the aircraft's origin above the ground when it just touches. Nose up it stands on the main wheels, which are
+    // behind the origin (or on its tail, past maxRot); nose down on the nose wheel. k: 1 gear down, less with it up
+    stand(k) {
+      const s = this.spec, q = this.q, sn = clamp(2 * (q.w * q.x - q.y * q.z), -0.48, 0.48), cs = Math.sqrt(1 - sn * sn), m = s.wheelM || 0;
+      return s.gearH * k * cs + Math.max(m * sn, (s.wheelN || 0) * sn) + Math.max(0, sn - Math.sin(s.maxRot)) * Math.max(0, s.length * 0.42 - m);
     }
 
     crash(reason) {

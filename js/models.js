@@ -158,7 +158,7 @@
       if (first && py) {
         const w = G.WEAPONS[first.type]; ud.stores = []; const list = [], HT = K.heights(m);
         py.forEach((q) => { // the wing over this station: longest unbroken stretch of skin, coarse steps first, then the ends refined
-          const on = (z) => HT.under(q[0], z) != null; let lo = 0, hi = 0, st = null; for (let z = -6; z < 8; z += 0.4) { if (!on(z)) { st = null; continue; } if (st == null) st = z; if (z - st > hi - lo) { lo = st; hi = z; } } if (hi === lo) return;
+          const on = (z) => { const y = HT.under(q[0], z); return y != null && y < (info.wingY == null ? 99 : info.wingY); }; let lo = 0, hi = 0, st = null; for (let z = -6; z < 8; z += 0.4) { if (!on(z)) { st = null; continue; } if (st == null) st = z; if (z - st > hi - lo) { lo = st; hi = z; } } if (hi === lo) return;
           for (let d = 0.2; d > 0.04; d /= 2) { if (on(lo - d)) lo -= d; if (on(hi + d)) hi += d; } const z = lo + (hi - lo) * 0.46, y = HT.under(q[0], z); [1, -1].forEach((sd) => list.push([sd * q[0], y, z, Math.min(1.7, (hi - lo) * 0.62)])); });
         const grey = K.paint(0x767d84); grey.userData.noPaint = true;
         list.forEach((q) => { const c = q[3], pf = K.fin([[-c * 0.5, 0.09], [-c * 0.34, -0.26], [c * 0.42, -0.26], [c * 0.5, 0.09]], 0.11, grey); pf.position.set(q[0], q[1], q[2]); m.add(pf); const b = G.buildBomb(w); b.position.set(q[0], q[1] - 0.25 - w.r, q[2]); m.add(b); ud.stores.push(b); });
