@@ -938,6 +938,40 @@
     world.curGroup = null;
   }
 
+  // Oravento: every building is a copy of a model made in Blender (js/town.js, tools/town)
+  const WALLS = [0xf3e6c8, 0xe9c98f, 0xe3b07e, 0xf0d3bd, 0xe6a98c, 0xf6f0e2, 0xd9dccf, 0xefdca6, 0xcfd8dd, 0xdcb9a0], ACCENTS = [0x3f6b52, 0x2f5673, 0x6d2f2b, 0x4d5a3a, 0x6b4a30, 0x3d7a80, 0x8a9a8c];
+  function kitTown(world, c) {
+    setStyle(c.style); R = G.rng(c.seed); const group = new T.Group(); world.addCityGroup(c, group); world.curGroup = group;
+    CT = c; P = G.CityPlan.of(c); const slabs = kerbed(), res = reserve([]), here = new Set(), town = world.town = new G.Town(world, group);
+    // u, v: where on the plan; side: which way the front looks, 0 is +v, then on towards -u, -v, +u
+    const stand = (name, u, v, side, sx, o) => { const L = lay(u, v); return town.add(name, L.x, L.z, L.rot + side * Math.PI / 2, (sx || 1) * Math.min(1, L.k), pc(WALLS), pc(ACCENTS), R(), o); };
+    const OUT4 = [[0, 1], [-1, 0], [0, -1], [1, 0]], ROW = [['casa', 9, 12], ['loggia', 11, 12], ['palazzo', 13, 13], ['casa', 9, 12]];
+    // houses wall to wall round a yard; a turret on one or two of the corners
+    const ring = (x, z) => {
+      slabs.slab(x, z, BL, BL, 0.3, C(ST.walk), 3); slabs.slab(x, z, 84, 84, 0.36, C(ST.park), 3); streetTrees(x, z); const E = 60, tur = [0, 1, 2, 3].map(() => R.chance(0.34)); // corner n lies between side n - 1 and side n
+      const cn = [[1, 1], [-1, 1], [-1, -1], [1, -1]]; cn.forEach((q, n) => { if (tur[n]) stand('corner', x + q[0] * (E - 8.5), z + q[1] * (E - 8.5), n); });
+      OUT4.forEach((s, n) => { // along side n, from corner n to corner n + 1
+        const long = n % 2 === 0, end = (t) => (t ? E - 17.2 : long ? E : E - 13.4), from = -end(tur[n]), to = end(tur[(n + 1) % 4]), gap = n === 1 ? 7 : 0, L = []; let left = to - from - gap;
+        while (left > 7) { const q = R.pick(ROW); if (L.length && L[L.length - 1] === q) continue; L.push(q); left -= q[1]; } if (left < -3 && L.length > 1) left += L.pop()[1]; const k = (to - from - gap) / L.reduce((v, q) => v + q[1], 0), hole = Math.floor(L.length / 2); let a = from;
+        L.forEach((q, i) => { if (i === hole) a += gap; const m = a + q[1] * k / 2, off = E - q[2] / 2; a += q[1] * k; stand(q[0], x + (long ? -s[1] * m : s[0] * off), z + (long ? s[1] * off : s[0] * m), n, k * 0.998); });
+      });
+      for (let i = 0; i < 16; i++) tree(x + R.range(-32, 32), z + R.range(-32, 32), R.range(0.5, 0.95));
+    };
+    const flats = (x, z) => { slabs.slab(x, z, BL, BL, 0.3, C(ST.park), 3); slabs.lay(3); streetTrees(x, z);
+      [0, 2].forEach((n) => [-1, 1].forEach((h) => stand(R.chance(0.55) ? 'flats' : 'block', x + h * 31, z + (n ? -1 : 1) * 47, n))); [1, 3].forEach((n) => stand('block', x + (n === 1 ? -1 : 1) * 51, z, n)); for (let i = 0; i < 14; i++) tree(x + R.range(-36, 36), z + R.range(-32, 32), R.range(0.6, 1.1)); };
+    const gardens = (x, z, dn) => { slabs.slab(x, z, BL, BL, 0.3, C(ST.lawn), 1); for (let i = 0; i < 6; i++) [0, 2].forEach((n) => { const m = -68 + 22.67 * (i + 0.5), s = n ? -1 : 1; if (R.chance(0.06 + G.clamp(dn - 0.75, 0, 0.25))) { tree(x + m, z + s * 44, 1.1); return; }
+      const vil = n === 0 ? R.chance(0.65) : R.chance(0.25); stand(vil ? 'villa' : 'cottage', x + m - (vil ? 2.4 : 2), z + s * (vil ? 46 : 45), n); tree(x + m + R.range(-7, 7), z + s * R.range(8, 32), R.range(0.5, 1)); if (R.chance(0.6)) tree(x + m + 9.8, z + s * R.range(30, 58), R.range(0.35, 0.6)); }); };
+    P.blocks.forEach((k) => {
+      const q = k.split(','), i = +q[0], j = +q[1], x = i * BS, z = j * BS, a = P.at(x, z), dn = G.cityDn(c, a[0], a[1]); if (world.rawHeight(a[0], a[1]) < -0.3) return; here.add(k);
+      if (k === '0,0') { // the square
+        slabs.slab(x, z, BL, BL, 0.3, C(COL.plaza), 6); stand('hall', x, z - 46, 0, 1, { name: 'Oravento Town Hall', landmark: true, mult: 4, ch: 14 }); stand('fountain', x, z + 10, 0, 1, { value: 5000, hp: 1 });
+        stand('hotel', x - 50, z + 12, 3, 1, { name: 'Oravento Grand Hotel', landmark: true, mult: 2 }); for (let n = 0; n < 7; n++) { tree(x - 30 + n * 14, z + 56, 0.62); if (n < 5) tree(x + 56, z - 24 + n * 16, 0.62); }
+      } else if (k === '1,0') { slabs.slab(x, z, BL, BL, 0.3, C(ST.walk), 3); streetTrees(x, z); stand('market', x, z + 44, 0, 1, { name: 'Oravento Market Hall', landmark: true, mult: 3 }); stand('market', x, z - 44, 2); [-1, 1].forEach((h) => { stand('hotel', x + h * 48, z, h > 0 ? 3 : 1); }); }
+      else if (Math.abs(i) < 2 && Math.abs(j) < 2) ring(x, z); else if (k === '0,2') { parkBlock(slabs, x, z); } else if (dn < 0.72 && R.chance(0.62)) flats(x, z); else gardens(x, z, dn);
+    });
+    town.ready(); const sm = new T.Mesh(slabs.build(), world.cityMat); sm.receiveShadow = true; group.add(sm); streets(group, c, here, res); world.curGroup = null;
+  }
+
   // Palm-shaped artificial island off the Dubai coast (visual; sits just above the sea)
   function palmIsland(world, x, z) {
     const sh = new T.Shape(), pts = [];
@@ -975,7 +1009,7 @@
     const sm = new T.Mesh(slabs.build(), world.cityMat); sm.receiveShadow = true; group.add(sm); streets(group, main, here, res);
     samRing(world, main, 6);
     world.curGroup = null;
-    G.CITIES.slice(1).forEach((c) => buildCityGeneric(world, c));
+    G.CITIES.slice(1).forEach((c) => (c.kit ? kitTown : buildCityGeneric)(world, c));
     palmIsland(world, 12500, 50200);
     setStyle('temperate');
   };

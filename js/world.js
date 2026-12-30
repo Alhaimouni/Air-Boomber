@@ -51,7 +51,9 @@
     { name: 'Orbesh', x: -50500, z: 22000, r: 2200, seed: 22, style: 'levant', core: 0, mid: 0.45, hmax: 70, hmid: 20, tallP: 0.006 },
     { name: 'Taromere', x: -52500, z: 28000, r: 800, seed: 24, style: 'levant', town: true, core: 0, mid: 0.2, hmax: 30, hmid: 14, tallP: 0, ind: 0 },
     { name: 'Halvane', x: -51500, z: 41500, r: 850, seed: 25, style: 'levant', town: true, core: 0, mid: 0.2, hmax: 30, hmid: 14, tallP: 0, ind: 0 },
-    { name: 'Sandrith', x: -56000, z: 50500, r: 950, seed: 23, style: 'levant', town: true, green: 0.22, core: 0, mid: 0.25, hmax: 30, hmid: 14, tallP: 0, ind: 0 }
+    { name: 'Sandrith', x: -56000, z: 50500, r: 950, seed: 23, style: 'levant', town: true, green: 0.22, core: 0, mid: 0.25, hmax: 30, hmid: 14, tallP: 0, ind: 0 },
+    // a small town built from models made in Blender (js/town.js). flat: the plain is level there already, so the land is left as it was
+    { name: 'Oravento', x: -5600, z: 3500, r: 640, seed: 26, style: 'temperate', town: true, flat: true, kit: true, core: 0, mid: 0.6, hmax: 30, hmid: 14, tallP: 0, ind: 0 }
   ];
   function cityS(c, a) {
     const sd = c.seed || 5, n = fbm(Math.cos(a) * 1.5 + sd * 1.37 + 20, Math.sin(a) * 1.5 + sd * 0.71 + 20, 3);
@@ -100,7 +102,7 @@
       const a = AIRPORTS[i], zz = clamp(z, a.z - 3500, a.z + 3500);
       m = Math.min(m, smoothstep(5800, 12500, Math.hypot(x - a.x, z - zz)));
     }
-    for (let i = 1; i < CITIES.length; i++) { const c = CITIES[i]; m = Math.min(m, smoothstep(c.r + 3200, c.r + 11000, Math.hypot(x - c.x, z - c.z))); }
+    for (let i = 1; i < CITIES.length; i++) { const c = CITIES[i]; if (c.flat) continue; m = Math.min(m, smoothstep(c.r + 3200, c.r + 11000, Math.hypot(x - c.x, z - c.z))); }
     return m;
   }
   function rawH(x, z) {
@@ -281,6 +283,16 @@
   // smoke, and the wall itself is torn open in the middle. A building that is coming down has a material of its own (uMv = 1)
   // so that its wounds travel with it and its remaining windows give way (uLv).
   const HITS = 16, HU = { uHit: { value: Array.from({ length: HITS }, () => new T.Vector4()) }, uHitT: { value: Array.from({ length: HITS }, () => new T.Vector4()) }, uHitN: { value: 0 }, uNow: { value: 0 } };
+  G.HU = HU;
+  // look through the window into a box-shaped room
+  G.ROOM = `vec3 room(vec2 p, vec3 d, float h, float far){
+          vec3 base = mix(vec3(0.16,0.155,0.15), vec3(0.3,0.28,0.25), h); if (far > 0.99) return base * 0.42;
+          vec3 inv = 1.0 / (abs(d) + 1e-4); vec2 lim = vec2(d.x > 0.0 ? 1.0 - p.x : p.x, d.y > 0.0 ? 1.0 - p.y : p.y) * inv.xy; float tz = 1.4 * inv.z, t = min(tz, min(lim.x, lim.y));
+          vec2 q = p + d.xy * t; float z = d.z * t / 1.4; vec3 c;
+          if (t == tz) c = base * (0.55 + 0.3 * step(0.45, fract(q.x * 3.0 + h * 5.0)) * step(q.y, 0.45 + 0.3 * h));
+          else if (t == lim.y) c = d.y > 0.0 ? base * 1.15 + vec3(1.0,0.95,0.82) * step(0.62, h) * step(0.32, abs(fract(q.x * 2.0) - 0.5)) * step(0.3, abs(fract(z * 2.0) - 0.5)) * 1.6 : base * vec3(0.5,0.46,0.42);
+          else c = base * 0.8;
+          c *= mix(1.0, 0.35, z); return mix(c, base * 0.42, far); }`;
   // A car seen from above: q = metres from its middle (x across, y towards its nose), w = size of a pixel in metres. Returns colour and cover.
   const CARS = `vec4 carTop(vec2 q, float h, float w){
       float b = aab(q.x, -0.92, 0.92, w) * aab(q.y, -2.25, 2.25, w); if (b <= 0.0) return vec4(0.0);
@@ -304,14 +316,7 @@
         ${G.FIT.RULES}
         // look through the window into a box-shaped room: p = place on the pane, d = view ray in room units
         ${G.Sky.POOL} vec3 gWin = vec3(0.0);
-        vec3 room(vec2 p, vec3 d, float h, float far){
-          vec3 base = mix(vec3(0.16,0.155,0.15), vec3(0.3,0.28,0.25), h); if (far > 0.99) return base * 0.42;
-          vec3 inv = 1.0 / (abs(d) + 1e-4); vec2 lim = vec2(d.x > 0.0 ? 1.0 - p.x : p.x, d.y > 0.0 ? 1.0 - p.y : p.y) * inv.xy; float tz = 1.4 * inv.z, t = min(tz, min(lim.x, lim.y));
-          vec2 q = p + d.xy * t; float z = d.z * t / 1.4; vec3 c;
-          if (t == tz) c = base * (0.55 + 0.3 * step(0.45, fract(q.x * 3.0 + h * 5.0)) * step(q.y, 0.45 + 0.3 * h));
-          else if (t == lim.y) c = d.y > 0.0 ? base * 1.15 + vec3(1.0,0.95,0.82) * step(0.62, h) * step(0.32, abs(fract(q.x * 2.0) - 0.5)) * step(0.3, abs(fract(z * 2.0) - 0.5)) * 1.6 : base * vec3(0.5,0.46,0.42);
-          else c = base * 0.8;
-          c *= mix(1.0, 0.35, z); return mix(c, base * 0.42, far); }`)
+        ${G.ROOM}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec3 gPool = vec3(-1.0); float gGlass = 0.0, gRough = -1.0, gLod = 0.0, gHot = 0.0; vec3 gSpec = vec3(0.04); vec2 gTilt = vec2(0.0);
         {
@@ -584,7 +589,7 @@
       rivers.push(wiggle(-57200, 15500, L[12].x, L[12].z - 1500, 1100, 53)); // the River Jordan runs down to the Dead Sea
       // which places a highway runs between; the way it takes is worked out in _heights, once the land is there (js/roads.js)
       this.roadPairs = [['Corvessa', 'Dunmarrow'], ['Corvessa', 'Northpoint'], ['Brackhollow', 'Velmaris'], ['Northpoint', 'Brackhollow'], ['Dunmarrow', 'Velmaris'], ['Dunmarrow', 'Qasmira'], ['Qasmira', 'Zahrium'], ['Qasmira', 'Rashadun'], ['Rashadun', 'Zerindal'], ['Rashadun', 'Taromere'], ['Taromere', 'Orbesh'],
-        ['Zerindal', 'Orbesh'], ['Rashadun', 'Halvane'], ['Halvane', 'Sandrith'], ['Sandrith', 'Qasmira'], ['Zerindal', 'Qasmira'], ['Orbesh', 'Dunmarrow'], ['Orbesh', 'Velmaris'], ['Zahrium', 'Corvessa'], ['Brackhollow', 'Dunmarrow'], ['Northpoint', 'Velmaris']];
+        ['Zerindal', 'Orbesh'], ['Rashadun', 'Halvane'], ['Halvane', 'Sandrith'], ['Sandrith', 'Qasmira'], ['Zerindal', 'Qasmira'], ['Orbesh', 'Dunmarrow'], ['Orbesh', 'Velmaris'], ['Zahrium', 'Corvessa'], ['Brackhollow', 'Dunmarrow'], ['Northpoint', 'Velmaris'], ['Oravento', 'Corvessa']];
       const ap = AIRPORTS[6]; this.roadPairs.push(['Rashadun', { x: ap.x + 562, z: ap.z - 402.5, u: [1, 0] }]); // the only airport without a street to its city
     }
 
@@ -1004,7 +1009,7 @@
     }
     // lift a building out of its batch into a mesh of its own, so it can be moved
     _detach(b) {
-      if (b.mesh) return b.mesh; this.fitDirty = true;
+      if (b.mesh) return b.mesh; if (b.kit) return b.kit.lift(b); this.fitDirty = true;
       const g = new T.BufferGeometry(), parts = b.bm ? [0, 1, 2].filter((k) => b.bm[k] && b.rg[k] && b.rg[k][1] > 0) : [];
       if (parts.length) {
         let total = 0; parts.forEach((k) => { total += b.rg[k][1]; });
@@ -1067,7 +1072,7 @@
     }
     // the windowed triangles of a building, in world coordinates, for throwing glass off exactly where it was
     _panes(b) {
-      if (b.panes) return b.panes; const tri = [], col = [], area = []; let sum = 0;
+      if (b.panes) return b.panes; if (b.kit) return (b.panes = b.kit.panes(b)); const tri = [], col = [], area = []; let sum = 0;
       const take = (g, s0, n, ox, oy, oz) => { const P = g.attributes.position, C = g.attributes.color, F = g.attributes.facade; if (!F) return;
         for (let i = s0; i < s0 + n; i += 3) { if (F.array[i * 4 + 2] < 0.5) continue; const q = []; for (let k = 0; k < 3; k++) q.push(P.getX(i + k) + ox, P.getY(i + k) + oy, P.getZ(i + k) + oz);
           const ux = q[3] - q[0], uy = q[4] - q[1], uz = q[5] - q[2], vx = q[6] - q[0], vy = q[7] - q[1], vz = q[8] - q[2], nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, l = Math.hypot(nx, ny, nz); if (l < 0.5) continue;
@@ -1151,7 +1156,7 @@
       // level of detail: lodK is how many screen pixels a metre covers relative to a 1080p screen at the normal field of view,
       // so every cut-off below sits where the object has shrunk to well under a pixel, whatever the resolution or zoom
       const lod = clamp(this.lodK || 1, 0.75, 4), full = this.cullDist || 46000;
-      TR.U.uCloudT.value = this.now; if (cam) this.trees.update(cam); if (cam) G.cullParked(this, cam, lod);
+      if (cam && this.town) this.town.view(cam, lod); TR.U.uCloudT.value = this.now; if (cam) this.trees.update(cam); if (cam) G.cullParked(this, cam, lod);
       if (cam && this.treeChunks) { const td = full * 0.55 + 9000, y2 = cam.y * cam.y; for (let i = 0; i < this.treeChunks.length; i++) { const t = this.treeChunks[i], dx = cam.x - t.x, dz = cam.z - t.z;
         if (t.far) { const lim = Math.min(t.far * lod, full) + t.pad; t.im.visible = dx * dx + dz * dz + y2 < lim * lim; } else t.im.visible = Math.abs(dx) < td && Math.abs(dz) < td && cam.y < 60000; } }
       if (cam && this.fineBatches) { for (let i = 0; i < this.fineBatches.length; i++) { const t = this.fineBatches[i], dx = cam.x - t.x, dy = cam.y - t.y, dz = cam.z - t.z, lim = t.far * lod + t.r; t.m.visible = dx * dx + dy * dy + dz * dz < lim * lim; } }
