@@ -942,7 +942,7 @@
   const WALLS = [0xf3e6c8, 0xe9c98f, 0xe3b07e, 0xf0d3bd, 0xe6a98c, 0xf6f0e2, 0xd9dccf, 0xefdca6, 0xcfd8dd, 0xdcb9a0], ACCENTS = [0x3f6b52, 0x2f5673, 0x6d2f2b, 0x4d5a3a, 0x6b4a30, 0x3d7a80, 0x8a9a8c];
   function kitTown(world, c) {
     setStyle(c.style); R = G.rng(c.seed); const group = new T.Group(); world.addCityGroup(c, group); world.curGroup = group;
-    CT = c; P = G.CityPlan.of(c); const slabs = kerbed(), res = reserve([]), here = new Set(), town = world.town = new G.Town(world, group);
+    CT = c; P = G.CityPlan.of(c); const slabs = kerbed(), res = reserve([]), here = new Set(), town = new G.Town(world, group, 'town'); (world.towns || (world.towns = [])).push(town);
     // u, v: where on the plan; side: which way the front looks, 0 is +v, then on towards -u, -v, +u
     const stand = (name, u, v, side, sx, o) => { const L = lay(u, v); return town.add(name, L.x, L.z, L.rot + side * Math.PI / 2, (sx || 1) * Math.min(1, L.k), pc(WALLS), pc(ACCENTS), R(), o); };
     const OUT4 = [[0, 1], [-1, 0], [0, -1], [1, 0]], ROW = [['casa', 9, 12], ['loggia', 11, 12], ['palazzo', 13, 13], ['casa', 9, 12]];
@@ -970,6 +970,70 @@
       else if (Math.abs(i) < 2 && Math.abs(j) < 2) ring(x, z); else if (k === '0,2') { parkBlock(slabs, x, z); } else if (dn < 0.72 && R.chance(0.62)) flats(x, z); else gardens(x, z, dn);
     });
     town.ready(); const sm = new T.Mesh(slabs.build(), world.cityMat); sm.receiveShadow = true; group.add(sm); streets(group, c, here, res); world.curGroup = null;
+  }
+
+  // Rashadun, after Amman, from the models of tools/town/levant.py: shops and flats wall to wall downtown, offices on the main streets, flats and
+  // villas behind garden walls in the west, small houses packed on the slopes of the east. The landmarks are the ones built above
+  const LIME = [0xf1e8d4, 0xe8dcc2, 0xf4eee2, 0xe0d2b6, 0xeaddca, 0xdccfb8, 0xf0ead9], WORN = [0xd8caae, 0xcfc2a8, 0xe2d6bf, 0xd9c7a4, 0xc8bca6, 0xe6dccb], SHADE = [0x3f8f6a, 0x2f6f9f, 0xb3382e, 0x8a5a34, 0xd8a640, 0x4d6b57], DOME = [0x3f8f6a, 0x4a9bb8, 0xd8d2c0, 0x5a9a7a];
+  const WIDE = { arcs: [21, 17], tower: [24, 18], older: [17, 15], villa: [18, 14], tiled: [16, 13], dar: [14, 12], hill: [11, 12], small: [10, 10], stack: [13, 12], souq: [16, 14], khan: [13, 13], qaws: [20, 20], maktab: [30, 20], bank: [22, 17], masjid: [20, 20] };
+  function kitLevant(world, c) {
+    setStyle(c.style); R = G.rng(c.seed); const group = new T.Group(); world.addCityGroup(c, group); world.curGroup = group;
+    CT = c; P = G.CityPlan.of(c); const slabs = kerbed(), res = reserve(LANDMARKS[c.name] || []), here = new Set(), kinds = new Map(), town = new G.Town(world, group, 'levant'); (world.towns || (world.towns = [])).push(town); let walls = LIME;
+    // u, v: where on the plan; side: which way the front looks, 0 is +v, then on towards -u, -v, +u
+    const stand = (name, u, v, side, sx, o) => { const L = lay(u, v); return town.add(name, L.x, L.z, L.rot + side * Math.PI / 2, (sx || 1) * Math.min(1, L.k), pc(walls), pc(name === 'masjid' ? DOME : SHADE), R(), o); };
+    const FACE = [[0, 1], [-1, 0], [0, -1], [1, 0]], at = (x, z, n, m, off) => { const s = FACE[n]; return n % 2 ? [x + s[0] * off, z + s[0] * m] : [x - s[1] * m, z + s[1] * off]; };
+    // a line of houses looking towards side n, their fronts E metres that way from the middle of the block. gap 0: wall to wall
+    const line = (x, z, n, E, from, to, list, gap, miss) => {
+      const L = []; let left = to - from; for (let t = 0; t < 40; t++) { const q = R.pick(list), w = WIDE[q][0]; if (w + (L.length ? gap : 0) > left + (gap ? 0 : 4)) { if (t > 12) break; continue; } if (!gap && L[L.length - 1] === q && t < 30 && list.length > 1) continue; L.push(q); left -= w + (L.length > 1 ? gap : 0); if (left < 5) break; }
+      if (!L.length) return; const wide = L.reduce((v, q) => v + WIDE[q][0], 0), k = gap ? 1 : (to - from) / wide, sp = gap ? (to - from - wide) / L.length : 0; let a = from + sp / 2;
+      L.forEach((q) => { const w = WIDE[q][0] * k, d = WIDE[q][1], p = at(x, z, n, a + w / 2, E - d / 2 - (gap ? R.range(0, 1.6) : 0)); a += w + sp; if (miss && R.chance(miss)) { if (R.chance(0.6)) tree(p[0], p[1], R.range(0.6, 1)); return; } stand(q, p[0], p[1], n, k * (gap ? 1 : 0.998)); });
+    };
+    const fence = (x, z, n, E) => { for (let i = 0; i < 5; i++) { const p = at(x, z, n, -46.8 + i * 23.4, E); stand('sur', p[0], p[1], n, 23.4 / 24, { value: 1500, hp: 0.4 }); } };
+    const green = (x, z, m, lo, hi, a, b) => { for (let i = 0; i < m; i++) tree(x + R.range(-58, 58), z + (R.chance(0.5) ? 1 : -1) * R.range(lo, hi), R.range(a, b)); };
+    // downtown: a closed ring of shops with flats over them, round corners, small old houses in the yard
+    const centre = (x, z) => {
+      slabs.slab(x, z, BL, BL, 0.3, C(ST.walk), 3); streetTrees(x, z); walls = WORN; const E = 61, cor = [0, 1, 2, 3].map(() => R.chance(0.3)), cn = [[1, 1], [-1, 1], [-1, -1], [1, -1]];
+      cn.forEach((q, n) => { if (cor[n]) stand('qaws', x + q[0] * (E - 10), z + q[1] * (E - 10), n); });
+      FACE.forEach((s, n) => { const end = (t) => (t ? E - 20.1 : n % 2 ? E - 14.3 : E), from = -end(cor[n]), to = end(cor[(n + 1) % 4]), way = n === 1 ? 6 : 0, mid = R.range(-12, 12); if (!way) line(x, z, n, E, from, to, ['souq', 'souq', 'khan', 'stack'], 0); else { line(x, z, n, E, from, mid - 3, ['souq', 'khan', 'stack'], 0); line(x, z, n, E, mid + 3, to, ['souq', 'khan', 'stack'], 0); } });
+      if (R.chance(0.12)) stand('masjid', x, z, 0); else { line(x, z, 0, 36, -36, 36, ['stack', 'hill', 'small', 'dar'], 3, 0.15); line(x, z, 2, 36, -36, 36, ['stack', 'hill', 'small'], 3, 0.15); }
+      walls = LIME;
+    };
+    // the main streets: offices and flats over shops
+    const main = (x, z, west) => {
+      slabs.slab(x, z, BL, BL, 0.3, C(ST.walk), 3); streetTrees(x, z); if (!west) walls = WORN;
+      const F = west ? ['maktab', 'arcs', 'tower', 'maktab', 'arcs', 'bank'] : ['souq', 'souq', 'older', 'stack', 'arcs', 'khan']; [0, 2].forEach((n) => line(x, z, n, 59, -60, 60, F, west ? 6 : 2.5, 0.04));
+      [1, 3].forEach((n) => line(x, z, n, 59, -34, 34, west ? ['arcs', 'older', 'tower'] : ['stack', 'souq', 'older'], west ? 7 : 3, 0.06));
+      if (R.chance(0.1)) stand('masjid', x, z, 0); else line(x, z, R.chance(0.5) ? 0 : 2, 8, -30, 30, west ? ['older', 'arcs'] : ['hill', 'stack', 'older'], 5, 0.2);
+      green(x, z, west ? 9 : 4, 14, 34, 0.5, 0.9); walls = LIME;
+    };
+    // flats in the west: four rows with gardens between, a lane through the middle
+    const flats = (x, z, dn) => {
+      slabs.slab(x, z, BL, BL, 0.3, C(ST.lawn), 1); const F = ['arcs', 'tower', 'older', 'arcs', 'older'], thin = clamp((dn - 0.75) / 0.25, 0, 1) * 0.4, m = R.chance(0.09);
+      [0, 2].forEach((n) => { line(x, z, n, 57, -60, 60, F, 6, 0.03 + thin); if (R.chance(0.45)) fence(x, z, n, 62); if (m) return; line(x, z, n, -7, -60, 60, ['arcs', 'older', 'older', 'tiled'], 7, 0.08 + thin); });
+      if (m) stand('masjid', x, z, 0); green(x, z, 16, 28, 37, 0.45, 0.95);
+    };
+    const villas = (x, z, dn) => {
+      slabs.slab(x, z, BL, BL, 0.3, C(ST.lawn), 1); const thin = clamp((dn - 0.72) / 0.26, 0, 1) * 0.45, F = R.chance(0.3) ? ['dar', 'dar', 'tiled'] : ['villa', 'tiled', 'villa', 'dar'];
+      [0, 2].forEach((n) => { line(x, z, n, 52, -60, 60, F, 9, 0.05 + thin); fence(x, z, n, 62); line(x, z, n, -9, -60, 60, F, 10, 0.12 + thin); }); green(x, z, 26, 26, 38, 0.5, 1); green(x, z, 8, 56, 59, 0.4, 0.7);
+    };
+    // the east: houses that grew a floor at a time, narrow yards, hardly a tree
+    const slopes = (x, z, dn) => {
+      slabs.slab(x, z, BL, BL, 0.3, C(ST.lawn), 3); slabs.lay(3); walls = WORN; const thin = clamp((dn - 0.72) / 0.28, 0, 1) * 0.5, F = ['stack', 'hill', 'small', 'stack', 'hill', 'older'], m = R.chance(0.1);
+      [0, 2].forEach((n) => { line(x, z, n, 62, -62, 62, F, 1.4, 0.03 + thin); if (m) return; line(x, z, n, -5, -62, 62, F, 1.8, 0.07 + thin); line(x, z, n, 41, -60, 60, ['small', 'hill'], 5, 0.4 + thin * 0.6); });
+      if (m) stand('masjid', x, z, 0); green(x, z, 5, 22, 32, 0.35, 0.7); walls = LIME;
+    };
+    P.blocks.forEach((k) => {
+      const q = k.split(','), x = q[0] * BS, z = q[1] * BS, a = P.at(x, z), dn = G.cityDn(c, a[0], a[1]), rv = res.get(k);
+      if (!rv && world.rawHeight(a[0], a[1]) < -0.3) return; here.add(k); if (rv === 'skip') return;
+      if (rv) { const s = rv.s || 1; landmarkAt(slabs, rv, x + (s - 1) * BS / 2, z + (s - 1) * BS / 2, BL + (s - 1) * BS); return; }
+      const old = P.old(x, z), west = x + z * 0.25 < -250 + (R() - 0.5) * 500; let kind = 'mid';
+      if (old > 0 && (old > 0.25 || R.chance(0.6))) centre(x, z);
+      else if (dn < c.mid && (q[0] % 3 === 0 || q[1] % 3 === 0 || R.chance(0.25))) { if (west && R.chance(0.08)) { slabs.slab(x, z, BL, BL, 0.3, C(ST.walk), 3); streetTrees(x, z); shops = 0.25; place(towers[R.pick(towerKeys)], x, z, 40, 40, R.range(60, 110)); shops = 0; [0, 2].forEach((n) => line(x, z, n, 60, -60, 60, ['maktab', 'arcs', 'older', 'tower'], 7, 0.05)); green(x, z, 8, 24, 34, 0.6, 1); } else main(x, z, west); }
+      else if (R.chance(0.04)) { parkBlock(slabs, x, z); kind = 'park'; }
+      else { kind = 'res'; if (!west) slopes(x, z, dn); else if (dn > 0.45 && R.chance(0.45)) villas(x, z, dn); else flats(x, z, dn); }
+      kinds.set(k, kind);
+    });
+    join(slabs, c, kinds, res); town.ready(); const sm = new T.Mesh(slabs.build(), world.cityMat); sm.receiveShadow = true; group.add(sm); streets(group, c, here, res); samRing(world, c, 3); world.curGroup = null;
   }
 
   // Palm-shaped artificial island off the Dubai coast (visual; sits just above the sea)
@@ -1009,7 +1073,7 @@
     const sm = new T.Mesh(slabs.build(), world.cityMat); sm.receiveShadow = true; group.add(sm); streets(group, main, here, res);
     samRing(world, main, 6);
     world.curGroup = null;
-    G.CITIES.slice(1).forEach((c) => (c.kit ? kitTown : buildCityGeneric)(world, c));
+    G.CITIES.slice(1).forEach((c) => (c.kit === 'levant' ? kitLevant : c.kit ? kitTown : buildCityGeneric)(world, c));
     palmIsland(world, 12500, 50200);
     setStyle('temperate');
   };
