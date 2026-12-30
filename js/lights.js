@@ -18,9 +18,9 @@
     beluga: { tail: 2.4, top: -8, belly: -4, tipS: true, tailS: true, dbl: true, logo: [3.6, 27.6], scan: [-0.6, -11.5], land: [[3.6, -5.4]] },
     su27: { tail: 'fin' },
     mig29: { tail: 'fin' },
-    a10: { tail: 0, tipS: true, tailS: true, strips: [[-6.0, 0.05, 1.0], [5.6, 0.25, 0.9]], fin: 0.5, tip: true },
-    f35: { tail: 'fin', finS: true, strips: [[-5.9, 0.0, 0.8], [-1.6, 0.35, 0.7]], fin: 0.45, tip: true },
-    f22: { tail: 'fin', finS: true, strips: [[-7.0, 0.1, 0.9], [-2.2, 0.4, 0.9]], fin: 0.45, tip: true },
+    a10: { tail: 0, tipS: true, tailS: true, strips: [[-6.0, 0.05, 1.0], [5.6, 0.25, 0.9]], fin: 0.2, tip: true },
+    f35: { tail: 'fin', finS: true, strips: [[-5.9, 0.0, 0.8], [-1.6, 0.35, 0.7]], fin: 0.2, tip: true },
+    f22: { tail: 'fin', finS: true, strips: [[-7.0, 0.1, 0.9], [-2.2, 0.4, 0.9]], fin: 0.2, tip: true },
     su47: { tail: 'fin' },
     x29: { tail: 'fin' },
     f117: { tail: 'aft', top: 0.5, belly: 0 },
@@ -32,7 +32,7 @@
     su57: { tail: 'fin', top: 0.5, belly: 0 },
     rafale: { tail: 'fin', finS: true, strips: [[-5.6, 0.0, 0.8], [1.6, 0.4, 0.9]], fin: 0.42, tip: true },
     typhoon: { tail: 'fin', finS: true, belly: 0, strips: [[-6.1, 0.1, 0.9], [2.0, 0.4, 0.9]], fin: 0.42, tip: true },
-    j20: { tail: 'fin', finS: true, strips: [[-7.9, 0.1, 0.9], [-1.0, 0.4, 0.9]], fin: 0.4, tip: true },
+    j20: { tail: 'fin', finS: true, strips: [[-7.9, 0.1, 0.9], [-1.0, 0.4, 0.9]], fin: 0.2, tip: true },
     b52: { tail: 0.8, top: -3, belly: 2 },
     b1: { tail: 0.7, finS: true, top: -5, belly: -6 },
     tu160: { tail: 'aft', top: -6, belly: -8, land: [[0.9, -19.5]] },
@@ -137,7 +137,7 @@
     if (ty.tail === 'fin') { for (let y = top.y - 0.12; y > top.y - 0.9 && !rear; y -= 0.08) for (let i = 0; i < 9 && !rear; i++) { const h = behind(fx - i * 0.06, y); if (h && h.p.z > top.z1 - 1.2) rear = h; } }
     else if (ty.tail === 'aft') { for (let y = -1.2; y < 4; y += 0.08) { const h = behind(0, y); if (h && h.p.z > 0 && (!rear || h.p.z > rear.p.z + 0.01)) rear = h; } }
     else rear = behind(0, ty.tail);
-    lamp(rear, WHITE, NAV, { r: 0.045, pow: 0.05, aim: [0, 0, 1, 0.34] }); if (ty.tailS) lamp({ p: rear.p.clone().add(new V3(0, -0.16 * k, -0.02)), n: rear.n, host: rear.host }, WHITE, STROBE, { r: 0.04, size: 1.6 });
+    lamp(rear, WHITE, NAV, { r: 0.045, pow: 0.05, aim: [0, 0, 1, 0.34] }); if (ty.tailS) lamp(((h) => (h && Math.abs(h.p.z - rear.p.z) < 1.5 ? h : rear))(behind(0, rear.p.y - 0.16 * k)), WHITE, STROBE, { r: 0.04, size: 1.6 });
     // red anti-collision beacons on the spine and the belly
     if (ty.top != null) lamp(over(0, ty.top), RED, BEACON, { r: 0.075, size: 1.9, pow: 0.4, out: 0.26 * k }); if (ty.belly != null) lamp(under(0, ty.belly), RED, BEACON, { r: 0.075, size: 1.9, pow: 0.4, out: 0.26 * k });
     // landing lamps: those in the wing roots or the nose, and those on the nose leg
