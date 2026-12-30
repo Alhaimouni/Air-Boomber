@@ -168,7 +168,7 @@
       Mo.away = !on;
       if (on) { if (hidden) hidden.forEach((o) => { o.visible = true; }); hidden = null; return; }
       const fx = G.fx, keep = [ground, group, globe, halo, moon, G.game.model, fx.sprites.mesh].concat(Mo.keep);
-      scene.children.forEach((o) => { if (!o.visible || o.isLight || o.renderOrder <= -8 || keep.indexOf(o) >= 0) return; o.visible = false; (hidden = hidden || new Set()).add(o); });
+      scene.children.forEach((o) => { if (!o.visible || o.isLight || o.renderOrder >= 90 || keep.indexOf(o) >= 0) return; o.visible = false; (hidden = hidden || new Set()).add(o); });
     },
     // once a frame, before the light is set. y: how high the camera is over the Earth
     frame(cam, f, t) {
