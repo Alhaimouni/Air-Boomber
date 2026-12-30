@@ -557,6 +557,7 @@
   G.CITY = CITY;
 
   const _ax = new T.Vector3(), _q = new T.Quaternion(), _v = new T.Vector3();
+  const _hm = new T.Matrix4();
   class World {
     constructor(scene, cityEnv) {
       this.scene = scene;
@@ -1114,8 +1115,11 @@
     destroy(b, delay, from) {
       if (!b.alive || b.shield) return;
       if (b.own) { this.destroyedCount++; b.own.hit(delay, from); this._mapKill(b); return; }
-      b.alive = false; b.falling = true; this._panes(b); this._detach(b);
-      if (!b.airport) this.destroyedCount++;
+      b.alive = false; if (!b.airport) this.destroyedCount++;
+      this._fall(b, delay, from); this._mapKill(b);
+    }
+    _fall(b, delay, from) {
+      b.falling = true; this._panes(b); this._detach(b);
       const c = { b, t: -delay, dust: 0, deb: 0, mode: 'pancake' };
       const wide = Math.max(b.hw, b.hd) * 2;
       if (from && b.top > 55 && b.top / wide > 1.5 && Math.random() < 0.55) {
@@ -1126,7 +1130,56 @@
         c.px = b.x + dx * sup; c.pz = b.z + dz * sup;
       } else c.dur = clamp(Math.sqrt(2 * b.top / 5.2), 1.3, 11.5); // resisted free fall
       this.collapsing.push(c);
-      this._mapKill(b);
+    }
+
+    // A nuclear blast: thousands of buildings at once. What falls is decided and paid for now, but it falls as the pressure wave gets there, and only the
+    // tallest and a scattering of the others collapse one by one; the rest are swept away into heaps drawn together. Otherwise the picture would stop for seconds.
+    wipe(p, R, power) {
+      const out = { money: 0, destroyed: 0, damaged: 0, names: [], penalty: 0 }, L = [];
+      this.addHit(p, R * 1.05, 0.2, 0.01); this.shatter(p, R * 1.2, 1.6);
+      this.forNear(p.x, p.z, R + 200, (b) => {
+        if (!b.alive) return; const q = gap(b, p.x, p.z), d = Math.hypot(q.x, q.z); if (d > R) return; if (b.shield) { out.shield = b.name; return; }
+        b.hp -= power * 4 * (1 - d / R) * (1 - d / R);
+        if (b.hp > 0) { if (!b.scorched) { this.scorch(b, p); if (!b.airport) { out.money += Math.round(b.value * 0.1); out.damaged++; } } return; }
+        if (b.airport) out.penalty += b.fine || 20000; else { out.money += b.value; out.destroyed++; if (b.name) out.names.push(b.name); }
+        if (b.own) { this.destroy(b, d / 450, null); return; }
+        b.alive = false; b.falling = true; if (!b.airport) this.destroyedCount++; L.push({ b, d, full: !!b.mesh || !!b.landmark });
+      });
+      L.slice().sort((a, b) => b.b.top - a.b.top).slice(0, 220).forEach((e) => { e.full = true; }); for (let i = 0; i < 130 && L.length; i++) L[Math.floor(Math.random() * L.length)].full = true;
+      L.sort((a, b) => a.d - b.d); const cells = new Map(); L.forEach((e) => { if (e.full) return; const k = Math.floor(e.b.x / 1200) + ',' + Math.floor(e.b.z / 1200); let c = cells.get(k); if (!c) cells.set(k, c = { n: 0, m: null }); c.n++; e.c = c; });
+      if (L.length) (this.waves || (this.waves = [])).push({ L, i: 0, r: 0 });
+      return out;
+    }
+    _sweep(dt) {
+      for (let i = this.waves.length - 1; i >= 0; i--) {
+        const v = this.waves[i], t0 = performance.now(); v.r += 450 * dt; let puffs = 0;
+        while (v.i < v.L.length && v.L[v.i].d <= v.r && performance.now() - t0 < 5) {
+          const e = v.L[v.i++], b = e.b; this._mapKill(b); if (e.full) { this._fall(b, Math.random() * 0.5, null); continue; }
+          this._raze(b); b.falling = false; this._heap(b, e.c); if (G.fx && puffs < 5 && Math.random() < 0.3) { puffs++; const g = 0.5 + Math.random() * 0.14, s = Math.min(b.hw + b.hd, 60); G.fx.smoke.spawn(b.x, 6, b.z, (Math.random() - 0.5) * 20, 5 + Math.random() * 8, (Math.random() - 0.5) * 20, 9 + Math.random() * 9, 10 + s * 0.6, 50 + s * 2, g, g * 0.96, g * 0.89, 0.75, 0.6, -0.3); }
+        }
+        this.farDirty = true; if (v.i >= v.L.length) this.waves.splice(i, 1);
+      }
+    }
+    // take a building out of the mesh it shares with its neighbours, without making one of its own
+    _raze(b) {
+      b.panes = null; if (b.kit) { b.kit.raze(b); return; } this.fitDirty = true; if (!b.bm) return;
+      for (let k = 0; k < 3; k++) { if (!b.bm[k] || !b.rg[k] || !b.rg[k][1]) continue; const a = b.bm[k].geometry.attributes.position, s = b.rg[k][0] * 3, n = b.rg[k][1] * 3; a.array.fill(0, s, s + n); a.addUpdateRange(s, n); a.needsUpdate = true; }
+      b.bm = null;
+    }
+    // a plain heap of slabs for a building that was swept away; those of one 1200 m square are drawn in one go
+    _heapMesh(n) {
+      if (!this.heapGeo) {
+        const r = G.rng(9), P = [], C = [], q = new T.Quaternion(), e = new T.Euler(), v = new T.Vector3(), put = (geo, S, x, y, z, g) => { const p = geo.attributes.position; for (let j = 0; j < p.count; j++) { v.fromBufferAttribute(p, j); v.set(v.x * S[0], v.y * S[1], v.z * S[2]).applyQuaternion(q); P.push(v.x + x, v.y + y, v.z + z); C.push(g, g * 0.96, g * 0.9); } }, bx = new T.BoxGeometry(1, 1, 1).toNonIndexed();
+        q.identity(); put(new T.OctahedronGeometry(1, 0), [1, 0.6, 1], 0, 0, 0, 0.13);
+        for (let i = 0; i < 6; i++) { const a = i * 1.05 + r() * 0.5, d = 0.35 + r() * 0.5, g = 0.16 + r() * 0.2; e.set((r() - 0.5) * 1.2, r() * 6.28, (r() - 0.5) * 1.2); q.setFromEuler(e); put(bx, [0.25 + r() * 0.35, 0.12, 0.2 + r() * 0.3], Math.cos(a) * d, 0.5 * (1 - d), Math.sin(a) * d, g); }
+        const g = this.heapGeo = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('color', new T.Float32BufferAttribute(C, 3)); g.computeVertexNormals();
+        this.heapMat = G.sunShadow(new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true }));
+      }
+      const m = new T.InstancedMesh(this.heapGeo, this.heapMat, n); m.count = 0; m.receiveShadow = true; m.matrixAutoUpdate = false; m.frustumCulled = true; this.scene.add(m); return m;
+    }
+    _heap(b, c) {
+      if (!c.m) { c.m = this._heapMesh(c.n); c.m.boundingSphere = new T.Sphere(new T.Vector3((Math.floor(b.x / 1200) + 0.5) * 1200, 0, (Math.floor(b.z / 1200) + 0.5) * 1200), 950); }
+      const h = clamp(b.top * 0.12, 1.5, 16), a = (Math.random() - 0.5) * 0.4 - (b.rot || 0), x = b.hw * 1.1, z = b.hd * 1.1, i = c.m.count++; _hm.makeRotationY(a); _hm.scale(_v.set(x, h, z)); _hm.setPosition(b.x, b.oy0 || 0, b.z); c.m.setMatrixAt(i, _hm); c.m.instanceMatrix.addUpdateRange(i * 16, 16); c.m.instanceMatrix.needsUpdate = true;
     }
 
     update(dt, cam) {
@@ -1134,7 +1187,7 @@
       if (this.seaU) this.seaU.time.value += dt;
       this.devhouse.update(dt, cam); if (cam) this.airdef.update(dt, cam, clamp(this.lodK || 1, 0.75, 4));
       this.now += dt; HU.uNow.value = this.now; if (cam && (this.hitT -= dt) <= 0) { this.hitT = 0.4; this._hitUniforms(cam); }
-      if (this.collapsing.length) this.farDirty = true;
+      if (this.waves && this.waves.length) this._sweep(dt); if (this.collapsing.length) this.farDirty = true;
       // level of detail: lodK is how many screen pixels a metre covers relative to a 1080p screen at the normal field of view,
       // so every cut-off below sits where the object has shrunk to well under a pixel, whatever the resolution or zoom
       const lod = clamp(this.lodK || 1, 0.75, 4), full = this.cullDist || 46000;

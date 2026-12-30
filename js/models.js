@@ -353,11 +353,37 @@
     return g;
   };
 
+  // the big ones have shapes of their own; nose at -z, like all the others
+  function bigBomb(g, w, mat, S) {
+    const L = w.len, r = w.r, dk = std(0x3c4043, 0.5, 0.5), red = std(0xa8322a, 0.2, 0.5); dk.userData.noPaint = red.userData.noPaint = true;
+    const band = (z, d, m, k) => g.add(fus([[L * z, r * (k || 1) * 1.008], [L * z + d, r * (k || 1) * 1.008]], 1, 1, m, S));
+    const fins = (n, span, chord, z, a0, m) => { for (let i = 0; i < n; i++) { const a = a0 + i * 6.2832 / n, f = box(span, r * 0.07, chord, m); f.position.set(Math.cos(a) * (r * 0.75 + span / 2), Math.sin(a) * (r * 0.75 + span / 2), L * z); f.rotation.z = a; g.add(f); } };
+    if (w.shape === 'slim') { // B83: a long pointed nose, straight body, four small fins
+      g.add(fus([[-L * 0.5, 0], [-L * 0.48, r * 0.2], [-L * 0.4, r * 0.62], [-L * 0.3, r * 0.92], [-L * 0.22, r], [L * 0.4, r], [L * 0.5, r * 0.86], [L * 0.5, 0]], 1, 1, mat, S)); band(-0.2, 0.05, dk); band(0.2, 0.05, dk); band(-0.14, 0.09, red); fins(4, r * 1.3, L * 0.13, 0.42, 0.785, mat);
+    } else if (w.shape === 'drum') { // B53: a fat barrel with a blunt nose and short stub fins
+      g.add(fus([[-L * 0.5, 0], [-L * 0.495, r * 0.42], [-L * 0.46, r * 0.72], [-L * 0.4, r * 0.92], [-L * 0.32, r], [L * 0.3, r], [L * 0.42, r * 0.84], [L * 0.5, r * 0.74], [L * 0.5, 0]], 1, 1, mat, S)); band(-0.3, 0.06, dk); band(0.02, 0.05, dk); band(0.27, 0.06, dk); band(-0.22, 0.12, red); fins(4, r * 0.75, L * 0.2, 0.39, 0.785, mat);
+    } else if (w.shape === 'tsar') { // a huge egg that narrows into a tail with a ring of broad fins
+      g.add(fus([[-L * 0.5, 0], [-L * 0.49, r * 0.24], [-L * 0.45, r * 0.55], [-L * 0.37, r * 0.84], [-L * 0.27, r * 0.98], [-L * 0.18, r], [L * 0.06, r], [L * 0.2, r * 0.92], [L * 0.34, r * 0.74], [L * 0.5, r * 0.56], [L * 0.5, 0]], 1, 1, mat, S * 2)); band(-0.16, 0.05, dk); band(0.04, 0.05, dk); band(-0.1, 0.3, red); fins(8, r * 0.8, L * 0.17, 0.41, 0.39, mat); fins(8, r * 0.12, L * 0.12, 0.42, 0.39, dk);
+    } else { // MOP: a slim steel penetrator, four long wings at the middle and lattice fins at the tail
+      g.add(fus([[-L * 0.5, 0], [-L * 0.49, r * 0.14], [-L * 0.43, r * 0.5], [-L * 0.35, r * 0.84], [-L * 0.28, r], [L * 0.36, r], [L * 0.47, r * 0.82], [L * 0.5, r * 0.8], [L * 0.5, 0]], 1, 1, mat, S)); band(-0.1, 0.07, dk); band(0.3, 0.07, dk); band(-0.24, 0.07, std(0xd2a92a, 0.1, 0.5)); fins(4, r * 0.75, L * 0.22, 0.02, 0.785, mat); fins(4, r * 1.7, 0.08, 0.44, 0.785, dk); fins(4, r * 1.7, 0.08, 0.41, 0.785, dk);
+    }
+  }
+  function parachute(w) { // trails behind the bomb: +z is up the lines
+    const g = new T.Group(), n = w.canopy[0], R = w.canopy[1], up = R * 3.2, cloth = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: T.DoubleSide }), line = std(0xd8d4c8, 0, 0.9); cloth.userData.noPaint = line.userData.noPaint = true;
+    const geo = new T.SphereGeometry(R, 32, 8, 0, 6.2832, 0.12, 1.3); geo.scale(1, 0.72, 1); geo.rotateX(Math.PI / 2); // the hole at the top lets the air out
+    const c = [], u = geo.attributes.uv; for (let i = 0; i < u.count; i++) { const k = Math.floor(u.getX(i) * 15.99) % 4 === 0 && w.shape === 'tsar' ? [0.72, 0.2, 0.12] : [0.86, 0.84, 0.78]; c.push(k[0], k[1], k[2]); } geo.setAttribute('color', new T.Float32BufferAttribute(c, 3));
+    for (let i = 0; i < n; i++) {
+      const a = i / n * 6.2832, off = n > 1 ? R * 1.12 : 0, x = Math.cos(a) * off, y = Math.sin(a) * off, m = new T.Mesh(geo, cloth); m.position.set(x, y, up); g.add(m);
+      for (let j = 0; j < 12; j++) { const b = j / 12 * 6.2832; g.add(limb(new V3(0, 0, 0), new V3(x + Math.cos(b) * R * 0.98, y + Math.sin(b) * R * 0.98, up + R * 0.12), Math.max(0.015, R * 0.0025), line)); }
+    }
+    return g;
+  }
   G.buildBomb = function (w) {
     const g = new T.Group();
     const mat = std(w.color, 0.4, 0.6);
     const L = w.len, r = w.r, S = K.full ? 20 : 10; mat.userData.noPaint = true; const yel = std(0xd2a92a, 0.1, 0.5); yel.userData.noPaint = true;
     g.add(fus([[-L * 0.5, 0], [-L * 0.47, r * 0.22], [-L * 0.4, r * 0.58], [-L * 0.3, r * 0.88], [-L * 0.18, r], [L * 0.14, r], [L * 0.3, r * 0.78], [L * 0.42, r * 0.46], [L * 0.5, r * 0.4], [L * 0.5, 0]], 1, 1, mat, S)); g.add(fus([[-L * 0.27, r * 0.95], [-L * 0.24, r * 0.985]], 1, 1, yel, S));
+    if (w.shape) { g.clear(); bigBomb(g, w, mat, S); if (w.chute) { const c = g.userData.chute = parachute(w); c.position.z = L * 0.48; c.visible = false; g.add(c); } return g; }
     for (let i = 0; i < 2; i++) { const f = box(0.018, r * 2.5, L * 0.17, mat); f.position.z = L * 0.41; f.rotation.z = Math.PI / 4 + i * Math.PI / 2; g.add(f); }
     [-0.09, 0.09].forEach((z) => g.add(at(box(0.04, 0.09, 0.05, M.strut), 0, r, L * z)));
     return g;

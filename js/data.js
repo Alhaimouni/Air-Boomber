@@ -48,6 +48,9 @@ window.G = {};
     return { T, rho, a: Math.sqrt(401.874 * T) };
   };
 
+  // Bombs. chute: speed at which it sinks under its parachute (m/s), canopy: [parachutes, radius of each], burst: height above the ground at which it goes off,
+  // pen: passes through what it hits and goes off under the ground, pay: share of the usual reward, so that one bomb on a city does not buy the whole hangar.
+  // The radii of the nuclear bombs grow more slowly than those of the real ones, or nobody could fly clear of them on this map
   G.WEAPONS = {
     mk82:   { name: 'Mk-82 500 lb',        short: 'MK82',  radius: 55,  power: 1.0, len: 2.2, r: 0.14, color: 0x4a5240 },
     mk84:   { name: 'Mk-84 2000 lb',       short: 'MK84',  radius: 105, power: 2.6, len: 3.3, r: 0.23, color: 0x4a5240 },
@@ -56,7 +59,11 @@ window.G = {};
     fab500: { name: 'FAB-500 M-62',        short: 'FAB500', radius: 75, power: 1.6, len: 2.5, r: 0.2,  color: 0x7a7f84 },
     kab1500:{ name: 'KAB-1500 guided',     short: 'KAB1500', radius: 135, power: 3.6, len: 4.6, r: 0.29, color: 0x8a8f94 },
     ls6:    { name: 'LS-6 500 kg guided',  short: 'LS-6',  radius: 80,  power: 1.8, len: 3.0, r: 0.19, color: 0x8a8f94 },
-    b61:    { name: 'B61-12 thermonuclear', short: 'B61 NUKE', radius: 1500, power: 400, len: 3.6, r: 0.17, color: 0xb9bcc0, nuke: true }
+    b61:    { name: 'B61-12 thermonuclear', short: 'B61 NUKE', radius: 1500, power: 400, len: 3.6, r: 0.17, color: 0xb9bcc0, nuke: true },
+    b83:    { name: 'B83 thermonuclear 1.2 Mt', short: 'B83 NUKE', radius: 2400, power: 600, len: 3.7, r: 0.23, color: 0xc9ccce, nuke: true, chute: 80, canopy: [1, 5], pay: 0.03, shape: 'slim' },
+    b53:    { name: 'B53 thermonuclear 9 Mt', short: 'B53 NUKE', radius: 3800, power: 900, len: 3.8, r: 0.635, color: 0x8d9296, nuke: true, chute: 72, canopy: [3, 6], pay: 0.02, shape: 'drum' },
+    tsar:   { name: 'Tsar Bomba 50 Mt', short: 'TSAR BOMBA', radius: 6000, power: 1500, len: 8, r: 1.05, color: 0xaeb3b0, nuke: true, chute: 85, canopy: [1, 20], burst: 1500, pay: 0.012, shape: 'tsar' },
+    gbu57:  { name: 'GBU-57 MOP 30,000 lb bunker buster', short: 'MOP', radius: 190, power: 14, len: 6.2, r: 0.4, color: 0x9a9fa3, pen: true, shape: 'mop' }
   };
 
   // sound: whine [idleHz, fullHz, gain, type], roar [bandHz, gain], rumble [lowpassHz, gain], ab gain
@@ -224,7 +231,7 @@ window.G = {};
       CL0: 0.3, CLa: 5.2, alphaStall: 0.27, flapCL: 0.8, CD0: 0.019, k: 0.042, CDw: 0.09,
       maxG: 2.0, minG: -0.8, rollRate: 0.3, pitchRate: 0.11, yawRate: 0.07, tauRoll: 0.8, tauPitch: 0.8,
       qRef: 3000, machLimit: 0.84, ceiling: 15000, wheelM: 5.0, wheelN: -12.5, gearH: 3.5, maxRot: 0.13, sinkLimit: 4, spool: 0.3,
-      weapons: [{ type: 'mk82', count: 51 }, { type: 'mk84', count: 18 }, { type: 'gbu31', count: 12 }], flares: 0,
+      weapons: [{ type: 'mk82', count: 51 }, { type: 'mk84', count: 18 }, { type: 'gbu31', count: 12 }, { type: 'b53', count: 2 }], flares: 0,
       cam: { dist: 80, height: 15, cockpit: [-0.5, 1.55, -20.9] },
       sound: { whine: [260, 800, 0.05, 'sawtooth'], roar: [450, 0.5], rumble: [95, 0.75], ab: 0 },
       stats: 'Mach 0.84 · 31 t of bombs · 8 × TF33-P-3'
@@ -248,7 +255,7 @@ window.G = {};
       CL0: 0.16, CLa: 4.5, alphaStall: 0.3, flapCL: 0.7, CD0: 0.016, k: 0.058, CDw: 0.013,
       maxG: 2.5, minG: -1, rollRate: 0.6, pitchRate: 0.17, yawRate: 0.09, tauRoll: 0.5, tauPitch: 0.6,
       qRef: 3600, vq: 560, machLimit: 2.05, ceiling: 16000, wheelM: 2.6, wheelN: -17.2, gearH: 4.0, maxRot: 0.15, sinkLimit: 4.5, spool: 0.4,
-      weapons: [{ type: 'fab500', count: 60 }, { type: 'kab1500', count: 12 }], flares: 40,
+      weapons: [{ type: 'fab500', count: 60 }, { type: 'kab1500', count: 12 }, { type: 'tsar', count: 1 }], flares: 40,
       cam: { dist: 86, height: 15, cockpit: [-0.5, 1.3, -21.6] },
       sound: { whine: [380, 1300, 0.035, 'sawtooth'], roar: [480, 0.7], rumble: [95, 0.9], ab: 1.3 },
       stats: 'Mach 2.05 · swing wing · 4 × NK-32'
@@ -260,7 +267,7 @@ window.G = {};
       CL0: 0.12, CLa: 4.4, alphaStall: 0.3, flapCL: 0.35, CD0: 0.0095, k: 0.062, CDw: 0.012,
       maxG: 2.4, minG: -1, rollRate: 0.5, pitchRate: 0.14, yawRate: 0.08, tauRoll: 0.6, tauPitch: 0.7,
       qRef: 3200, machLimit: 0.95, ceiling: 15200, wheelM: 1.5, wheelN: -6.3, gearH: 3.4, maxRot: 0.17, sinkLimit: 4.5, spool: 0.35,
-      weapons: [{ type: 'b61', count: 4 }, { type: 'mk84', count: 16 }, { type: 'mk82', count: 40 }], flares: 0,
+      weapons: [{ type: 'b61', count: 4 }, { type: 'b83', count: 2 }, { type: 'mk84', count: 16 }, { type: 'mk82', count: 40 }, { type: 'gbu57', count: 2 }], flares: 0,
       cam: { dist: 70, height: 13, cockpit: [-0.6, 1.35, -7.6] },
       sound: { whine: [300, 900, 0.025, 'sine'], roar: [380, 0.5], rumble: [90, 0.8], ab: 0 },
       stats: 'Mach 0.95 · 16 × B61/B83 · 4 × F118-GE-100'
