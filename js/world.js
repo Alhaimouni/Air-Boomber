@@ -276,13 +276,14 @@
       float k = fract(h * 7.31); vec3 c = k < 0.34 ? vec3(0.62, 0.63, 0.63) : k < 0.52 ? vec3(0.27, 0.28, 0.3) : k < 0.72 ? vec3(0.025, 0.027, 0.03) : k < 0.8 ? vec3(0.32, 0.03, 0.025) : k < 0.9 ? vec3(0.03, 0.08, 0.2) : vec3(0.34, 0.27, 0.17);
       float gl = aab(q.x, -0.74, 0.74, w) * (aab(q.y, 0.35, 1.05, w) + aab(q.y, -1.75, -1.2, w)); return vec4(mix(c * (0.8 + 0.25 * step(q.y, 0.3) * step(-1.2, q.y)), vec3(0.02, 0.025, 0.03), min(gl, 1.0) * 0.85), b); }`;
   const cityPatch = function (sh) {
-    Object.assign(sh.uniforms, HU, this.userData.own || (this.userData.own = { uOrg: { value: new T.Vector3() }, uMv: { value: 0 }, uLv: { value: 0 }, uCr: { value: 0 } }));
+    Object.assign(sh.uniforms, HU, G.Photo.U, this.userData.own || (this.userData.own = { uOrg: { value: new T.Vector3() }, uMv: { value: 0 }, uLv: { value: 0 }, uCr: { value: 0 } }));
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec2 fuv;\nattribute vec4 facade;\nuniform vec3 uOrg; uniform float uMv;\nvarying vec2 vFuv;\nvarying vec4 vFacade; varying vec3 vWp; varying vec3 vWo;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFuv = fuv; vFacade = facade; vWp = (modelMatrix * vec4(position, 1.0)).xyz; vWo = uMv > 0.5 ? position + uOrg : vWp;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-        varying vec2 vFuv; varying vec4 vFacade; varying vec3 vWp; varying vec3 vWo;
+        varying vec2 vFuv; varying vec4 vFacade; varying vec3 vWp; varying vec3 vWo; vec2 gWb = vec2(0.0); vec3 gWt = vec3(1.0, 0.0, 0.0), gWu = vec3(0.0, 1.0, 0.0);
+        ${G.Photo.PARS}
         uniform vec4 uHit[${HITS}]; uniform vec4 uHitT[${HITS}]; uniform int uHitN; uniform float uNow; uniform float uLv; uniform float uCr;
         float fhash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
         float fnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(fhash(i), fhash(i+vec2(1,0)), f.x), mix(fhash(i+vec2(0,1)), fhash(i+vec2(1,1)), f.x), f.y); }
@@ -318,6 +319,10 @@
             float lod = 1.0 - smoothstep(0.35, 1.0, max(fw.x, fw.y)); gLod = lod;
             float wmA = mix(avg, wm, lod);
             vec3 tint = diffuseColor.rgb, wall = curtain ? mix(vec3(0.2), tint, 0.3) * 0.5 : tint * (0.84 + 0.2 * big + 0.14 * (tex - 0.5));
+            if (uPh > 0.0 && !curtain) { // what the wall is made of follows from its colour: red is brick, yellow is cut stone, dark is concrete, the rest is plaster
+              float wl = tint.r > tint.g * 1.9 ? 1.0 : tint.b < tint.r * 0.66 ? 3.0 : tint.r < 0.36 ? 2.0 : 0.0, wm2 = wl > 2.5 ? 3.4 : wl > 1.5 ? 4.6 : wl > 0.5 ? 1.7 : 3.1;
+              vec4 w2 = phW(2.0, vFuv / vec2(17.0, 23.0) + vFacade.w * 0.13); w2.w *= 0.4; wall = phTint(wall, w2, (wl < 0.5 ? 0.3 : 0.5) * uPh); // rain streaks and stains over the whole front
+              if (dist < 900.0) { float k = uPh * smoothstep(900.0, 300.0, dist); vec4 w1 = phW(wl, vFuv / wm2); float wk = wl < 0.5 ? 0.35 : 1.0; w1.w *= wk; wall = phTint(wall, w1, k * wk); gWb = w1.xy * 0.7 * k * wk; } }
             wall *= mix(0.62, 1.0, smoothstep(0.0, 9.0, vWo.y));                                   // ground-level grime and shade
             float span = curtain ? 1.0 - smoothstep(0.2 - fw.y * 0.5, 0.2 + fw.y * 0.5, f.y) : 0.0; span = mix(0.2, span, lod);            // the opaque band that hides each floor slab
             // which panes have gone, and which are only cracked
@@ -353,6 +358,7 @@
             { // rooms with the lights on after dark: single windows in houses, whole stretches of floor in offices
               vec4 sk = uWx[${G.WX.S0}]; if (sk.z > 0.0) { float who = curtain || st > 2.5 ? fhash(floor(vec2(id.x / 5.0 + h3 * 0.7, id.y)) + vFacade.w * 2.3) * 0.75 + hsh * 0.25 : hsh; float grp = fhash(floor(id / vec2(7.0, 3.0)) + vFacade.w * 3.1), far2 = 1.0 - smoothstep(0.12, 0.3, max(fw.x / 7.0, fw.y / 3.0)); float lit = mix(sk.z * mix(0.45, 0.25 + 1.1 * grp * grp, far2), step(who, sk.z), lod); vec3 lamp = mix(vec3(1.0, 0.62, 0.30), curtain ? vec3(0.86, 0.94, 1.0) : vec3(1.0, 0.80, 0.55), curtain ? step(0.35, h2) : h2);
                 gWin = lamp * lit * glassA * (1.0 - span) * (1.0 - min(1.0, dmg * 1.6)) * step(uLv, 0.01) * mix(0.34 + inside * 2.6, vec3(0.62), near) * (curtain ? 0.5 : 0.95) * (0.65 + 0.7 * fhash(id.yx + 5.5)); } } gWin = mix(gWin, shopGlow, shopK > 0.2 && vWo.y < 4.4 && tl > 0.3 ? 1.0 : 0.0); gSpec = refl * (1.0 - 0.35 * span) ; gRough = mix(0.17, 0.07, lod) + crack * 0.2;
+            gWt = Tn; gWb *= 1.0 - wmA;
             gTilt = ((vec2(hsh, h2) - 0.5) * 0.011 + (wf - 0.5) * vec2(0.004, 0.006) + crack * (vec2(fhash(id + floor(wf * 3.0)), pr) - 0.5) * 0.16) * lod;
           } else if (st < -0.5) { // the ground of a city block: see kerbed() in city.js
             float kind = floor(0.5 - st), hw = vFacade.w; vec2 q = vWo.xz - vFacade.xy, aq = abs(q), f2 = fwidth(q); float w = max(f2.x, f2.y), rim = hw - max(aq.x, aq.y), fine = clamp(1.3 - w, 0.0, 1.0), blk = fhash(floor(vFacade.xy / 10.0 + 0.5)); // rounded, because a value handed across a triangle is never quite constant
@@ -378,9 +384,15 @@
               float r1 = length(q), wob = 5.0 * (fnoise(q * 0.05 + blk * 9.0) - 0.5), path = max(aab(abs(r1 - 40.0 + wob), -1.0, 1.7, w), max(aab(abs(q.x - q.y + wob * 2.0), -1.0, 2.2, w), aab(abs(q.x + q.y + wob * 2.0), -1.0, 2.2, w)) * step(15.0, r1)); c = mix(c, vec3(0.36, 0.31, 0.23) * (0.85 + 0.3 * tex), path);
               float pond = r1 - 14.0 - 5.0 * fnoise(q * 0.09 + blk * 20.0); c = mix(c, vec3(0.24, 0.21, 0.15), smoothstep(1.8, 0.8, pond)); c = mix(c, vec3(0.03, 0.075, 0.09), smoothstep(w * 0.5 + 0.2, -w * 0.5 - 0.2, pond)); }
             else { vec2 t6 = floor(q / 6.0); c = base * (0.82 + 0.13 * mod(t6.x + t6.y, 2.0) * fine + 0.2 * (big - 0.5)); c *= 1.0 - 0.16 * seam * fine; float ring = aab(abs(max(aq.x, aq.y) - hw + 14.0), -1.0, 1.2, w); c = mix(c, vec3(0.2, 0.17, 0.14), ring * 0.7); }
+            if (uPh > 0.0 && dist < 3000.0) { float k = uPh * smoothstep(3000.0, 1200.0, dist); bool lawn = c.g > c.r * 1.04 && c.g > c.b * 1.3; if (lawn) { vec4 g1 = phG(2.0, vWo.xz / 31.0); g1.w *= 0.35; c = phTint(c, g1, k * 0.4); if (w < 0.6) { g1 = phG(2.0, vWo.zx / 6.3); g1.w *= 0.4; c = phTint(c, g1, k * (1.0 - w / 0.6) * 0.6); } } else { c = phTint(c, phW(2.0, vWo.xz / 19.0), k * 0.5); if (w < 0.25) c = phTint(c, phW(6.0, vWo.xz / 3.7), k * (1.0 - w * 4.0) * 0.7); } }
             gPool = vec3(0.0); if (uWx[${G.WX.S0}].y > 0.0) { float al2 = aq.x > aq.y ? vWo.z - vFacade.y : vWo.x - vFacade.x; vec2 lp = vec2(rim + 1.5, mod(al2, 42.5) - 21.25); gPool = vec3(1.0, 0.62, 0.30) * mix(exp(-dot(lp, lp) / 110.0) * 2.2 + 0.05, 0.2, smoothstep(6.0, 34.0, w)) * uWx[${G.WX.S0}].y; }
             float side = kind > 3.5 && kind < 4.5 ? 3.0 : 4.6; vec3 pv = pave * (0.86 + 0.2 * tex) * (1.0 - 0.2 * seam * fine); c = mix(c, pv, aab(rim, -1.0, side, w) * (1.0 - alley)); c = mix(c, vec3(0.38, 0.37, 0.35), aab(rim, -1.0, 0.35, w) * (1.0 - alley)); diffuseColor.rgb = c;
-          } else { diffuseColor.rgb *= 0.86 + 0.16 * big + 0.16 * (tex - 0.5) * clamp(1.0 - dist / 900.0, 0.0, 1.0); }
+          } else { diffuseColor.rgb *= 0.86 + 0.16 * big + 0.16 * (tex - 0.5) * clamp(1.0 - dist / 900.0, 0.0, 1.0);
+            if (uPh > 0.0 && dist < 5000.0) { vec3 rn = normalize((vec4(vNormal, 0.0) * viewMatrix).xyz); if (dot(rn, vWp - cameraPosition) > 0.0) rn = -rn; rn = normalize(floor(rn * 64.0 + 0.5)); /* in steps: far from the middle of the map the smallest wobble in it would scatter the picture */ float k = uPh * smoothstep(5000.0, 2500.0, dist), near = uPh * smoothstep(800.0, 250.0, dist);
+              if (rn.y > 0.96) { vec4 r1 = phW(5.0, vWo.xz / 23.0); diffuseColor.rgb = phTint(diffuseColor.rgb, r1, k * 1.3); vec4 r2 = phW(2.0, vWo.zx / 41.0 + 0.3); diffuseColor.rgb = phTint(diffuseColor.rgb, r2, k * 0.8); if (near > 0.0) diffuseColor.rgb = phTint(diffuseColor.rgb, phW(6.0, vWo.xz / 4.0), near * 0.8); } // flat roofs: felt, patches and puddle marks
+              else if (rn.y > 0.25) { vec3 t = normalize(vec3(rn.z, 0.0, -rn.x)); vec2 q = vec2(dot(vWo, t), vWo.y / sqrt(1.0 - rn.y * rn.y)); vec4 r2 = phW(2.0, q / 13.0); diffuseColor.rgb = phTint(diffuseColor.rgb, r2, k * 0.5); // pitched roofs: tiles running down the slope
+                if (near > 0.0) { vec4 r1 = phW(4.0, q / 4.5); diffuseColor.rgb = phTint(diffuseColor.rgb, r1, near); gWb = r1.xy * 0.8 * near; gWt = t; gWu = cross(rn, t); if (gWu.y < 0.0) gWu = -gWu; } }
+              else if (rn.y > -0.5 && near > 0.0) { vec2 q = vec2(dot(vWo, normalize(vec3(rn.z, 0.0, -rn.x))), vWo.y); diffuseColor.rgb = phTint(diffuseColor.rgb, phW(diffuseColor.r > diffuseColor.g * 1.9 ? 1.0 : 0.0, q / 2.6), near * (diffuseColor.r > diffuseColor.g * 1.9 ? 0.8 : 0.3)); } } }
           soot = clamp(soot, 0.0, 1.0); float sk = smoothstep(0.0, 0.75, soot * (0.75 + 0.6 * tex)); diffuseColor.rgb *= mix(1.0, 0.13, sk); gGlass *= 1.0 - sk * 0.7;
           if (hole > 0.0) { // torn open: broken concrete round the edge, dark floors inside, slabs sagging across the gap
             float edge = smoothstep(0.0, 0.16, hole), slab = 1.0 - smoothstep(0.1, 0.16, abs(fract(vWo.y / 3.7 + (tex - 0.5) * 0.3 * hole) - 0.5) * (1.0 + hole)); 
@@ -389,7 +401,7 @@
           gHot = clamp(hot, 0.0, 1.2) * smoothstep(0.0, 0.35, hole) * smoothstep(0.52, 0.8, em) * (0.75 + 0.25 * sin(uNow * 7.0 + em * 30.0));
         }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif (gRough > 0.0) roughnessFactor = mix(roughnessFactor, gRough, gGlass);')
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (gGlass > 0.05) { vec3 bU = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz), bT = cross(bU, normal); normal = normalize(normal + bT * gTilt.x + bU * gTilt.y); }')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (gGlass > 0.05) { vec3 bU = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz), bT = cross(bU, normal); normal = normalize(normal + bT * gTilt.x + bU * gTilt.y); }\nelse if (gWb.x != 0.0 || gWb.y != 0.0) normal = normalize(normal - (viewMatrix * vec4(gWt * gWb.x + gWu * gWb.y, 0.0)).xyz);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(3.6, 0.75, 0.1) * gHot + gWin; if (uWx[' + G.WX.S0 + '].y > 0.0 && vWo.y < 40.0) totalEmissiveRadiance += diffuseColor.rgb * (vWo.y < 1.2 && vFacade.z < 0.5 ? (gPool.x < 0.0 ? lampPool(vWo.xz) : gPool) * 0.8 : vec3(1.0, 0.62, 0.30) * 0.16 * uWx[' + G.WX.S0 + '].y * exp(-max(vWo.y - 2.0, 0.0) / 9.0));')
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor = mix(material.specularColor, gSpec, gGlass);');
   };
@@ -404,9 +416,9 @@
   // paved ground with something painted on it: body runs with p (metres), w (pixel size), c (colour, to change) and glow
   function paintGround(m, name, pars, body, attr) {
     G.lampLit(m); const lamp = m.onBeforeCompile;
-    m.onBeforeCompile = (sh) => { lamp(sh); sh.uniforms.uNow = HU.uNow;
+    m.onBeforeCompile = (sh) => { lamp(sh); sh.uniforms.uNow = HU.uNow; Object.assign(sh.uniforms, G.Photo.U);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSt;' + (attr ? ' attribute vec3 lay;' : '')).replace('#include <begin_vertex>', '#include <begin_vertex>\nvSt = ' + (attr ? 'lay' : 'vec3(position.xz, 0.0)') + ';');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vSt; uniform float uNow; vec3 gGlow = vec3(0.0), gPool = vec3(-1.0);\n' + NOISE + CARS + pars)
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vSt; uniform float uNow; vec3 gGlow = vec3(0.0), gPool = vec3(-1.0);\n' + G.Photo.PARS + NOISE + CARS + pars)
         .replace('#include <color_fragment>', '#include <color_fragment>\n{ vec2 p = vSt.xy; vec2 fw2 = fwidth(p); float w = max(fw2.x, fw2.y), dist = length(vLp - cameraPosition); vec3 c = diffuseColor.rgb;\n' + body + '\ndiffuseColor.rgb = c; }')
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += gGlow;').replace('lampPool(vLp.xz)', '(gPool.x < 0.0 ? lampPool(vLp.xz) : gPool)'); };
     G.sunShadow(m); m.customProgramCacheKey = () => 'ground|' + name; return m;
@@ -417,7 +429,8 @@
       ${G.STREET.MOVING} if (!runs) return; carLights(qm, w, nl, up); if (up <= 0.0) return; vec4 k = carTop(qm, hm, w); c = mix(c * (1.0 - 0.4 * up * aab(qm.x, -1.2, 1.2, 0.6) * aab(qm.y, -2.6, 2.6, 0.6)), k.rgb, k.a * up); }`;
   const LIGHTS = `void carLights(vec2 q, float w, float nl, float up){ if (nl <= 0.0) return; gGlow += nl * (vec3(1.0, 0.9, 0.7) * (0.9 * up * aab(q.y, 2.0, 2.7, w) * aab(abs(q.x), 0.4, 1.0, w) + 0.10 * aab(abs(q.x), -1.0, 1.7, 1.5) * smoothstep(17.0, 3.0, q.y) * step(2.2, q.y)) + vec3(0.9, 0.03, 0.01) * up * aab(q.y, -2.6, -2.0, w) * aab(abs(q.x), 0.45, 1.0, w)); }\n`;
   // worn asphalt under foot: grain, patches where the road was dug up, cracks, all gone before they could shimmer
-  const ASPHALT = `vec3 asphalt(vec3 c, vec2 p, float w){ float k = clamp(1.4 - w * 14.0, 0.0, 1.0); if (k <= 0.0) return c; float n = fnoise(p * 1.7), g = fnoise(p * 23.0 + n * 5.0) * 0.6 + fnoise(p.yx * 41.0 - n * 7.0) * 0.4, crack = abs(fnoise(p * 0.55 + n * 0.5) - 0.5);
+  const ASPHALT = `vec3 asphalt(vec3 c, vec2 p, float w){ if (uPh > 0.0) { float far = uPh * smoothstep(3.0, 1.0, w); if (far > 0.0) c = phTint(c, phW(5.0, p / 29.0), far * 0.9); if (w < 0.3) c = phTint(c, phW(6.0, p.yx / 5.0), uPh * (1.0 - w / 0.3) * 0.9); }
+      float k = clamp(1.4 - w * 14.0, 0.0, 1.0); if (k <= 0.0) return c; float n = fnoise(p * 1.7), g = fnoise(p * 23.0 + n * 5.0) * 0.6 + fnoise(p.yx * 41.0 - n * 7.0) * 0.4, crack = abs(fnoise(p * 0.55 + n * 0.5) - 0.5);
       c *= 1.0 + ((g - 0.5) * 0.9 * clamp(1.0 - w * 30.0, 0.0, 1.0) + (n - 0.5) * 0.3 + (fnoise(p * 6.0) - 0.5) * 0.25) * k; c *= 1.0 - 0.3 * k * smoothstep(0.007, 0.002, crack) * smoothstep(0.55, 0.7, fnoise(p * 0.09)); return c; }\n`;
   G.streetMaterial = (hex) => paintGround(new T.MeshStandardMaterial({ color: hex, roughness: 0.93 }), 'street', LIGHTS + ASPHALT + TRAFFIC(), `
       vec2 r = mod(p, 170.0) - 85.0, s = abs(r), id = floor(p / 170.0); float n1 = fnoise(p * 0.07), n2 = w < 1.0 ? fnoise(p * 0.9) : 0.5, nl = uWx[S0].y;
@@ -607,12 +620,13 @@
       const GUV = `(p * ${(1 / SIZE).toExponential(8)} + 0.5) * ${(N / (N + 1)).toFixed(8)} + ${(0.5 / (N + 1)).toFixed(8)}`;
       // far: the same ground for the other countries, whose shape comes from another set of pictures
       const makeLand = (far) => { const landMat = new T.MeshLambertMaterial(); landMat.onBeforeCompile = (sh) => {
-        Object.assign(sh.uniforms, U, LD.U, { tCover: { value: coverTex }, tLines: { value: lineTex }, tCrown: crown, tH: heightU });
+        Object.assign(sh.uniforms, U, G.Photo.U, LD.U, { tCover: { value: coverTex }, tLines: { value: lineTex }, tCrown: crown, tH: heightU });
         sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + (far ? LD.FAR_PARS : TR.LAND_PARS + LD.BEND)).replace('#include <begin_vertex>', TR.LAND_VERT);
         sh.fragmentShader = sh.fragmentShader
           .replace('#include <common>', `#include <common>
             varying vec3 vTp; uniform sampler2D tOcean; uniform sampler2D tPaved; ${far ? LD.FAR + 'uniform sampler2D tFarCover;' : ''} uniform sampler2D tCover; uniform sampler2D tLines; uniform sampler2D tDet; uniform sampler2D tGeo; uniform sampler2D tCrown; uniform float uCloudT;
             float thash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+            ${G.Photo.PARS}
             ${TR.CLOUDS}`)
           .replace('#include <color_fragment>', `
             vec3 gN; float gRd = 0.0;
@@ -660,6 +674,11 @@
                 c = mix(c, sd, des);
               }
               c *= 0.72 + 0.32 * dC.r + 0.24 * mix(0.5, dD.g, nearK);
+              // photographs: one tile 17 m wide for low flight and one stretched over 150 m that still shows from a few kilometres, turned against each other
+              float phN = uPh * smoothstep(2600.0, 500.0, dst), phF = uPh * smoothstep(16000.0, 5000.0, dst);
+              if (phF > 0.0) { float pl = des > 0.5 ? (dB.r + (dC.g - 0.5) * 0.3 > 0.5 ? 4.0 : 3.0) : dry + (dC.g - 0.5) * 0.3 > 0.62 ? 3.0 : 2.0;
+                vec4 pf = phG(pl, R1 * p / 151.0); pf.w *= 0.35; c = phTint(c, pf, phF * 0.42); bump += pf.xy * R1 * 0.10 * phF;
+                if (phN > 0.0) { vec4 pn = phG(pl, R3 * p / 17.0); pn.w *= 0.4; c = phTint(c, pn, phN * 0.6); bump += pn.xy * R3 * 0.32 * phN; } }
               if (dst < 340.0) { // tufts, bare patches and stones under a low aircraft or a walker: the picture is bent by the larger ones, so its repeats do not show
                 float k1 = smoothstep(340.0, 70.0, dst), k2 = smoothstep(45.0, 8.0, dst); vec4 dE = texture2D(tDet, R1 * p * 0.27 + dD.rg * 0.9 + dC.rg * 1.7), dF = texture2D(tDet, R2 * p * 1.3 + dE.rg * 0.6); c *= 1.0 + (dE.r - 0.5) * 0.75 * k1 + (dF.r - 0.5) * 0.7 * k2;
                 c = mix(c, mix(vec3(0.20, 0.165, 0.11), vec3(0.42, 0.32, 0.20), des), smoothstep(0.62, 0.8, dE.g * 0.6 + dD.r * 0.45) * 0.4 * k1); bump += ((dE.ba - 0.5) * 0.35 * k1 + (dF.ba - 0.5) * 0.3 * k2); }
@@ -671,7 +690,13 @@
                 leaf *= (0.35 + 1.0 * cr.b) * (0.75 + 0.5 * cr2.b); c = mix(c, leaf, fo); bump = mix(bump, (cr.rg - 0.5) * 0.95 * clamp(1.4 - dst / 16000.0, 0.35, 1.0) + (cr2.rg - 0.5) * 0.4, fo); }
               // rock shows wherever the ground is too steep to hold soil; layered sandstone in the south
               float rk = smoothstep(0.20, 0.36, slope + smoothstep(700.0, 1700.0, h) * 0.10); 
-              if (rk > 0.0) { float band = texture2D(tDet, vec2(h * 0.0042 + dB.r * 0.10, 0.31)).r; vec3 rc = mix(mix(vec3(0.120, 0.112, 0.102), vec3(0.265, 0.245, 0.220), dC.r * 0.65 + dB.r * 0.35), mix(vec3(0.260, 0.120, 0.070), vec3(0.500, 0.300, 0.185), band), des); rc *= 0.70 + 0.6 * dD.r; c = mix(c, rc, rk); rc *= 0.72 + 0.56 * dB.g; bump += (bB * 0.6 + bC * 0.2 + bD * 0.25 * nearK) * rk; }
+              if (rk > 0.0) { float band = texture2D(tDet, vec2(h * 0.0042 + dB.r * 0.10, 0.31)).r; vec3 rc = mix(mix(vec3(0.120, 0.112, 0.102), vec3(0.265, 0.245, 0.220), dC.r * 0.65 + dB.r * 0.35), mix(vec3(0.260, 0.120, 0.070), vec3(0.500, 0.300, 0.185), band), des); rc *= 0.70 + 0.6 * mix(dD.r, 0.5, phF);
+                if (phF > 0.0) { // rock faces are looked at from the side: the picture is laid on the plane the face is turned to, so it is not drawn out down the slope
+                  vec2 an = abs(sl); float ax = smoothstep(-0.12, 0.12, an.x - an.y + (dC.g - 0.5) * 0.12), flatK = step(max(an.x, an.y), 0.70 + (dC.g - 0.5) * 0.1); vec2 side = ax > 0.5 ? vec2(p.y, h) : vec2(p.x, h), q = flatK > 0.5 ? p : side; vec2 bq = flatK > 0.5 ? vec2(1.0) : vec2(0.8, 0.5);
+                  vec4 r0 = phG(1.0, R2 * q / 830.0), r1 = phG(1.0, q / 173.0 + dB.rg * 0.15), r2 = phG(0.0, R1 * q / 61.0); r1.w *= 0.6; rc = phTint(rc, r0, phF * 0.4); rc = phTint(rc, r1, phF * (0.25 + 0.75 * dB.g)); rc = phTint(rc, r2, phF * 0.8); vec2 rb = r1.xy * 0.35 + r2.xy * 0.3;
+                  if (phN > 0.0) { vec4 r3 = phG(0.0, q.yx / 13.0); rc = phTint(rc, r3, phN * 0.9); rb += r3.yx * 0.3 * phN; }
+                  bump += rb * bq * rk * phF; }
+                c = mix(c, rc, rk); bump += (bB * 0.6 + bC * 0.2 + bD * 0.25 * nearK) * rk * (1.0 - 0.5 * phF); }
               // snow lies on high ground but slides off the steep faces
               float sn = smoothstep(1180.0, 1620.0, h + ${far ? '-250.0 + cold * 1900.0' : '0.0'} + (dB.r - 0.5) * 520.0 + (geo.b - 0.59) * -500.0) * (1.0 - smoothstep(0.26, 0.42, slope)) * (1.0 - des); c = mix(c, vec3(0.80, 0.84, 0.90), sn); bump *= 1.0 - sn * 0.55;
               // beaches, darker where the waves reach
