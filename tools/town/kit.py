@@ -3,6 +3,7 @@
     pip install bpy pillow numpy        (Blender as a Python module, 5.x)
     python tools/town/kit.py            every model;  --only casa,hall for some (writes nothing; --quick leaves out the baking);  --look DIR draws pictures;  --blend FILE keeps the scene
     --kit levant                        the buildings of Rashadun: js/levantdata.js and img/levant
+    --kit airport                       the seven airports: js/airportdata.js and img/airport
 
 Each building comes out twice. Near by: every window, shutter and railing as geometry, with the shade of its corners worked
 out per vertex. Far off: a few dozen triangles carrying a picture of the detailed one, baked by Cycles.
@@ -20,12 +21,16 @@ KIT = sys.argv[sys.argv.index('--kit') + 1] if '--kit' in sys.argv else 'town'
 if KIT == 'levant':
     from levant import BUILD
     shape.MOST[0] = 3.2
+elif KIT == 'airport':
+    from airport import BUILD
 else:
     from models import BUILD
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '../..'))
 TILE, SS, COLS = 512, 2, 4       # size of one building's picture, how much larger it is baked, pictures in a row
-POS = 800                        # steps to the metre
+POS = 800                        # steps to the metre, unless the model is too wide for that
+VEHICLES = ('cars', 'fuel', 'tugs', 'stairs')
+PANES = (SURF['glass'], SURF['hall'])
 lin = lambda c: np.where(np.asarray(c) <= 0.04045, np.asarray(c) / 12.92, ((np.asarray(c) + 0.055) / 1.055) ** 2.4)
 srgb = lambda c: np.where(c <= 0.0031308, c * 12.92, 1.055 * np.maximum(c, 1e-9) ** (1 / 2.4) - 0.055)
 
@@ -38,7 +43,7 @@ def rays(n):  # directions over a half ball, more of them straight up
     return out
 
 
-def shade(faces, reach=5.0, n=40):
+def shade(faces, reach=5.0, n=40, tile=None):
     """how much of the sky each corner of each face sees, 0 to 1"""
     vs, ix = [], []
     for f in faces:
@@ -46,8 +51,14 @@ def shade(faces, reach=5.0, n=40):
         vs += [Vector(p) for p in f[0]]
         ix += [(k, k + i, k + i + 1) for i in range(1, len(f[0]) - 1)]
     k = len(vs)
-    vs += [Vector(p) for p in ((-90, -90, 0), (90, -90, 0), (90, 90, 0), (-90, 90, 0))]
+    vs += [Vector(p) for p in ((-300, -300, 0), (300, -300, 0), (300, 300, 0), (-300, 300, 0))]
     ix += [(k, k + 1, k + 2), (k, k + 2, k + 3)]
+    for d in ((-tile, tile) if tile else ()):  # the bay next door, as far as it can throw shade on this one
+        for f in faces:
+            if min(abs(p[0] + d) for p in f[0]) < tile / 2 + reach:
+                k = len(vs)
+                vs += [Vector((p[0] + d, p[1], p[2])) for p in f[0]]
+                ix += [(k, k + i, k + i + 1) for i in range(1, len(f[0]) - 1)]
     tree, R, out = BVHTree.FromPolygons(vs, ix), rays(n), []
     for f in faces:
         p = [Vector(q) for q in f[0]]
@@ -88,7 +99,7 @@ def prepare(name):
         if len(p) > 2 and (p[1] - p[0]).cross(p[2] - p[0]).length > 1e-5:
             keep.append(f)
     m.faces = keep
-    return name, m.faces, m.low, shade(m.faces)
+    return name, m.faces, m.low, shade(m.faces, tile=getattr(m, 'tile', None)), getattr(m, 'size', TILE)
 
 
 def pack(low, size, gut=3):
@@ -202,8 +213,13 @@ def main():
     sc = bpy.context.scene
     sc.render.engine, sc.cycles.samples, sc.cycles.device = 'CYCLES', 6, 'CPU'
     mc, mm = emit('col', 'col'), emit('mask', 'mask')
-    rows = math.ceil(len(names) / COLS)
-    col, msk = np.zeros((rows * TILE, COLS * TILE, 3)), np.zeros((rows * TILE, COLS * TILE, 3))
+    W, at, x, y, row = COLS * TILE if KIT != 'airport' else 4096, {}, 0, 0, 0
+    for d in sorted(done, key=lambda d: -d[4]):  # the largest pictures first, in rows
+        if x + d[4] > W:
+            x, y, row = 0, y + row, 0
+        at[d[0]], x, row = (x, y), x + d[4], max(row, d[4])
+    H = y + row
+    col, msk = np.zeros((H, W, 3)), np.zeros((H, W, 3))
     out, blob, show = [], bytearray(), []
 
     def put(a):
@@ -212,51 +228,62 @@ def main():
         o = len(blob)
         blob.extend(a.tobytes())
         return [o, int(a.size)]
-    for i, (name, faces, low, ao) in enumerate(done):
+    for name, faces, low, ao, size in done:
+        steps = min(POS, math.floor(32000 / max(abs(c) for f in faces for q in f[0] for c in q)))
         ran = random.Random(7)
+        if KIT == 'airport':  # corners that meet in one place on one wall get one shade
+            meet, key = {}, lambda f, q: (round(q[0], 2), round(q[1], 2), round(q[2], 2), *(round(v, 1) for v in (Vector(f[0][1]) - Vector(f[0][0])).cross(Vector(f[0][2]) - Vector(f[0][0])).normalized()))
+            for f, sh in zip(faces, ao):
+                for q, v in zip(f[0], sh):
+                    meet.setdefault(key(f, q), []).append(v)
+            ao = [[sum(meet[key(f, q)]) / len(meet[key(f, q)]) for q in f[0]] for f in faces]
         ids = {}
         C, M, V, N, K, X = [], [], [], [], [], []
         for f, sh in zip(faces, ao):
             pts, surf, c, paint, uv, win = f
             p = [Vector(q) for q in pts]
             nor = (p[1] - p[0]).cross(p[2] - p[0]).normalized()
-            glass = surf == SURF['glass']
-            wid = ids.setdefault(win, ran.random()) if win else 0
+            glass = surf in PANES
+            wid = 0.9 if name in VEHICLES else ids.setdefault(win, ran.random() * (0.12 if surf == SURF['hall'] else 1)) if win else 0  # which windows are lit: halls all night, vehicles never
             k0 = len(V)
             for j, q in enumerate(p):
                 s = sh[j] ** 0.9
+                if KIT == 'airport':  # wide bare walls: thin ribs must not draw triangles of shade on them
+                    e = min(1, max(0, (s - 0.35) / 0.3))
+                    s += (1 - s) * 0.85 * e * e * (3 - 2 * e)
                 l = lin(c) * s
                 C.append((*([0.02 * s] * 3 if glass else l), 1))
                 M.append((1 if glass else 0, 1 if paint == 1 else 0, wid if glass else 1 if paint == 2 else 0, 1))
                 e = uv[j] if uv else (0, 0)
-                V.append((round(q.x * POS), round(q.z * POS), round(-q.y * POS), int(e[0] + 2 * e[1])))  # to the axes of the game
+                V.append((round(q.x * steps), round(q.z * steps), round(-q.y * steps), int(e[0] + 2 * e[1])))  # to the axes of the game
                 N.append((round(nor.x * 127), round(nor.z * 127), round(-nor.y * 127), surf))
                 K.append((round(wid * 255), round(s * 255), 0, 0) if glass else (*[int(v) for v in np.round(srgb(l) * 255)], paint))
             X += [k0 + t for j in range(1, len(p) - 1) for t in (0, j, j + 1)]
-        uvs, dens = pack(low, TILE)
+        uvs, dens = pack(low, size)
         hi, lo = mesh(name, [f[0] for f in faces], {'col': C, 'mask': M}), mesh(name + ' far', [q[0] for q in low], None, uvs)
-        S = TILE * SS
+        S = size * SS
         a, b = (bake(hi, lo, mc, S), bake(hi, lo, mm, S)) if '--quick' not in sys.argv else (np.ones((S, S, 4), np.float32),) * 2
-        ox, oy = i % COLS * TILE, i // COLS * TILE
+        ox, oy = at[name]
         for src, dst in ((a, col), (b, msk)):
-            w = src[..., 3].reshape(TILE, SS, TILE, SS).sum((1, 3))
-            v = (src[..., :3] * src[..., 3:]).reshape(TILE, SS, TILE, SS, 3).sum((1, 3)) / np.maximum(w, 1e-6)[..., None]
-            dst[oy:oy + TILE, ox:ox + TILE] = spread(v, (w > 0) * 1.0, 24)
+            w = src[..., 3].reshape(size, SS, size, SS).sum((1, 3))
+            v = (src[..., :3] * src[..., 3:]).reshape(size, SS, size, SS, 3).sum((1, 3)) / np.maximum(w, 1e-6)[..., None]
+            dst[oy:oy + size, ox:ox + size] = spread(v, (w > 0) * 1.0, 24)
         L, LN, U, LX = [], [], [], []
-        W, H = COLS * TILE, rows * TILE
         for (pts, wt), uv in zip(low, uvs):
             p = [Vector(q) for q in pts]
             nor = (p[1] - p[0]).cross(p[2] - p[0]).normalized()
+            if KIT == 'airport' and abs(nor.z) < 0.3 and (p[1] - p[0]).cross(p[2] - p[0]).length > 30:
+                p = [q - nor * 0.35 for q in p]  # big plain walls stand a little behind the real ones, or their shadow falls on them in triangles
             k0 = len(L)
             for q, e in zip(p, uv):
-                L.append((round(q.x * POS), round(q.z * POS), round(-q.y * POS), 0))
+                L.append((round(q.x * steps), round(q.z * steps), round(-q.y * steps), 0))
                 LN.append((round(nor.x * 127), round(nor.z * 127), round(-nor.y * 127), 9 if wt > 0.99 else 8))  # 8: small things on the roof, left out from very far
-                U.append((round((ox + e[0] * TILE) / W * 65535), round((oy + (1 - e[1]) * TILE) / H * 65535)))
+                U.append((round((ox + e[0] * size) / W * 65535), round((oy + (1 - e[1]) * size) / H * 65535)))
             LX += [k0 + t for j in range(1, len(p) - 1) for t in (0, j, j + 1)]
         P = np.array([q for f in low for q in f[0]])
-        body = P[P[:, 2] < 0.1]  # what stands on the ground
+        body = P[P[:, 2] < max(0.1, P[:, 2].min() + 0.02)]  # what stands on the ground
         it = np.uint16 if len(V) < 65536 else np.uint32
-        out.append(dict(name=name, box=[round(float(v), 2) for v in (body[:, 0].min(), body[:, 0].max(), -body[:, 1].max(), -body[:, 1].min(), P[:, 2].max())],
+        out.append(dict(name=name, **(dict(pos=steps) if steps < POS else {}), box=[round(float(v), 2) for v in (body[:, 0].min(), body[:, 0].max(), -body[:, 1].max(), -body[:, 1].min(), P[:, 2].max())],
                         big=int(it == np.uint32), hi=[put(np.array(V, np.int16)), put(np.array(N, np.int8)), put(np.array(K, np.uint8)), put(np.array(X, it))],
                         lo=[put(np.array(L, np.int16)), put(np.array(LN, np.int8)), put(np.array(U, np.uint16)), put(np.array(LX, np.uint16))]))
         print(name, 'near', len(X) // 3, 'far', len(LX) // 3, 'texels/m %.1f' % dens, 'missed %.4f' % float(((a[..., 3] > 0) & (b[..., 1:3].sum(-1) + b[..., 0] + a[..., :3].sum(-1) <= 0)).mean()), flush=True)
