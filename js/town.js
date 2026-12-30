@@ -174,6 +174,8 @@
       m.count = L.length; m.visible = L.length > 0; if (!m.visible) return; const A = m.geometry.attributes, M = m.instanceMatrix, W = A.iWall.array, C = A.iAcc.array; L.forEach((e, i) => { e.M.toArray(M.array, i * 16); W[i * 4] = e.wall.r; W[i * 4 + 1] = e.wall.g; W[i * 4 + 2] = e.wall.b; W[i * 4 + 3] = e.seed; C[i * 3] = e.accent.r; C[i * 3 + 1] = e.accent.g; C[i * 3 + 2] = e.accent.b; });
       [M, A.iWall, A.iAcc].forEach((a) => { a.clearUpdateRanges(); a.addUpdateRange(0, L.length * a.itemSize); a.needsUpdate = true; });
     }
+    // World._raze: the house gone from the mesh of its square
+    raze(b) { const e = b.copy, a = e.c.m.geometry.attributes.position; a.array.fill(0, e.at * 3, (e.at + e.n) * 3); a.addUpdateRange(e.at * 3, e.n * 3); a.needsUpdate = true; this.dirty = true; }
     // World._detach: the house as a mesh of its own, so that it can fall. Turned already, as the others are
     lift(b) {
       const e = b.copy, src = b.K.near, g = new T.BufferGeometry(), p = src.attributes.position.array.slice(), n0 = src.attributes.normal.array, n = new Float32Array(p.length);

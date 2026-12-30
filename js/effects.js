@@ -351,24 +351,24 @@
     }
 
     megaBlast(p, R, camPos) {
-      const y = Math.max(p.y, 30), f = this.fire, mu = this.mush, rnd = Math.random;
+      const y = Math.max(p.y, 30), f = this.fire, mu = this.mush, rnd = Math.random, s = R / 1500, v = Math.pow(s, 0.7); // s: size against the B61
       const ball = new T.Mesh(this.ballGeo, this._ballMat());
-      ball.position.set(p.x, y, p.z); this.scene.add(ball); this.balls.push({ m: ball, t: 0, R: R * 0.24 });
-      this.ring(p, R * 4, 450, 0xffffff, 0.5); this.ring({ x: p.x, y: 3, z: p.z }, R * 1.8, 160, 0xcbb89a, 0.6);
+      ball.position.set(p.x, y, p.z); this.scene.add(ball); this.balls.push({ m: ball, t: 0, R: R * 0.24, dur: s > 1 ? 9 * Math.sqrt(s) : 0, rise: 28 * v, grow: 1.5 * Math.sqrt(s) });
+      this.ring(p, R * 4, 450, 0xffffff, 0.5); this.ring({ x: p.x, y: 3, z: p.z }, R * 1.8, 160 * v, 0xcbb89a, 0.6);
       for (let i = 0; i < 150; i++) { // base surge: dust rolling outward along the ground, stays for minutes
-        const a = rnd() * 6.283, sp = 40 + rnd() * 230, g = 0.5 + rnd() * 0.14;
-        mu.spawn(p.x, 8 + rnd() * 30, p.z, Math.cos(a) * sp, 2 + rnd() * 8, Math.sin(a) * sp, 70 + rnd() * 60, 120, 480, g, g * 0.93, g * 0.84, 0.6, 0.3, 0);
+        const a = rnd() * 6.283, sp = (40 + rnd() * 230) * s, g = 0.5 + rnd() * 0.14;
+        mu.spawn(p.x, (8 + rnd() * 30) * s, p.z, Math.cos(a) * sp, (2 + rnd() * 8) * v, Math.sin(a) * sp, 70 + rnd() * 60, 120 * s, 480 * s, g, g * 0.93, g * 0.84, 0.6, 0.3, 0);
       }
       for (let i = 0; i < 90; i++) {
-        const a = rnd() * 6.283, e = rnd() * 1.5, sp = 60 + rnd() * 120;
-        f.spawn(p.x, y, p.z, Math.cos(a) * Math.cos(e) * sp, Math.sin(e) * sp, Math.sin(a) * Math.cos(e) * sp, 3 + rnd() * 4, 120, 420, 1, 0.75, 0.4, 0.9, 0.7, -6);
+        const a = rnd() * 6.283, e = rnd() * 1.5, sp = (60 + rnd() * 120) * s;
+        f.spawn(p.x, y, p.z, Math.cos(a) * Math.cos(e) * sp, Math.sin(e) * sp, Math.sin(a) * Math.cos(e) * sp, (3 + rnd() * 4) * Math.sqrt(s), 120 * s, 420 * s, 1, 0.75, 0.4, 0.9, 0.7, -6);
       }
-      this.addEmitter({ x: p.x, y: 10, z: p.z, size: 150, life: 300, mush: 1, R });
-      this.decal(p, R * 0.5);
-      this.light(p, 4e7, 6);
+      this.addEmitter({ x: p.x, y: 10, z: p.z, size: 150, life: 300, mush: 1, R, y0: p.y > 300 ? p.y : 0 });
+      this.decal(p, Math.min(R * 0.5, 1300));
+      this.light(p, 4e7 * s * s, 6 * Math.sqrt(s));
       const d = camPos ? camPos.distanceTo(p) : 5000;
-      this.flash = Math.max(this.flash, clamp(4000 / (d + 500), 0.25, 1) * 1.4);
-      this.pendingShake = { t: d / 450, a: clamp(9000 / (d + 500), 0.3, 2.5) };
+      this.flash = Math.max(this.flash, clamp(4000 * s / (d + 500), 0.25, 1) * 1.4);
+      this.pendingShake = { t: d / 450, a: clamp(9000 * s / (d + 500), 0.3, 2.5) };
     }
 
     // An aircraft flying into a building. Unlike a bomb this is a fuel fire with momentum: the fireball bursts back out
@@ -462,22 +462,22 @@
         if (e.t > e.life) { this.emitters.splice(i, 1); continue; }
         const fade = 1 - e.t / e.life;
         if (e.mush) { // mushroom cloud: stem, rolling cap and collar, sustained for minutes
-          const mu = this.mush, topY = e.R * 2.1, capY = Math.min(e.t * 70, topY), grown = capY / topY, late = e.t > e.life - 60 ? Math.max(0, (e.life - e.t) / 60) : 1;
+          const mu = this.mush, s = e.R / 1500, v = Math.pow(s, 0.65), big = s > 1.2, wide = big ? 1.55 : 1, topY = e.R * (big ? 1.75 : 2.1), up = big && e.t < topY / (70 * v) ? 62 * v : 0, capY = Math.min((e.y0 || 0) + e.t * 70 * v, topY), grown = capY / topY, late = e.t > e.life - 60 ? Math.max(0, (e.life - e.t) / 60) : 1;
           e.acc += dt * (e.t < 45 ? 26 : 13) * late;
           while (e.acc > 1) {
             e.acc--;
             const a = Math.random() * 6.283, g = 0.3 + Math.random() * 0.16, pick = Math.random();
             if (pick < 0.34) { // stem
-              const rr = 60 + Math.random() * 90, yy = Math.random() * capY;
-              mu.spawn(e.x + Math.cos(a) * rr, yy, e.z + Math.sin(a) * rr, Math.cos(a) * 3 + w.x * 0.15, 16 + Math.random() * 10, Math.sin(a) * 3 + w.z * 0.15, 34 + Math.random() * 14, 170, 330, g, g * 0.93, g * 0.86, 0.85, 0.12, 0);
+              const rr = (60 + Math.random() * 90) * s, yy = Math.random() * capY;
+              mu.spawn(e.x + Math.cos(a) * rr, yy, e.z + Math.sin(a) * rr, Math.cos(a) * 3 + w.x * 0.15, (16 + Math.random() * 10) * v, Math.sin(a) * 3 + w.z * 0.15, 34 + Math.random() * 14, 170 * s, 330 * s, g, g * 0.93, g * 0.86, 0.85, 0.12, 0);
             } else if (pick < 0.86) { // cap
-              const rr = Math.sqrt(Math.random()) * e.R * (0.18 + 0.3 * grown), lift = (1 - rr / (e.R * 0.5)) * 220 * grown, br = g + 0.3;
-              mu.spawn(e.x + Math.cos(a) * rr, capY + lift + (Math.random() - 0.5) * 140, e.z + Math.sin(a) * rr, Math.cos(a) * 16 + w.x * 0.15, 5 + Math.random() * 6, Math.sin(a) * 16 + w.z * 0.15, 42 + Math.random() * 18, 300, 640, br, br * 0.95, br * 0.88, 0.9, 0.14, 0);
+              const rr = Math.sqrt(Math.random()) * e.R * (0.18 + 0.3 * grown) * wide, lift = (1 - rr / (e.R * 0.5 * wide)) * 220 * s * grown, br = g + 0.3;
+              mu.spawn(e.x + Math.cos(a) * rr, capY + lift + (Math.random() - 0.5) * 140 * s, e.z + Math.sin(a) * rr, Math.cos(a) * 16 * v + w.x * 0.15, (5 + Math.random() * 6) * v + up, Math.sin(a) * 16 * v + w.z * 0.15, 42 + Math.random() * 18, 300 * s, 640 * s, br, br * 0.95, br * 0.88, 0.9, 0.14, 0);
             } else { // collar under the cap
-              const rr = e.R * (0.22 + 0.12 * Math.random()) * grown;
-              mu.spawn(e.x + Math.cos(a) * rr, capY * 0.72 + (Math.random() - 0.5) * 80, e.z + Math.sin(a) * rr, Math.cos(a) * 10, -3, Math.sin(a) * 10, 30 + Math.random() * 12, 200, 420, g + 0.18, g + 0.14, g + 0.08, 0.7, 0.15, 0);
+              const rr = e.R * (0.22 + 0.12 * Math.random()) * grown * wide;
+              mu.spawn(e.x + Math.cos(a) * rr, capY * 0.72 + (Math.random() - 0.5) * 80 * s, e.z + Math.sin(a) * rr, Math.cos(a) * 10 * v, -3, Math.sin(a) * 10 * v, 30 + Math.random() * 12, 200 * s, 420 * s, g + 0.18, g + 0.14, g + 0.08, 0.7, 0.15, 0);
             }
-            if (e.t < 14 && Math.random() < 0.5) this.fire.spawn(e.x + Math.cos(a) * 70, capY * (0.5 + Math.random() * 0.5), e.z + Math.sin(a) * 70, 0, 55, 0, 2.8, 170, 340, 1, 0.55, 0.2, 0.7 * (1 - e.t / 14), 0.3, 0);
+            if (e.t < 14 && Math.random() < 0.5) this.fire.spawn(e.x + Math.cos(a) * 70 * s, capY * (0.5 + Math.random() * 0.5), e.z + Math.sin(a) * 70 * s, 0, 55 * v, 0, 2.8, 170 * s, 340 * s, 1, 0.55, 0.2, 0.7 * (1 - e.t / 14), 0.3, 0);
           }
           continue;
         }

@@ -251,7 +251,7 @@
     g.ammo = s.weapons.map((w) => ({ def: G.WEAPONS[w.type], count: w.count, max: w.count })); g.weaponIdx = 0; g.flares = s.flares;
     g.state = 'fly'; g.warmView = true; g.time = 0; g.sortie = 0; g.hasFlown = !!air; g.view = 0; g.camYaw = 0; g.camPitch = 0; g.zoom = 1; g.dropT = 0; g.flareT = 0; g.passT = 0; g.deadT = 0;
     g.gearPrev = g.flight.gear; g.flapPrev = g.flight.flaps; g.flapSet = g.flight.flapsTarget; g.hotBrakes = false; g.flapOverMsg = false; g.gearMove = g.flapMove = false; g.bump = 0; g.buffet = 0; g.headY = 0; g.gearWarn = false;
-    g.deadCam = null; g.deadPart = null; G.fx.wreck.clear(); g.hasFlownMission = false; $('btnAgain').textContent = 'Fly again'; g.helpHidden = false; g.camFwd = new V3(0, 0, -1); g.model.visible = true; g.shock = null; g.samGrace = 25;
+    g.deadCam = null; g.deadPart = null; G.fx.wreck.clear(); g.hasFlownMission = false; $('btnAgain').textContent = 'Fly again'; g.helpHidden = false; g.camFwd = new V3(0, 0, -1); g.model.visible = true; g.shocks = []; g.samGrace = 25;
     g.missiles.forEach((m) => scene.remove(m.mesh)); g.missiles.length = 0;
     clearMission(); g.diff = diffFor(curLevel()); g.flakT = 3; g.flakBursts = [];
     $('hangar').classList.add('hidden'); $('summary').classList.add('hidden'); $('pause').classList.add('hidden'); $('flightUI').classList.remove('hidden');
@@ -455,19 +455,25 @@
     const w = g.currentWeapon(), f = g.flight; if (!w || w.count <= 0 || f.onGround) return;
     w.count--; g.dropT = w.def.nuke ? 1.2 : 0.16;
     const mesh = G.buildBomb(w.def); scene.add(mesh);
-    const side = (w.count % 2 ? 1 : -1) * Math.min(g.spec.span * 0.12, 2.5);
-    const pos = new V3(side, -1.4, 0).applyQuaternion(f.q).add(f.pos);
+    const side = w.def.r > 0.5 ? 0 : (w.count % 2 ? 1 : -1) * Math.min(g.spec.span * 0.12, 2.5); // the widest ones hang under the middle
+    const pos = new V3(side, -1.4 - (w.def.r > 0.5 ? w.def.r : 0), 0).applyQuaternion(f.q).add(f.pos);
     const vel = f.vel.clone().addScaledVector(_up.set(0, 1, 0).applyQuaternion(f.q), -4);
     g.bombs.push({ mesh, pos, vel, def: w.def, t: 0 }); G.audio.release(); G.Story.onEvent({ type: 'bomb' });
-    if (w.def.nuke) msg('Special weapon released — turn away and climb', 'bad');
+    if (w.def.chute) { // how long there is to get away, and whether that is enough at this speed
+      w.count++; predictImpact(); w.count--; const t = g.impactT || 0, R = w.def.radius, near = _a.copy(f.pos).addScaledVector(f.vel, t).distanceTo(g.impact) < R * 1.45;
+      msg(w.def.name + (near ? ' released too low! Full power, get away' : ' released — turn away at full power'), 'bad'); msg('Detonation in about ' + Math.round(t) + ' seconds', '');
+    } else if (w.def.nuke) msg('Special weapon released — turn away and climb', 'bad');
   }
   function detonate(b, p) {
     const d = camera.position.distanceTo(p), pd = g.flight.pos.distanceTo(p), R = b.def.radius;
     let res;
     if (b.def.nuke) {
-      G.fx.megaBlast(p, R, camera.position); G.audio.megaBlast(d);
-      res = g.world.blast(p, R, b.def.power, (dist) => dist / 450 + Math.random() * 0.8);
-      if (pd < R * 2.6) g.shock = { t: pd / 450, dmg: pd < R * 1.3 ? 200 : 70 };
+      G.fx.megaBlast(p, R, camera.position); G.audio.megaBlast(d, R / 1500);
+      res = g.world.wipe(p, R, b.def.power); if (pd < R * 2.6) g.shocks.push({ t: pd / 450, dmg: pd < R * 1.3 ? 200 : 70 });
+    } else if (b.def.pen) { // deep under the ground: earth thrown up, and whatever stands above loses its footing
+      G.fx.explosion(p, R, camera.position, {}); for (let i = 0; i < 3; i++) G.fx.dirt(p, _c.set(0, 0, 0), 16 + i * 9); G.audio.explosion(d, R / 40); G.fx.shake = Math.max(G.fx.shake, clamp(900 / (d + 300), 0, 1.5));
+      res = g.world.blast(p, R, b.def.power);
+      if (pd < R * 0.7 && g.state === 'fly') hurt(90 * (1 - pd / (R * 0.7)), 'Caught in your own blast');
     } else {
       const wl = g.world.wallAt(p); G.fx.explosion(p, R, camera.position, { n: wl }); G.audio.explosion(d, R / 50); if (wl || g.world.collide(p, R * 0.4)) G.audio.glass(d, R / 50);
       res = g.world.blast(p, R, b.def.power);
@@ -480,21 +486,31 @@
     if (res.penalty) earn(-res.penalty, 'You hit your own base');
     if (res.shield) msg('The ' + res.shield + ' cannot be destroyed', 'big');
     if (res.money) {
-      const mult = b.def.nuke ? 0.04 : Math.min(2.5, 1 + 0.06 * Math.max(0, res.destroyed - 1));
+      const mult = b.def.nuke ? b.def.pay || 0.04 : Math.min(2.5, 1 + 0.06 * Math.max(0, res.destroyed - 1));
       const txt = res.destroyed ? res.destroyed + (res.destroyed === 1 ? ' building' : ' buildings') + ' destroyed' + (mult > 1.01 ? '  ×' + mult.toFixed(2) + ' combo' : '') : res.damaged + ' damaged';
       earn(Math.round(res.money * mult * (b.ally ? 0.3 : 1) / 100) * 100, txt + (b.ally ? ' by your wingman' : ''));
       if (!b.ally && g.spec.flares && res.names.indexOf('SAM site') >= 0 && g.flares < g.spec.flares) { g.flares = g.spec.flares; msg('Flares refilled', ''); }
       res.names.slice(0, 3).forEach((n) => msg(n + ' destroyed', 'big'));
     } else if (!storyHit && !res.penalty && !res.shield && !(g.subs || []).some((s) => !s.alive && s.m.position.distanceTo(p) < Math.max(80, R))) msg('No effect on target', '');
   }
+  // air drag of a bomb t seconds after its release, per second. The parachute opens between the first and the third second and then holds it at def.chute m/s
+  const opened = (t) => G.smoothstep(1, 3.2, t), dragOf = (D, t, sp) => 0.00005 * sp + (D.chute ? opened(t) * 9.81 * sp / (D.chute * D.chute) : 0);
   function updateBombs(dt) {
     for (let i = g.bombs.length - 1; i >= 0; i--) {
-      const b = g.bombs[i]; b.t += dt;
-      const sp = b.vel.length(), k = b.ally ? 0 : 0.00005 * sp;
+      const b = g.bombs[i], D = b.def; b.t += dt;
+      if (b.fuse != null) { b.fuse -= dt; if (b.fuse <= 0) { g.bombs.splice(i, 1); detonate(b, b.pos); } continue; } // buried, about to go off
+      const sp = b.vel.length(), k = b.ally ? 0 : dragOf(D, b.t, sp);
       b.vel.x -= b.vel.x * k * dt; b.vel.y -= (9.81 + b.vel.y * k) * dt; b.vel.z -= b.vel.z * k * dt;
       b.pos.addScaledVector(b.vel, dt);
       b.mesh.position.copy(b.pos); _a.copy(b.pos).add(b.vel); b.mesh.lookAt(_a); b.mesh.rotateY(Math.PI);
+      const ch = b.mesh.userData.chute; if (ch) { const o = opened(b.t); ch.visible = o > 0; const w = (0.12 + 0.88 * o) * (1 + 0.03 * Math.sin(b.t * 5)); ch.scale.set(w, w, 0.35 + 0.65 * Math.min(1, o * 3)); }
       const gh = g.world.groundHeight(b.pos.x, b.pos.z);
+      if (D.burst) { const h = b.pos.y - Math.max(gh, G.SEA) - D.burst; if (h > 0) b.armed = true; else if (b.armed) { scene.remove(b.mesh); g.bombs.splice(i, 1); detonate(b, b.pos); continue; } }
+      if (D.pen) { // straight through roofs and floors, into the ground
+        if (!b.in && g.world.collide(b.pos, 0.5)) { b.in = true; G.fx.explosion(b.pos, 14, camera.position, {}); }
+        if (b.pos.y <= gh) { b.pos.y = gh; b.fuse = 0.45; scene.remove(b.mesh); G.fx.dirt(b.pos, _c.set(0, 0, 0), 5); G.audio.explosion(camera.position.distanceTo(b.pos), 0.3); }
+        continue;
+      }
       if (b.pos.y <= gh || (b.t > 0.5 && g.world.collide(b.pos, 1.5))) {
         if (b.pos.y < gh) b.pos.y = gh;
         scene.remove(b.mesh); g.bombs.splice(i, 1); detonate(b, b.pos);
@@ -503,10 +519,12 @@
   }
   function predictImpact() {
     const f = g.flight; if (f.onGround || !g.ammoCount()) { g.impact = null; return; }
-    const p = _a.copy(f.pos), v = _b.copy(f.vel).addScaledVector(_up.set(0, 1, 0).applyQuaternion(f.q), -4); p.y -= 1.4; let t = 0; const dt = 0.1; // the rack pushes the bomb down at 4 m/s, as in dropBomb
+    const p = _a.copy(f.pos), v = _b.copy(f.vel).addScaledVector(_up.set(0, 1, 0).applyQuaternion(f.q), -4); p.y -= 1.4; let t = 0, armed = false; const dt = 0.1, D = g.currentWeapon().def; // the rack pushes the bomb down at 4 m/s, as in dropBomb
     while (t < 80) {
-      const k = 0.00005 * v.length(); v.x -= v.x * k * dt; v.y -= (9.81 + v.y * k) * dt; v.z -= v.z * k * dt; p.addScaledVector(v, dt); p.y += 0.049; t += dt; // half a step of gravity: these steps are coarser than the bomb's own
-      if (p.y <= g.world.groundHeight(p.x, p.z)) break;
+      const k = dragOf(D, t, v.length()); v.x -= v.x * k * dt; v.y -= (9.81 + v.y * k) * dt; v.z -= v.z * k * dt; p.addScaledVector(v, dt); p.y += 0.049; t += dt; // half a step of gravity: these steps are coarser than the bomb's own
+      const gh = g.world.groundHeight(p.x, p.z); if (p.y <= gh) break;
+      if (D.burst) { if (p.y - Math.max(gh, G.SEA) > D.burst) armed = true; else if (armed) { p.y = gh; break; } }
+      if (D.chute && t > 4 && v.x * v.x + v.z * v.z < 64) { const s = D.chute / 9.81; p.x += v.x * s; p.z += v.z * s; const y = g.world.groundHeight(p.x, p.z), h = p.y - y; t += Math.max(0, h > (D.burst || 0) ? h - (D.burst || 0) : h) / D.chute; p.y = y; break; } // hanging from its parachute: straight down from here
     }
     if (!g.impact) g.impact = new V3(); g.impact.copy(p); g.impactT = t;
   }
@@ -1133,7 +1151,7 @@
         G.Space.after();
         if (f.fuel <= 0 && !g.fuelOut) { g.fuelOut = true; msg('Propellant exhausted', 'bad'); } if (f.fuel > 0.01) g.fuelOut = false;
       }
-      if (g.shock) { g.shock.t -= dt; if (g.shock.t <= 0) { const d = g.shock.dmg; g.shock = null; hurt(d, 'Destroyed by the blast wave'); f.vel.y += 12; } }
+      for (let i = g.shocks.length - 1; i >= 0; i--) { const q = g.shocks[i]; q.t -= dt; if (q.t <= 0) { g.shocks.splice(i, 1); hurt(q.dmg, 'Destroyed by the blast wave'); f.vel.y += 12; } }
       if (f.crashed) { finishSortie(f.crashReason); }
       else {
         g.dropT -= dt; g.flareT -= dt; g.passT -= dt;
@@ -1283,7 +1301,7 @@
     if (isAuto()) auto.lvl = autoStart();
     applyGfx();
     if (g.post && eff().post) renderer.setRenderTarget(g.post.rt); // shaders differ between the HDR frame and the screen
-    g.world.street = new G.Street(g.world); g.world.fittings = new G.Fittings(g.world); G.fx.warm(); // these used to be made at the first city and the first big blast, which froze the picture there
+    g.world.street = new G.Street(g.world); g.world.fittings = new G.Fittings(g.world); G.fx.warm(); { const b = G.buildBomb(G.WEAPONS.tsar), h = g.world._heapMesh(1), q = new T.Mesh(h.geometry, h.material); q.receiveShadow = true; b.visible = h.visible = q.visible = false; scene.add(b, q); } // these used to be made at the first city and the first big blast, which froze the picture there
     renderer.compile(scene, camera); renderer.setRenderTarget(null); // build every shader now, so none is compiled mid-flight (that is what causes first-look stutter)
     { // the shadow passes use small shaders of their own, one for plain and one for repeated shapes
       const b = new T.BoxGeometry(1, 1, 1), depth = (side) => new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, side });

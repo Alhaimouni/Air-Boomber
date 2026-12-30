@@ -211,10 +211,10 @@
       this._burst(t + 0.03, 0.4, 6500, vol, this.white, 1.2); this._burst(t + 0.1, 1.3, 5200, vol * 0.45, this.white, 2);
       for (let i = 0; i < 16; i++) { const d = 0.12 + Math.random() * Math.random() * 3.6, f = 2300 + Math.random() * 4200; this._tone(t + d, 0.05 + Math.random() * 0.12, f, f * 0.97, vol * 0.09 * (1 - d / 5), 'triangle'); }
     }
-    megaBlast(dist) {
+    megaBlast(dist, size) { // size: against the B61; a bigger bomb is louder far off and rumbles on for longer
       if (!this.ctx) return;
-      const t = this.ctx.currentTime + dist / 343, vol = clamp(30000 / (dist + 6000), 0.5, 2.5);
-      this._play(this.booms[2], t, vol, 0.5, 6000, 0.8); this._play(this.rec.thunder, t + 0.8, vol * 1.2, 0.42, 1200, 0.6); this._play(this.rec.thunder, t + 5, vol * 0.8, 0.36, 700, 0.6); this._burst(t, 14, 220, vol * 1.6); this._burst(t + 1.5, 22, 90, vol * 1.2); this._tone(t, 3, 60, 22, vol * 1.3);
+      const t = this.ctx.currentTime + dist / 343, z = Math.sqrt(size || 1), vol = clamp(30000 * z / (dist + 6000), 0.5, 2.5);
+      this._play(this.booms[2], t, vol, 0.5, 6000, 0.8); this._play(this.rec.thunder, t + 0.8, vol * 1.2, 0.42, 1200, 0.6); this._play(this.rec.thunder, t + 5, vol * 0.8, 0.36, 700, 0.6); this._burst(t, 14 * z, 220, vol * 1.6); this._burst(t + 1.5, 22 * z, 90, vol * 1.2); this._tone(t, 3, 60, 22, vol * 1.3);
     }
     beep(f, dur, gain, type) { if (this.ctx) this._tone(this.ctx.currentTime, dur || 0.08, f, f, gain || 0.15, type || 'square'); }
     cash() { if (!this.ctx) return; const t = this.ctx.currentTime; this._tone(t, 0.12, 1320, 1320, 0.12, 'triangle'); this._tone(t + 0.09, 0.3, 1760, 1760, 0.12, 'triangle'); }
