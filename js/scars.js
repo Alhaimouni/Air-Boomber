@@ -40,10 +40,12 @@
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); g.setAttribute('color', new T.Float32BufferAttribute(C, 3)); return g;
   }
   class Scars {
-    constructor(world) { this.w = world; this.hits = []; this.queue = []; this.marks = []; this.t = 0; this.fell = []; this.mat = null; this.ver = 0; }
+    constructor(world) { this.w = world; this.hits = []; this.queue = []; this.marks = []; this.t = 0; this.fell = []; this.ver = 0; this.mat = groundMat();
+      const m = this.log = new T.InstancedMesh(trunkGeo(), G.sunShadow(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })), 600); m.count = 0; m.visible = false; m.frustumCulled = false; m.matrixAutoUpdate = false; m.receiveShadow = true; world.scene.add(m);
+      const g = new T.BufferGeometry(); [['position', 3], ['normal', 3], ['dig', 4], ['soil', 2]].forEach((k) => g.setAttribute(k[0], new T.BufferAttribute(new Float32Array(9 * k[1]), k[1]))); const q = new T.Mesh(g, this.mat); q.receiveShadow = true; q.visible = false; world.scene.add(q); } // never seen: has the shader built before the first bomb falls
     // the cover for a hollow of radius rc at a place; rc 0.22 of the scorched patch
     mark(p, r) {
-      const w = this.w, rc = r / 4.5; if (!w || G.devGuard(p.x, p.z, r * 0.8) || w.rawHeight(p.x, p.z) < G.SEA + 0.4) return; if (!this.mat) this.mat = groundMat();
+      const w = this.w, rc = r / 4.5; if (!w || G.devGuard(p.x, p.z, r * 0.8) || w.rawHeight(p.x, p.z) < G.SEA + 0.4) return;
       const H = (x, z) => w.groundHeight(x, z), y0 = H(p.x, p.z), e = Math.max(rc, 6), gx = clamp((H(p.x + e, p.z) - H(p.x - e, p.z)) / (2 * e), -1, 1), gz = clamp((H(p.x, p.z + e) - H(p.x, p.z - e)) / (2 * e), -1, 1), pave = w.surfaceAt(p.x, p.z) === 'paved' ? 1 : 0, des = clamp(w.desertAt(p.x, p.z), 0, 1), sd = Math.random(), P = [0, 0.35, 0], I = [], up = 0.35;
       RING.forEach((k, j) => { for (let i = 0; i < SEG; i++) { const a = i / SEG * 6.2832, x = Math.cos(a) * k * rc, z = Math.sin(a) * k * rc, o = 1 + j * SEG; P.push(x, H(p.x + x, p.z + z) - y0 + up, z); const n = (i + 1) % SEG; if (!j) I.push(0, o + n, o + i); else I.push(o - SEG + i, o + n, o + i, o - SEG + i, o - SEG + n, o + n); } });
       const n = P.length / 3, g = new T.BufferGeometry(), dig = new Float32Array(n * 4), soil = new Float32Array(n * 2), N = new Float32Array(n * 3); for (let i = 0; i < n; i++) { dig.set([rc, gx, gz, sd], i * 4); soil.set([des, pave], i * 2); N[i * 3 + 1] = 1; }
@@ -68,19 +70,18 @@
     _trees(h) {
       const w = this.w, TR = w.trees, A = TR.data, L = [], n = A.length / 4, r2 = h.R * h.R; for (let i = 0; i < n; i++) { const s = A[i * 4 + 3]; if (s <= 0) continue; const dx = A[i * 4] - h.x, dz = A[i * 4 + 2] - h.z, d = dx * dx + dz * dz; if (d > r2 || G.devGuard(A[i * 4], A[i * 4 + 2], 0)) continue; if (d > r2 * 0.05) L.push([A[i * 4], A[i * 4 + 2], (s % 100) * (0.75 + 0.2 * Math.random()), Math.atan2(dx, dz) + (Math.random() - 0.5) * 0.7, h.t + Math.sqrt(d) / 340]); A[i * 4 + 3] = 0; }
       TR.tex.needsUpdate = true; const keep = L.length > 260 ? L.filter(() => Math.random() < 260 / L.length) : L; this.fell.push(...keep); if (this.fell.length > 600) this.fell.splice(0, this.fell.length - 600); this.lay = 1;
-      if (!this.log) { const m = this.log = new T.InstancedMesh(trunkGeo(), G.sunShadow(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })), 600); m.frustumCulled = false; m.matrixAutoUpdate = false; m.receiveShadow = true; w.scene.add(m); }
     }
     // no tree is planted again where one was blown down
     bare(x, z) { const H = this.hits; for (let i = 0; i < H.length; i++) { const dx = H[i].x - x, dz = H[i].z - z; if (dx * dx + dz * dz < H[i].R * H[i].R) return !G.devGuard(x, z, 0); } return false; }
     update(dt, cam) {
       const w = this.w, fx = G.fx; for (let i = this.queue.length - 1; i >= 0; i--) { const q = this.queue[i]; if ((q.t -= dt) > 0) continue; this.queue.splice(i, 1); const p = new T.Vector3(q.x, w.groundHeight(q.x, q.z) + 1, q.z);
         if (q.bang) { fx.fuelBlast(p, 0, 0, 0, 6, 0.42, true); G.audio.explosion(cam.distanceTo(p), 0.25); } fx.addEmitter({ x: q.x, y: p.y, z: q.z, size: 2.6, life: 45 + Math.random() * 40, fire: 30 + Math.random() * 25 }); }
-      if (this.lay && this.log) { // falling away from the blast
+      if (this.lay) { // falling away from the blast
         const M = new T.Matrix4(), Q = new T.Quaternion(), V = new T.Vector3(), X = new T.Vector3(1, 0, 0), S = new T.Vector3(), q2 = new T.Quaternion(); let busy = false;
         this.fell.forEach((f, i) => { const t = clamp((w.now - f[4]) / (0.5 + f[2] * 0.05), 0, 1), y = w.groundHeight(f[0], f[1]), e = 4, up = Math.atan2(w.groundHeight(f[0] + Math.sin(f[3]) * e, f[1] + Math.cos(f[3]) * e) - y, e); if (t < 1) busy = true; Q.setFromAxisAngle(UP, f[3]); q2.setFromAxisAngle(X, -(up + (Math.PI / 2 - up) * (1 - t * t))); Q.multiply(q2); M.compose(V.set(f[0], y, f[1]), Q, S.set(f[2], f[2], f[2])); this.log.setMatrixAt(i, M); });
         this.log.count = this.fell.length; this.log.instanceMatrix.needsUpdate = true; if (!busy) this.lay = 0; }
       if ((this.t -= dt) > 0) return; this.t = 0.5; const L = this.hits.map((h) => [Math.hypot(h.x - cam.x, h.z - cam.z) - h.R, h]).sort((a, b) => a[0] - b[0]).slice(0, NU); L.forEach((e, i) => U.uScar.value[i].set(e[1].x, e[1].z, e[1].R, 0)); U.uScarN.value = L.length;
-      this.marks.forEach((m) => { m.visible = m.position.distanceTo(cam) < m.userData.far; }); if (this.log) this.log.visible = this.fell.some((f) => Math.hypot(f[0] - cam.x, f[1] - cam.z) < 3000) && cam.y - w.groundHeight(cam.x, cam.z) < 2500;
+      this.marks.forEach((m) => { m.visible = m.position.distanceTo(cam) < m.userData.far; }); this.log.visible = this.fell.some((f) => Math.hypot(f[0] - cam.x, f[1] - cam.z) < 3000) && cam.y - w.groundHeight(cam.x, cam.z) < 2500;
     }
   }
   Scars.U = U; Scars.hash = hash; Scars.PARS = `uniform vec4 uScar[${NU}]; uniform int uScarN;\nbool scarred(vec2 p){ for (int i = 0; i < uScarN; i++) { vec2 d = p - uScar[i].xy; if (dot(d, d) < uScar[i].z * uScar[i].z) return true; } return false; }\n`;
