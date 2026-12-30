@@ -60,7 +60,7 @@
     mat.onBeforeCompile = function (sh, r) {
       if (prev) prev.call(this, sh, r);
       Object.assign(sh.uniforms, FAR);
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vFsw;').replace('#include <project_vertex>', '#include <project_vertex>\nvFsw = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vFsw;').replace('#include <project_vertex>', '#include <project_vertex>\nvec4 fswP = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\nfswP = instanceMatrix * fswP;\n#endif\nvFsw = (modelMatrix * fswP).xyz;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + FAR_PARS)
         .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n{ float fsh = sunFar(); reflectedLight.directDiffuse *= fsh; reflectedLight.directSpecular *= fsh; }');
     };

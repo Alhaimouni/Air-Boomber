@@ -70,8 +70,8 @@
   function move(x, z) {
     const w = g.world; _a.set(x, pos.y, z);
     for (let n = 0; n < 2; n++) w.forNear(_a.x, _a.z, 2, (b) => {
-      if (!b.alive || (b.shield && b.name === G.DEVHOUSE.name) || pos.y > b.h - 0.3) return; const dx = _a.x - b.x, dz = _a.z - b.z, ex = b.hw + R - Math.abs(dx), ez = b.hd + R - Math.abs(dz); if (ex <= 0 || ez <= 0) return;
-      if (ex < ez) _a.x = b.x + (dx < 0 ? -1 : 1) * (b.hw + R); else _a.z = b.z + (dz < 0 ? -1 : 1) * (b.hd + R);
+      if (!b.alive || (b.shield && b.name === G.DEVHOUSE.name) || pos.y > b.h - 0.3) return; const l = G.inBox(b, _a.x, _a.z); let dx = l.x, dz = l.z; const ex = b.hw + R - Math.abs(dx), ez = b.hd + R - Math.abs(dz); if (ex <= 0 || ez <= 0) return;
+      if (ex < ez) dx = (dx < 0 ? -1 : 1) * (b.hw + R); else dz = (dz < 0 ? -1 : 1) * (b.hd + R); const o = G.outBox(b, dx, dz); _a.x = b.x + o.x; _a.z = b.z + o.z;
     });
     each((e) => { if (Math.abs(_a.x - e.x) > 60 || Math.abs(_a.z - e.z) > 60 || Math.abs(pos.y - e.y) > 4) return; const r = fuse(e.spec) + R, d = toBody(_a, e.x, e.z, e.yaw, e.spec); if (d < r && d > 1e-4) { _a.x = _b.x + (_a.x - _b.x) / d * r; _a.z = _b.z + (_a.z - _b.z) / d * r; } });
     if (house && Math.hypot(_a.x - G.DEVHOUSE.x, _a.z - G.DEVHOUSE.z) < 60) { const y = _a.y; house.local(_a, _l); house.push(_l, R); _a.copy(_l).applyMatrix4(house.root.matrixWorld); _a.y = y; }
@@ -174,7 +174,7 @@
       x.save(); x.beginPath(); x.arc(cx, cy, mr, 0, 6.283); x.clip(); x.fillStyle = '#33452c'; x.fillRect(cx - mr, cy - mr, mr * 2, mr * 2); x.translate(cx, cy); x.rotate(g.camYaw); const X = (v) => (v - pos.x) * q, Z = (v) => (v - pos.z) * q;
       x.fillStyle = '#6d747b'; w.paved.forEach((p) => { if (p[1] > pos.x - M * 1.5 && p[0] < pos.x + M * 1.5 && p[3] > pos.z - M * 1.5 && p[2] < pos.z + M * 1.5) x.fillRect(X(p[0]), Z(p[2]), (p[1] - p[0]) * q, (p[3] - p[2]) * q); });
       G.Car.map(x, X, Z, q, M);
-      x.fillStyle = '#c8b48c'; w.forNear(pos.x, pos.z, M * 1.1, (b) => { if (b.alive && !b.shield) x.fillRect(X(b.x - b.hw), Z(b.z - b.hd), b.hw * 2 * q, b.hd * 2 * q); });
+      x.fillStyle = '#c8b48c'; w.forNear(pos.x, pos.z, M * 1.1, (b) => { if (!b.alive || b.shield) return; x.save(); x.translate(X(b.x), Z(b.z)); x.rotate(b.rot || 0); x.fillRect(-b.hw * q, -b.hd * q, b.hw * 2 * q, b.hd * 2 * q); x.restore(); });
       each((e) => { if (Math.hypot(e.x - pos.x, e.z - pos.z) > M * 1.2) return; const r = clamp(e.spec.length * q * 0.5, 3.5, 12); x.save(); x.translate(X(e.x), Z(e.z)); x.rotate(-e.yaw); x.fillStyle = e.own ? GREEN : '#ffffff'; x.beginPath(); x.moveTo(0, -r); x.lineTo(r * 0.8, r * 0.6); x.lineTo(0, r * 0.25); x.lineTo(-r * 0.8, r * 0.6); x.fill(); x.restore(); });
       if (!G.Car.on) { const c = G.Car.pos; x.save(); x.translate(X(c.x), Z(c.z)); x.rotate(-G.Car.yaw); x.fillStyle = '#ffd24a'; x.fillRect(-3, -5, 6, 10); x.restore(); }
       { let hx = X(D.x), hz = Z(D.z); const d = Math.hypot(hx, hz); if (d < 3000 * q) { if (d > mr - 9) { hx *= (mr - 9) / d; hz *= (mr - 9) / d; } x.save(); x.translate(hx, hz); x.rotate(-g.camYaw); x.fillStyle = '#ff5a7a'; x.beginPath(); x.moveTo(0, 7); x.bezierCurveTo(-12, -3, -5, -11, 0, -4); x.bezierCurveTo(5, -11, 12, -3, 0, 7); x.fill(); x.restore(); } }

@@ -64,12 +64,6 @@
     return d / (cityS(c, Math.atan2(dz, dx)) * (0.93 + 0.14 * fbm(x / 520 + (c.seed || 5), z / 520, 2)));
   };
   // point on the outline in direction a, pushed out by `out` metres
-  // where a city's streets reach: beside any of its 170 m blocks. Highways stop here
-  G.cityPaved = function (c, x, z) {
-    const u = (x - c.x) / 170, v = (z - c.z) / 170, i = Math.floor(u), j = Math.floor(v);
-    for (let a = i; a < i + 2; a++) for (let b = j; b < j + 2; b++) if (Math.abs(u - a) < 0.59 && Math.abs(v - b) < 0.59 && G.cityDn(c, c.x + a * 170, c.z + b * 170) <= 0.98) return true;
-    return false;
-  };
   G.cityEdge = function (c, a, out) {
     const s = cityS(c, a), rx = (c.rx || c.r) * s + (out || 0), rz = (c.rz || c.r) * s + (out || 0);
     return [c.x + Math.cos(a) * rx, c.z + Math.sin(a) * rz];
@@ -132,10 +126,16 @@
   const C = (hex) => colCache[hex] || (colCache[hex] = new T.Color(hex));
   G.C = C;
   const F0 = [1, 1, 0, 0];
+  // Buildings stand at the angle of their street: b.rot, with its cosine and sine in b.rc and b.rs. inBox gives a place as seen from the middle of the building
+  // along its own walls, outBox turns such a direction back. ex and ez are half the size of the upright box round it
+  const IN = { x: 0, z: 0 };
+  const inBox = G.inBox = (b, x, z) => { const dx = x - b.x, dz = z - b.z; if (b.rot) { IN.x = dx * b.rc + dz * b.rs; IN.z = dz * b.rc - dx * b.rs; } else { IN.x = dx; IN.z = dz; } return IN; };
+  const outBox = G.outBox = (b, x, z) => { if (b.rot) { IN.x = x * b.rc - z * b.rs; IN.z = x * b.rs + z * b.rc; } else { IN.x = x; IN.z = z; } return IN; };
+  const gap = (b, x, z) => { const q = inBox(b, x, z); IN.x = Math.max(Math.abs(q.x) - b.hw, 0); IN.z = Math.max(Math.abs(q.z) - b.hd, 0); return IN; };
   class GB {
-    constructor() { this.p = []; this.n = []; this.c = []; this.u = []; this.f = []; this.F = { p: [], n: [], c: [], u: [], f: [] }; this.M = { p: [], n: [], c: [], u: [], f: [] }; this._t = this; this.fine = 0; this.minx = 1e9; this.maxx = -1e9; this.minz = 1e9; this.maxz = -1e9; this.maxy = 0; this.ox = 0; this.oz = 0; } // F: small parts, drawn only up close; M: medium parts, dropped at long range
+    constructor() { this.p = []; this.n = []; this.c = []; this.u = []; this.f = []; this.F = { p: [], n: [], c: [], u: [], f: [] }; this.M = { p: [], n: [], c: [], u: [], f: [] }; this._t = this; this.fine = 0; this.minx = 1e9; this.maxx = -1e9; this.minz = 1e9; this.maxz = -1e9; this.maxy = 0; this.ox = 0; this.oz = 0; this.or = 0; this.N = []; this.W = []; } // F: small parts, drawn only up close; M: medium parts, dropped at long range
     _v(v, nx, ny, nz, col, uu, vv, fac) {
-      const px = v[0] + this.ox, pz = v[2] + this.oz;
+      let px = v[0], pz = v[2]; if (this.or) { const c = Math.cos(this.or), s = Math.sin(this.or), x = px, n = nx; px = x * c - pz * s; pz = x * s + pz * c; nx = n * c - nz * s; nz = n * s + nz * c; } px += this.ox; pz += this.oz;
       const t = this._t; t.p.push(px, v[1], pz); t.n.push(nx, ny, nz); t.c.push(col.r, col.g, col.b); t.u.push(uu, vv);
       t.f.push(fac[0], fac[1], fac[2], fac[3]);
       if (px < this.minx) this.minx = px; if (px > this.maxx) this.maxx = px;
@@ -168,6 +168,7 @@
       if (A > 0) P = P.slice().reverse();
       const n = P.length, top = o.top === undefined ? 1 : o.top, tw = o.twist || 0, segs = o.segs || (tw ? 20 : 1);
       let bx0 = 1e9, bx1 = -1e9, bz0 = 1e9, bz1 = -1e9; for (let i = 0; i < n; i++) { const q = P[i]; if (q[0] < bx0) bx0 = q[0]; if (q[0] > bx1) bx1 = q[0]; if (q[1] < bz0) bz0 = q[1]; if (q[1] > bz1) bz1 = q[1]; }
+      if (this.N) this._note(P, y0, y1, col, fac, top, tw, o);
       const keep = this._t, tier = this._tier(bx1 - bx0, Math.abs(y1 - y0), bz1 - bz0); if (tier && keep === this) this._t = tier === 1 ? this.F : this.M;
       let cx = o.cx, cz = o.cz;
       if (cx === undefined) { cx = 0; cz = 0; P.forEach((p) => { cx += p[0] / n; cz += p[1] / n; }); }
@@ -192,6 +193,15 @@
       this._t = keep;
       return this;
     }
+    // for js/fittings.js: where the flat roofs and the walls with windows are
+    _note(P, y0, y1, col, fac, top, tw, o) {
+      const c = Math.cos(this.or), s = Math.sin(this.or), n = P.length, Q = P.map((p) => [p[0] * c - p[1] * s + this.ox, p[0] * s + p[1] * c + this.oz]); let x = 0, z = 0; Q.forEach((p) => { x += p[0] / n; z += p[1] / n; });
+      let w, d, r = 0, round = false; if (n === 4) { w = Math.hypot(Q[1][0] - Q[0][0], Q[1][1] - Q[0][1]); d = Math.hypot(Q[2][0] - Q[1][0], Q[2][1] - Q[1][1]); r = Math.atan2(Q[1][1] - Q[0][1], Q[1][0] - Q[0][0]); }
+      else { let lo = 1e9, hi = 0; Q.forEach((p) => { const e = Math.hypot(p[0] - x, p[1] - z); lo = Math.min(lo, e); hi = Math.max(hi, e); }); w = d = lo * 2; round = lo > hi * 0.62; if (!round) w = d = hi * 2; }
+      this.N.push({ x, z, r, w, d, round, box: n === 4, flat: (n === 4 || round) && top === 1 && !tw && o.cap !== false, y0, y1, wall: col.getHex() });
+      if (fac && fac[2] >= 1 && fac[2] < 1.5 && top === 1 && !tw && y1 - y0 > 6) this.W.push({ P: Q, y0, y1, f: fac, c: col.getHex() });
+    }
+    _cover(x, z, w, d, y0, y1) { const c = Math.cos(this.or), s = Math.sin(this.or); if (this.N) this.N.push({ x: x * c - z * s + this.ox, z: x * s + z * c + this.oz, r: this.or, w, d, flat: false, y0, y1 }); }
     // Sort a part by size: 1 = small (could not cover a pixel from a few kilometres away), 2 = medium (the same from
     // ten), 0 = the bulk. Each tier is drawn only out to the range where it still shows (see World.update).
     _tier(a, b, c) { if (this.fine) return 1; const mx = Math.max(a, b, c), mid = a + b + c - mx - Math.min(a, b, c); return mid < 2.3 && mid * mx < 13 ? 1 : mid < 6.5 && mx < 14 ? 2 : 0; }
@@ -210,7 +220,7 @@
     static rect(x, z, w, d) { return [[x - w / 2, z - d / 2], [x + w / 2, z - d / 2], [x + w / 2, z + d / 2], [x - w / 2, z + d / 2]]; }
     // gable roof over rectangle; ridge along X if alongX
     gable(x, y, z, w, d, h, col, alongX, wallCol) {
-      const x0 = x - w / 2, x1 = x + w / 2, z0 = z - d / 2, z1 = z + d / 2, wc = wallCol || col;
+      this._cover(x, z, w, d, y, y + h); const x0 = x - w / 2, x1 = x + w / 2, z0 = z - d / 2, z1 = z + d / 2, wc = wallCol || col;
       if (alongX) {
         this.quad([x0, y, z1], [x1, y, z1], [x1, y + h, z], [x0, y + h, z], col);
         this.quad([x1, y, z0], [x0, y, z0], [x0, y + h, z], [x1, y + h, z], col);
@@ -224,7 +234,7 @@
     }
     // roof slanting along x from yA (x0) to yB (x1), closed sides
     wedge(x0, x1, z0, z1, y0, yA, yB, col, fac, roofCol) {
-      this.quad([x0, yA, z1], [x1, yB, z1], [x1, yB, z0], [x0, yA, z0], roofCol || col);
+      this._cover((x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0, Math.min(yA, yB), Math.max(yA, yB) + 2); this.quad([x0, yA, z1], [x1, yB, z1], [x1, yB, z0], [x0, yA, z0], roofCol || col);
       this.quad([x0, y0, z1], [x1, y0, z1], [x1, yB, z1], [x0, yA, z1], col, fac, 0, x1 - x0, y0, yB);
       this.quad([x1, y0, z0], [x0, y0, z0], [x0, yA, z0], [x1, yB, z0], col, fac, 0, x1 - x0, y0, yA);
       this.quad([x1, y0, z1], [x1, y0, z0], [x1, yB, z0], [x1, yB, z1], col, fac, 0, z1 - z0, y0, yB);
@@ -237,6 +247,7 @@
       const g = geom.index ? (geom.userData.flat || (geom.userData.flat = geom.toNonIndexed())) : geom;
       if (!g.boundingBox) g.computeBoundingBox(); const bb = g.boundingBox, keep = this._t;
       const tier = this._tier((bb.max.x - bb.min.x) * Math.abs(sx), (bb.max.y - bb.min.y) * Math.abs(sy), (bb.max.z - bb.min.z) * Math.abs(sz)); if (tier && keep === this) this._t = tier === 1 ? this.F : this.M;
+      { const e = Math.max(Math.abs(sx) * (bb.max.x - bb.min.x), Math.abs(sz) * (bb.max.z - bb.min.z)), f = Math.max(Math.abs(sx), Math.abs(sy), Math.abs(sz)); this._cover(x, z, e, e, y - f, y + f); }
       const m = new T.Matrix4().compose(new T.Vector3(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(rx || 0, ry || 0, rz || 0)), new T.Vector3(sx, sy, sz));
       const nm = new T.Matrix3().getNormalMatrix(m);
       const pos = g.attributes.position, nor = g.attributes.normal, v = new T.Vector3(), nn = new T.Vector3();
@@ -289,6 +300,8 @@
         float fnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(fhash(i), fhash(i+vec2(1,0)), f.x), mix(fhash(i+vec2(0,1)), fhash(i+vec2(1,1)), f.x), f.y); }
         float aab(float x, float a, float b, float w){ w = max(w, 1e-4); return clamp((x - a) / w + 0.5, 0.0, 1.0) * clamp((b - x) / w + 0.5, 0.0, 1.0); }
         ${CARS}
+        ${G.STREET.HASH}
+        ${G.FIT.RULES}
         // look through the window into a box-shaped room: p = place on the pane, d = view ray in room units
         ${G.Sky.POOL} vec3 gWin = vec3(0.0);
         vec3 room(vec2 p, vec3 d, float h, float far){
@@ -315,6 +328,22 @@
             else if (curtain) { wm = aab(f.x,0.025,0.975,fw.x)*aab(f.y,0.025,0.98,fw.y); avg = 0.9; }
             else if (st < 3.5) { wm = aab(f.y,0.3,0.82,fw.y)*aab(f.x,0.02,0.98,fw.x); avg = 0.5; wf.y = (f.y - 0.3) / 0.52; }
             else { wm = aab(f.x,0.28,0.72,fw.x)*smoothstep(0.0,0.05,f.y); avg = 0.42; wf = vec2((f.x - 0.28) / 0.44, f.y); }
+            // no two fronts alike: offices with stone piers, bands of cladding or deep frames; houses with sills, ledges, balconies and units on the wall
+            float sd = floor(vFacade.w + 0.5), kindH = fract(sd * 0.6180340), clad = 0.0, ledge = 0.0, balc = 0.0, shade = 0.0, box = 0.0, bars = 0.0; vec3 cladC = kindH < 0.3 ? vec3(0.46, 0.44, 0.40) : kindH < 0.55 ? vec3(0.30, 0.31, 0.32) : kindH < 0.8 ? vec3(0.60, 0.59, 0.56) : vec3(0.23, 0.17, 0.13);
+            float fine = 1.0 - smoothstep(0.35, 1.0, max(fw.x, fw.y));
+            if (curtain && st < 1.99 + 0.3) { float style = fract(sd * 0.7548777), e; float mech = step(0.5, id.y) * (1.0 - step(0.5, mod(id.y + sd, 15.0)));
+              if (style < 0.24) { float n = 2.0 + mod(sd, 3.0), px = fract(cell.x / n) * n; e = 1.0 - aab(px, 0.55, n + 1.0, fw.x); clad = mix(0.55 / n, e, 1.0 - smoothstep(0.5, 1.5, fw.x)); }         // piers running up the whole front
+              else if (style < 0.46) { e = 1.0 - aab(f.y, 0.40, 2.0, fw.y); clad = mix(0.40, e, 1.0 - smoothstep(0.35, 1.0, fw.y)); }                                              // bands
+              else if (style < 0.66) { e = 1.0 - aab(f.x, 0.17, 0.83, fw.x) * aab(f.y, 0.24, 0.90, fw.y); clad = mix(0.56, e, fine); }                                                  // a deep frame round every window
+              else if (style < 0.8) { e = 1.0 - aab(fract(cell.x / 6.0) * 6.0, 1.0, 9.0, fw.x) * aab(fract(cell.y / 4.0) * 4.0, 0.42, 9.0, fw.y); clad = mix(0.25, e, 1.0 - smoothstep(0.6, 2.0, max(fw.x, fw.y))); } // a coarse grid over several floors
+              clad = max(clad, mech * step(15.0, id.y + sd)); wm *= 1.0 - clad; avg *= 1.0 - clad; }
+            else if (st < 1.5) { ivec2 ci = ivec2(id); int si = int(sd); float near2 = fine;
+              bars = aab(abs(wf.x - 0.5), -1.0, 0.035, fw.x / 0.56) + (kindH > 0.45 ? aab(abs(wf.y - 0.62), -1.0, 0.03, fw.y / 0.56) : 0.0);                                          // window bars
+              ledge = max(aab(f.y, 0.155, 0.22, fw.y) * aab(f.x, 0.17, 0.83, fw.x), kindH > 0.35 ? aab(f.x, 0.165, 0.835, fw.x) * aab(f.y, 0.155, 0.845, fw.y) - wm : 0.0) * fine;       // sill, and in some houses a frame of paler stone
+              if (kindH < 0.62) ledge = max(ledge, aab(f.y, -0.02, 0.055, fw.y) * (1.0 - smoothstep(0.4, 1.2, fw.y))); shade = aab(f.y, 0.11, 0.155, fw.y) * aab(f.x, 0.17, 0.83, fw.x) * 0.5 * fine;
+              if (dist < 2600.0) { float far3 = 1.0 - smoothstep(0.3, 0.8, max(fw.x, fw.y)); if (hasBalcony(ci, si)) { balc = aab(f.x, 0.03, 0.97, fw.x) * aab(f.y, -0.03, 0.3, fw.y) * far3; wm = max(wm, aab(f.x, 0.22, 0.78, fw.x) * aab(f.y, 0.0, 0.78, fw.y) * step(0.3, 1.0)); }
+                if (hasBalcony(ci + ivec2(0, 1), si)) shade = max(shade, aab(f.x, 0.03, 0.97, fw.x) * smoothstep(0.55, 1.0, f.y) * 0.55 * far3);
+                if (hasUnit(ci, si)) box = aab(f.x, 0.5, 0.82, fw.x) * aab(f.y, 0.04, 0.2, fw.y) * far3; wm *= 1.0 - max(balc, box); } }
             float hsh = fhash(id + vFacade.w), h2 = fhash(id.yx + vFacade.w * 1.7), h3 = fhash(floor(vec2(id.x * 0.5, id.y)) + vFacade.w);
             float lod = 1.0 - smoothstep(0.35, 1.0, max(fw.x, fw.y)); gLod = lod;
             float wmA = mix(avg, wm, lod);
@@ -323,6 +352,8 @@
               float wl = tint.r > tint.g * 1.9 ? 1.0 : tint.b < tint.r * 0.66 ? 3.0 : tint.r < 0.36 ? 2.0 : 0.0, wm2 = wl > 2.5 ? 3.4 : wl > 1.5 ? 4.6 : wl > 0.5 ? 1.7 : 3.1;
               vec4 w2 = phW(2.0, vFuv / vec2(17.0, 23.0) + vFacade.w * 0.13); w2.w *= 0.4; wall = phTint(wall, w2, (wl < 0.5 ? 0.3 : 0.5) * uPh); // rain streaks and stains over the whole front
               if (dist < 900.0) { float k = uPh * smoothstep(900.0, 300.0, dist); vec4 w1 = phW(wl, vFuv / wm2); float wk = wl < 0.5 ? 0.35 : 1.0; w1.w *= wk; wall = phTint(wall, w1, k * wk); gWb = w1.xy * 0.7 * k * wk; } }
+            wall = mix(wall, wall * 1.22 + 0.035, ledge); wall *= 1.0 - shade; wall = mix(wall, tint * 0.95 * (0.72 + 0.28 * smoothstep(0.02, 0.06, f.y)), balc); wall = mix(wall, vec3(0.5, 0.5, 0.48) * (0.7 + 0.3 * step(0.5, fract(f.x * 24.0))), box);
+            if (clad > 0.0) wall = mix(wall, mix(cladC, tint, 0.18) * (0.84 + 0.2 * big + 0.14 * (tex - 0.5)), clamp(clad / max(1.0 - wmA, 0.02), 0.0, 1.0));
             wall *= mix(0.62, 1.0, smoothstep(0.0, 9.0, vWo.y));                                   // ground-level grime and shade
             float span = curtain ? 1.0 - smoothstep(0.2 - fw.y * 0.5, 0.2 + fw.y * 0.5, f.y) : 0.0; span = mix(0.2, span, lod);            // the opaque band that hides each floor slab
             // which panes have gone, and which are only cracked
@@ -343,7 +374,7 @@
             vec3 g = mix(inside * mix(vec3(0.75), tint * 2.2, 0.7), tint * 0.3 + 0.01, span);
             vec3 refl = curtain ? mix(vec3(0.42), tint * 1.5, 0.6) * 0.95 + 0.06 : vec3(0.16, 0.18, 0.2);
             vec3 voidC = inside * 0.42 * (1.0 - 0.6 * soot); voidC = mix(voidC, vec3(0.2,0.195,0.185) * (0.7 + 0.5 * tex), step(f.y, 0.09) * lod * step(st, 3.5)); // floor slab showing in an empty frame
-            vec3 c = mix(wall, g, wmA); c = mix(c, voidC, wmA * open); c += vec3(0.55,0.62,0.64) * lines * wm;
+            g = mix(g, vec3(0.5, 0.49, 0.46), clamp(bars, 0.0, 1.0) * lod * 0.85); g *= 1.0 - shade * 0.8; vec3 c = mix(wall, g, wmA); c = mix(c, voidC, wmA * open); c += vec3(0.55,0.62,0.64) * lines * wm;
             vec3 shopGlow = vec3(0.0);
             float shopK = floor(st * 4.0 + 0.5) * 0.25; shopK -= floor(shopK); float shopS = floor(vFacade.w + 0.5);
             if (shopK > 0.2 && vWo.y < 4.6 && tl > 0.3) { // the ground floor of the bigger buildings: shop windows, doors and signs
@@ -361,7 +392,7 @@
             gWt = Tn; gWb *= 1.0 - wmA;
             gTilt = ((vec2(hsh, h2) - 0.5) * 0.011 + (wf - 0.5) * vec2(0.004, 0.006) + crack * (vec2(fhash(id + floor(wf * 3.0)), pr) - 0.5) * 0.16) * lod;
           } else if (st < -0.5) { // the ground of a city block: see kerbed() in city.js
-            float kind = floor(0.5 - st), hw = vFacade.w; vec2 q = vWo.xz - vFacade.xy, aq = abs(q), f2 = fwidth(q); float w = max(f2.x, f2.y), rim = hw - max(aq.x, aq.y), fine = clamp(1.3 - w, 0.0, 1.0), blk = fhash(floor(vFacade.xy / 10.0 + 0.5)); // rounded, because a value handed across a triangle is never quite constant
+            float kind = floor(0.5 - st), hw = vFacade.w; vec2 q = vFuv, aq = abs(q), f2 = fwidth(q); float w = max(f2.x, f2.y), rim = hw - max(aq.x, aq.y), fine = clamp(1.3 - w, 0.0, 1.0), blk = fhash(floor(vFacade.xy / 10.0 + 0.5)); // rounded, because a value handed across a triangle is never quite constant
 
             vec3 base = diffuseColor.rgb, pave = mix(vec3(0.27, 0.265, 0.25), base, 0.25), c = base; float alley = 0.0;
             vec2 fl = abs(fract(q / 2.0) - 0.5) * 2.0; float seam = clamp(aab(1.0 - fl.x, -0.05, 0.04, w) + aab(1.0 - fl.y, -0.05, 0.04, w), 0.0, 1.0);
@@ -385,7 +416,7 @@
               float pond = r1 - 14.0 - 5.0 * fnoise(q * 0.09 + blk * 20.0); c = mix(c, vec3(0.24, 0.21, 0.15), smoothstep(1.8, 0.8, pond)); c = mix(c, vec3(0.03, 0.075, 0.09), smoothstep(w * 0.5 + 0.2, -w * 0.5 - 0.2, pond)); }
             else { vec2 t6 = floor(q / 6.0); c = base * (0.82 + 0.13 * mod(t6.x + t6.y, 2.0) * fine + 0.2 * (big - 0.5)); c *= 1.0 - 0.16 * seam * fine; float ring = aab(abs(max(aq.x, aq.y) - hw + 14.0), -1.0, 1.2, w); c = mix(c, vec3(0.2, 0.17, 0.14), ring * 0.7); }
             if (uPh > 0.0 && dist < 3000.0) { float k = uPh * smoothstep(3000.0, 1200.0, dist); bool lawn = c.g > c.r * 1.04 && c.g > c.b * 1.3; if (lawn) { vec4 g1 = phG(2.0, vWo.xz / 31.0); g1.w *= 0.35; c = phTint(c, g1, k * 0.4); if (w < 0.6) { g1 = phG(2.0, vWo.zx / 6.3); g1.w *= 0.4; c = phTint(c, g1, k * (1.0 - w / 0.6) * 0.6); } } else { c = phTint(c, phW(2.0, vWo.xz / 19.0), k * 0.5); if (w < 0.25) c = phTint(c, phW(6.0, vWo.xz / 3.7), k * (1.0 - w * 4.0) * 0.7); } }
-            gPool = vec3(0.0); if (uWx[${G.WX.S0}].y > 0.0) { float al2 = aq.x > aq.y ? vWo.z - vFacade.y : vWo.x - vFacade.x; vec2 lp = vec2(rim + 1.5, mod(al2, 42.5) - 21.25); gPool = vec3(1.0, 0.62, 0.30) * mix(exp(-dot(lp, lp) / 110.0) * 2.2 + 0.05, 0.2, smoothstep(6.0, 34.0, w)) * uWx[${G.WX.S0}].y; }
+            gPool = vec3(0.0); if (uWx[${G.WX.S0}].y > 0.0) { float al2 = aq.x > aq.y ? q.y : q.x; vec2 lp = vec2(rim + 1.5, mod(al2, 42.5) - 21.25); gPool = vec3(1.0, 0.62, 0.30) * mix(exp(-dot(lp, lp) / 110.0) * 2.2 + 0.05, 0.2, smoothstep(6.0, 34.0, w)) * uWx[${G.WX.S0}].y; }
             float side = kind > 3.5 && kind < 4.5 ? 3.0 : 4.6; vec3 pv = pave * (0.86 + 0.2 * tex) * (1.0 - 0.2 * seam * fine); c = mix(c, pv, aab(rim, -1.0, side, w) * (1.0 - alley)); c = mix(c, vec3(0.38, 0.37, 0.35), aab(rim, -1.0, 0.35, w) * (1.0 - alley)); diffuseColor.rgb = c;
           } else { diffuseColor.rgb *= 0.86 + 0.16 * big + 0.16 * (tex - 0.5) * clamp(1.0 - dist / 900.0, 0.0, 1.0);
             if (uPh > 0.0 && dist < 5000.0) { vec3 rn = normalize((vec4(vNormal, 0.0) * viewMatrix).xyz); if (dot(rn, vWp - cameraPosition) > 0.0) rn = -rn; rn = normalize(floor(rn * 64.0 + 0.5)); /* in steps: far from the middle of the map the smallest wobble in it would scatter the picture */ float k = uPh * smoothstep(5000.0, 2500.0, dist), near = uPh * smoothstep(800.0, 250.0, dist);
@@ -426,30 +457,32 @@
   // the moving cars of one street, painted: a = metres from its middle, l = metres along it, ids = its number
   const TRAFFIC = () => G.STREET.HASH + `
     void traffic(inout vec3 c, float a, float l, vec2 id, bool ns, float w, float up, float nl){ float aa = abs(a); if (aa > 13.0) return; float dir = (a > 0.0 ? 1.0 : -1.0) * (ns ? -1.0 : 1.0);
-      ${G.STREET.MOVING} if (!runs) return; carLights(qm, w, nl, up); if (up <= 0.0) return; vec4 k = carTop(qm, hm, w); c = mix(c * (1.0 - 0.4 * up * aab(qm.x, -1.2, 1.2, 0.6) * aab(qm.y, -2.6, 2.6, 0.6)), k.rgb, k.a * up); }`;
+      ${G.STREET.MOVING} if (!runs || (ln > 0.5 && minor(int(ns ? id.x : id.y)))) return; carLights(qm, w, nl, up); if (up <= 0.0) return; vec4 k = carTop(qm, hm, w); c = mix(c * (1.0 - 0.4 * up * aab(qm.x, -1.2, 1.2, 0.6) * aab(qm.y, -2.6, 2.6, 0.6)), k.rgb, k.a * up); }`;
   const LIGHTS = `void carLights(vec2 q, float w, float nl, float up){ if (nl <= 0.0) return; gGlow += nl * (vec3(1.0, 0.9, 0.7) * (0.9 * up * aab(q.y, 2.0, 2.7, w) * aab(abs(q.x), 0.4, 1.0, w) + 0.10 * aab(abs(q.x), -1.0, 1.7, 1.5) * smoothstep(17.0, 3.0, q.y) * step(2.2, q.y)) + vec3(0.9, 0.03, 0.01) * up * aab(q.y, -2.6, -2.0, w) * aab(abs(q.x), 0.45, 1.0, w)); }\n`;
   // worn asphalt under foot: grain, patches where the road was dug up, cracks, all gone before they could shimmer
   const ASPHALT = `vec3 asphalt(vec3 c, vec2 p, float w){ if (uPh > 0.0) { float far = uPh * smoothstep(3.0, 1.0, w); if (far > 0.0) c = phTint(c, phW(5.0, p / 29.0), far * 0.9); if (w < 0.3) c = phTint(c, phW(6.0, p.yx / 5.0), uPh * (1.0 - w / 0.3) * 0.9); }
       float k = clamp(1.4 - w * 14.0, 0.0, 1.0); if (k <= 0.0) return c; float n = fnoise(p * 1.7), g = fnoise(p * 23.0 + n * 5.0) * 0.6 + fnoise(p.yx * 41.0 - n * 7.0) * 0.4, crack = abs(fnoise(p * 0.55 + n * 0.5) - 0.5);
       c *= 1.0 + ((g - 0.5) * 0.9 * clamp(1.0 - w * 30.0, 0.0, 1.0) + (n - 0.5) * 0.3 + (fnoise(p * 6.0) - 0.5) * 0.25) * k; c *= 1.0 - 0.3 * k * smoothstep(0.007, 0.002, crack) * smoothstep(0.55, 0.7, fnoise(p * 0.09)); return c; }\n`;
   G.streetMaterial = (hex) => paintGround(new T.MeshStandardMaterial({ color: hex, roughness: 0.93 }), 'street', LIGHTS + ASPHALT + TRAFFIC(), `
-      vec2 r = mod(p, 170.0) - 85.0, s = abs(r), id = floor(p / 170.0); float n1 = fnoise(p * 0.07), n2 = w < 1.0 ? fnoise(p * 0.9) : 0.5, nl = uWx[S0].y;
+      vec2 r = mod(p, 170.0) - 85.0, s = abs(r), id = floor(p / 170.0); float n1 = fnoise(p * 0.07), n2 = w < 1.0 ? fnoise(p * 0.9) : 0.5, nl = uWx[S0].y; bool mnx = minor(int(id.x)), mnz = minor(int(id.y)); vec3 verge = (diffuseColor.r > diffuseColor.b * 1.15 ? vec3(0.20, 0.175, 0.11) : vec3(0.095, 0.145, 0.05)) * (0.7 + 0.35 * n1 + 0.3 * n2); // dry in the desert cities
       c *= 0.82 + 0.3 * n1 + 0.16 * (n2 - 0.5) * clamp(1.0 - w, 0.0, 1.0); c = asphalt(c, p, w);
       bool ns = s.x < 17.2 && s.y >= 17.2, ew = s.y < 17.2 && s.x >= 17.2; float up = smoothstep(${(G.STREET.NEAR * 0.8).toFixed(1)}, ${(G.STREET.NEAR * 0.98).toFixed(1)}, dist) * step(w, 3.0); // nearer than that the cars are real (street.js)
       if (ns || ew) {
-        float a = ns ? r.x : r.y, l = ns ? p.y : p.x, dI = ns ? s.y : s.x, aa = abs(a), open = smoothstep(24.0, 25.0, dI); vec3 paint = vec3(0.55), yel = vec3(0.5, 0.34, 0.05); if (w < 0.23) { float worn = 1.0 - 0.55 * smoothstep(0.45, 0.8, fnoise(p * 2.3)) * clamp(1.4 - w * 6.0, 0.0, 1.0); paint = mix(c, paint, worn); yel = mix(c, yel, worn); }
-        c *= 1.0 - 0.13 * (aab(aa, 2.2, 4.4, 0.8) + aab(aa, 8.8, 11.0, 0.8));                                        // tyre-polished lanes
+        float a = ns ? r.x : r.y, l = ns ? p.y : p.x, dI = ns ? s.y : s.x, aa = abs(a), open = smoothstep(24.0, 25.0, dI); bool mn = ns ? mnx : mnz; float po = mn ? 9.1 : 14.95, kb = mn ? 10.5 : 15.9; vec3 paint = vec3(0.55), yel = vec3(0.5, 0.34, 0.05); if (w < 0.23) { float worn = 1.0 - 0.55 * smoothstep(0.45, 0.8, fnoise(p * 2.3)) * clamp(1.4 - w * 6.0, 0.0, 1.0); paint = mix(c, paint, worn); yel = mix(c, yel, worn); }
+        c *= 1.0 - 0.13 * (aab(aa, 2.2, 4.4, 0.8) + (mn ? 0.0 : aab(aa, 8.8, 11.0, 0.8)));                                        // tyre-polished lanes
         if (w < 0.4) { vec2 mh = vec2(aa - 9.9, mod(l + ihash(int(id.x), int(id.y), 3) * 60.0, 57.0) - 28.0); float mr = length(mh); c = mix(c, vec3(0.055, 0.05, 0.045) * (0.8 + 0.5 * step(0.5, fract(mh.y * 7.0))), aab(mr, -1.0, 0.36, w)); } // manholes
         float dug = ihash(int(floor(l / 23.0)), int(id.x) * 31 + int(id.y), a > 0.0 ? 1 : 2); if (dug > 0.8) c = mix(c, c * 0.72, aab(aa - 5.0 * dug, 0.0, 3.2, w) * aab(mod(l, 23.0), 3.0, 9.0 + 60.0 * (dug - 0.8), w));
         c = mix(c, yel, (aab(aa, 0.14, 0.3, w)) * open * 0.85);
-        c = mix(c, paint, aab(aa, 6.52, 6.68, w) * aab(fract(l / 9.0), 0.0, 0.4, w / 9.0) * open * 0.8);
-        c = mix(c, paint, aab(aa, 13.2, 13.34, w) * open * 0.6);
-        c = mix(c, paint, aab(dI, 18.6, 22.4, w) * mix(0.5, step(fract(a / 1.5), 0.5), clamp(1.6 - w * 2.0, 0.0, 1.0)) * step(aa, 15.5) * 0.72);  // crossings
-        c = mix(c, paint, aab(dI, 24.0, 24.5, w) * step(aa, 13.0) * step(0.0, a * (ns ? r.y : -r.x)) * 0.7);
-        c = mix(c, vec3(0.3, 0.29, 0.27) * (0.85 + 0.3 * n2), aab(aa, 16.6, 17.5, w) * 0.8); c *= 1.0 - 0.3 * aab(aa, 15.9, 16.6, 0.5);                                // gutter and kerb
-        if (up > 0.0 && aa > 13.0) { ${G.STREET.PARKED} if (there) { vec4 k = carTop(q, h, w); c = mix(c * (1.0 - 0.45 * up * aab(q.x, -1.3, 1.3, 0.6) * aab(q.y, -2.6, 2.6, 0.6)), k.rgb, k.a * up); } }
+        if (!mn) c = mix(c, paint, aab(aa, 6.52, 6.68, w) * aab(fract(l / 9.0), 0.0, 0.4, w / 9.0) * open * 0.8);
+        c = mix(c, paint, aab(aa, po - 1.75, po - 1.61, w) * open * (mn ? 0.35 : 0.6));
+        c = mix(c, paint, aab(dI, 18.6, 22.4, w) * mix(0.5, step(fract(a / 1.5), 0.5), clamp(1.6 - w * 2.0, 0.0, 1.0)) * step(aa, kb - 0.4) * 0.72);  // crossings
+        c = mix(c, paint, aab(dI, 24.0, 24.5, w) * step(aa, po - 1.95) * step(0.0, a * (ns ? r.y : -r.x)) * 0.7);
+        if (mn) { // side streets are narrower: a strip of grass and planting between the parked cars and the pavement
+          float gr = aab(aa, kb + 0.45, 99.0, w); vec3 g = mix(vec3(0.27, 0.265, 0.25) * (0.85 + 0.3 * n2), verge, step(0.22, fract(l / 21.25 + 0.1)) * step(dI, 80.0)); if (uPh > 0.0 && w < 1.5) { vec4 g1 = phG(2.0, p / 6.3); g1.w *= 0.4; g = phTint(g, g1, uPh * (1.0 - w / 1.5) * 0.7); } g = mix(vec3(0.33, 0.32, 0.3), g, gr); c = mix(c, g, aab(aa, kb, 99.0, w) * smoothstep(17.4, 17.8, dI)); c *= 1.0 - 0.3 * aab(aa, kb - 0.6, kb, 0.5); }
+        else { c = mix(c, vec3(0.3, 0.29, 0.27) * (0.85 + 0.3 * n2), aab(aa, 16.6, 17.5, w) * 0.8); c *= 1.0 - 0.3 * aab(aa, 15.9, 16.6, 0.5); }                                // gutter and kerb
+        if (up > 0.0 && aa > po - 1.95 && aa < po + 2.0) { ${G.STREET.PARKED} if (there) { vec4 k = carTop(q, h, w); c = mix(c * (1.0 - 0.45 * up * aab(q.x, -1.3, 1.3, 0.6) * aab(q.y, -2.6, 2.6, 0.6)), k.rgb, k.a * up); } }
         if (up + nl > 0.0) traffic(c, a, l, id, ns, w, up, nl); if (nl > 0.0) { vec2 lp = vec2(aa - 15.5, mod(l, 42.5) - 21.25); gPool = vec3(1.0, 0.62, 0.30) * mix(exp(-dot(lp, lp) / 170.0) * 2.0 + 0.18, 0.38, smoothstep(6.0, 34.0, w)) * nl; } else gPool = vec3(0.0);
-      } else { c *= 0.94; if (up + nl > 0.0) { traffic(c, r.x, p.y, id, true, w, up, nl); traffic(c, r.y, p.x, id, false, w, up, nl); } gPool = vec3(1.0, 0.62, 0.30) * 0.3 * nl; }`.replace(/S0/g, G.WX.S0));
+      } else { c *= 0.94; if (mnx && mnz) { vec2 cn = s - vec2(10.5); float k = step(0.0, min(cn.x, cn.y)); c = mix(c, vec3(0.27, 0.265, 0.25) * (0.85 + 0.3 * n2), k); } if (up + nl > 0.0) { traffic(c, r.x, p.y, id, true, w, up, nl); traffic(c, r.y, p.x, id, false, w, up, nl); } gPool = vec3(1.0, 0.62, 0.30) * 0.3 * nl; }`.replace(/S0/g, G.WX.S0), true);
   G.highwayMaterial = (tex) => paintGround(new T.MeshStandardMaterial({ map: tex, roughness: 0.9, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), 'highway', LIGHTS + ASPHALT + G.STREET.HASH, `
       vec2 rd = vec2((0.5 - vMapUv.x) * 26.0, vMapUv.y * 40.0), rw = fwidth(rd); w = max(rw.x, rw.y); float a = rd.x, aa = abs(a), r = rd.y; c *= 0.85 + 0.3 * fnoise(rd * vec2(0.5, 0.04)); c = asphalt(c, rd, w);
       if (aa < 12.0 && w < 3.0) { ${G.STREET.HIGHWAY} float up = smoothstep(${(G.STREET.NEAR * 0.8).toFixed(1)}, ${(G.STREET.NEAR * 0.98).toFixed(1)}, dist); if (runs) { carLights(qm, w, uWx[${G.WX.S0}].y, up); vec4 k = carTop(qm, hm, w); c = mix(c * (1.0 - 0.4 * up * aab(qm.x, -1.2, 1.2, 0.6) * aab(qm.y, -2.6, 2.6, 0.6)), k.rgb, k.a * up); } }`);
@@ -894,18 +927,19 @@
     addBuilding(gb, x, y, z, o) {
       o = o || {}; if (o.landmark || o.airport) gb.twoSided();
       const mesh = null, par = o.group || this.curGroup || this.scene; // drawn as part of a batch until it is hit (see _batch)
-      const hw = (gb.maxx - gb.minx) / 2, hd = (gb.maxz - gb.minz) / 2, cx = x + (gb.maxx + gb.minx) / 2, cz = z + (gb.maxz + gb.minz) / 2;
+      const hw = (gb.maxx - gb.minx) / 2, hd = (gb.maxz - gb.minz) / 2, rot = o.rot || 0, rc = Math.cos(rot), rs = Math.sin(rot), mx = (gb.maxx + gb.minx) / 2, mz = (gb.maxz + gb.minz) / 2, cx = x + mx * rc - mz * rs, cz = z + mx * rs + mz * rc, ex = hw * Math.abs(rc) + hd * Math.abs(rs), ez = hw * Math.abs(rs) + hd * Math.abs(rc);
       const h = o.ch || gb.maxy, vol = hw * 2 * hd * 2 * h * (o.fill || 0.6);
       const b = {
-        mesh, x: cx, z: cz, hw, hd, h, top: gb.maxy, vol, hp: 1 + vol / 50000, alive: true, scorched: false,
+        mesh, x: cx, z: cz, hw, hd, rot, rc, rs, ex, ez, h, top: gb.maxy, vol, hp: 1 + vol / 50000, alive: true, scorched: false,
         ox0: x, oy0: y, oz0: z, par, bm: null, rg: null, value: Math.max(1500, Math.round(vol * 0.5 * (o.mult || 1) / 100) * 100), name: o.name || null, airport: !!o.airport, kind: o.kind || 'bld', landmark: !!o.landmark
       };
       if (o.hp) b.hp = o.hp; if (o.value) b.value = o.value;
       b.maxHp = b.hp;
+      if (!b.landmark && !b.airport) { b.fit = G.FIT.roofs(gb, Math.round(cx * 7 + cz * 13)); if (gb.W.length) b.walls = gb.W; }
       this.buildings.push(b);
       (this._pend || (this._pend = [])).push({ b, gb }); if (this._batched) this._batch();
       if (!b.airport) this.targetCount++;
-      const c0x = Math.floor((cx - hw) / 250), c1x = Math.floor((cx + hw) / 250), c0z = Math.floor((cz - hd) / 250), c1z = Math.floor((cz + hd) / 250);
+      const c0x = Math.floor((cx - ex) / 250), c1x = Math.floor((cx + ex) / 250), c0z = Math.floor((cz - ez) / 250), c1z = Math.floor((cz + ez) / 250);
       for (let ix = c0x; ix <= c1x; ix++) for (let iz = c0z; iz <= c1z; iz++) {
         const k = ix + ',' + iz; let a = this.grid.get(k); if (!a) this.grid.set(k, a = []); a.push(b);
       }
@@ -913,11 +947,12 @@
     }
 
     // pavements: how high the ground stands above the street at a point, in metres
-    addKerb(x, z, hw, hd, h) {
-      const K = this.kerbs || (this.kerbs = new Map());
-      for (let ix = Math.floor((x - hw) / 250); ix <= Math.floor((x + hw) / 250); ix++) for (let iz = Math.floor((z - hd) / 250); iz <= Math.floor((z + hd) / 250); iz++) { const k = ix + ',' + iz; let a = K.get(k); if (!a) K.set(k, a = []); a.push([x - hw, x + hw, z - hd, z + hd, h]); }
+    // u, v: place on the plan of city c (js/cityplan.js)
+    addKerb(c, u, v, hw, hd, h) {
+      const K = c.kerbs || (c.kerbs = new Map()); (this.kerbed || (this.kerbed = new Set())).add(c);
+      for (let ix = Math.floor((u - hw) / 170); ix <= Math.floor((u + hw) / 170); ix++) for (let iz = Math.floor((v - hd) / 170); iz <= Math.floor((v + hd) / 170); iz++) { const k = ix + ',' + iz; let a = K.get(k); if (!a) K.set(k, a = []); a.push([u - hw, u + hw, v - hd, v + hd, h]); }
     }
-    kerbAt(x, z) { const a = this.kerbs && this.kerbs.get(Math.floor(x / 250) + ',' + Math.floor(z / 250)); if (a) for (let i = 0; i < a.length; i++) if (x > a[i][0] && x < a[i][1] && z > a[i][2] && z < a[i][3]) return a[i][4]; return 0; }
+    kerbAt(x, z) { let h = 0; if (this.kerbed) for (const c of this.kerbed) { const R = c.r * 1.12 + 400; if (Math.abs(x - c.x) > R || Math.abs(z - c.z) > R) continue; const o = c.plan.back(x - c.x, z - c.z), u = o[0], v = o[1], a = c.kerbs.get(Math.floor(u / 170) + ',' + Math.floor(v / 170)); if (a) for (let i = 0; i < a.length; i++) if (u > a[i][0] && u < a[i][1] && v > a[i][2] && v < a[i][3]) h = Math.max(h, a[i][4]); } return h; }
 
     // something solid that no blast, crash or falling tower can hurt; it draws itself
     addShielded(o) {
@@ -950,8 +985,8 @@
             (b.rg || (b.rg = [null, null, null]))[k] = [o, n];
             for (let i = 0; i < n; i++) {
               const j = (o + i) * 3;
-              P[j] = a.p[i * 3] + dx; P[j + 1] = a.p[i * 3 + 1] + b.oy0; P[j + 2] = a.p[i * 3 + 2] + dz;
-              Nn[j] = Math.round(a.n[i * 3] * 127); Nn[j + 1] = Math.round(a.n[i * 3 + 1] * 127); Nn[j + 2] = Math.round(a.n[i * 3 + 2] * 127);
+              const px = a.p[i * 3], pz = a.p[i * 3 + 2], nx = a.n[i * 3], nz = a.n[i * 3 + 2]; P[j] = px * b.rc - pz * b.rs + dx; P[j + 1] = a.p[i * 3 + 1] + b.oy0; P[j + 2] = px * b.rs + pz * b.rc + dz;
+              Nn[j] = Math.round((nx * b.rc - nz * b.rs) * 127); Nn[j + 1] = Math.round(a.n[i * 3 + 1] * 127); Nn[j + 2] = Math.round((nx * b.rs + nz * b.rc) * 127);
               Cc[j] = Math.min(65535, a.c[i * 3] * 65535); Cc[j + 1] = Math.min(65535, a.c[i * 3 + 1] * 65535); Cc[j + 2] = Math.min(65535, a.c[i * 3 + 2] * 65535);
             }
             U.set(a.u, o * 2); Fc.set(a.f, o * 4); o += n;
@@ -969,7 +1004,7 @@
     }
     // lift a building out of its batch into a mesh of its own, so it can be moved
     _detach(b) {
-      if (b.mesh) return b.mesh;
+      if (b.mesh) return b.mesh; this.fitDirty = true;
       const g = new T.BufferGeometry(), parts = b.bm ? [0, 1, 2].filter((k) => b.bm[k] && b.rg[k] && b.rg[k][1] > 0) : [];
       if (parts.length) {
         let total = 0; parts.forEach((k) => { total += b.rg[k][1]; });
@@ -1002,7 +1037,7 @@
       let hit = null;
       this.forNear(p.x, p.z, r, (b) => {
         if (hit || !b.alive) return;
-        if (Math.abs(p.x - b.x) < b.hw + r && Math.abs(p.z - b.z) < b.hd + r && p.y < b.h + r) hit = b;
+        if (p.y >= b.h + r) return; const q = inBox(b, p.x, p.z); if (Math.abs(q.x) < b.hw + r && Math.abs(q.z) < b.hd + r) hit = b;
       });
       return hit;
     }
@@ -1011,8 +1046,7 @@
       let best = 1e9;
       this.forNear(p.x, p.z, 120, (b) => {
         if (!b.alive) return;
-        const dx = Math.max(Math.abs(p.x - b.x) - b.hw, 0), dz = Math.max(Math.abs(p.z - b.z) - b.hd, 0), dy = Math.max(p.y - b.h, 0);
-        const d = Math.hypot(dx, dz, dy); if (d < best) best = d;
+        const q = gap(b, p.x, p.z), d = Math.hypot(q.x, q.z, Math.max(p.y - b.h, 0)); if (d < best) best = d;
       });
       return best;
     }
@@ -1027,9 +1061,9 @@
     }
     // where a weapon struck a building: the outward normal of the face it met
     wallAt(p) {
-      const b = this.collide(p, 2.5); if (!b) return null; const dx = (p.x - b.x) / b.hw, dz = (p.z - b.z) / b.hd, up = p.y - b.h;
+      const b = this.collide(p, 2.5); if (!b) return null; const l = inBox(b, p.x, p.z), lx = l.x, lz = l.z, up = p.y - b.h;
       if (up > -2) return { b, x: 0, y: 1, z: 0 };
-      const ex = b.hw - Math.abs(p.x - b.x), ez = b.hd - Math.abs(p.z - b.z); return ex < ez ? { b, x: Math.sign(dx) || 1, y: 0, z: 0 } : { b, x: 0, y: 0, z: Math.sign(dz) || 1 };
+      const o = b.hw - Math.abs(lx) < b.hd - Math.abs(lz) ? outBox(b, Math.sign(lx) || 1, 0) : outBox(b, 0, Math.sign(lz) || 1); return { b, x: o.x, y: 0, z: o.z };
     }
     // the windowed triangles of a building, in world coordinates, for throwing glass off exactly where it was
     _panes(b) {
@@ -1051,7 +1085,7 @@
     // glass bursting off every facade within R of p, as the pressure wave reaches it
     shatter(p, R, amount) {
       const fx = G.fx; if (!fx) return; const q = clamp(fx.quality || 1, 0.35, 1.5) * (amount || 1); let left = Math.round(2600 * q); const near = [];
-      this.forNear(p.x, p.z, R, (b) => { if (b.shield) return; const d = Math.hypot(Math.max(Math.abs(p.x - b.x) - b.hw, 0), Math.max(p.y - b.h, 0), Math.max(Math.abs(p.z - b.z) - b.hd, 0)); if (d < R && (b.alive || b.falling)) near.push([d, b]); });
+      this.forNear(p.x, p.z, R, (b) => { if (b.shield) return; const g = gap(b, p.x, p.z), d = Math.hypot(g.x, Math.max(p.y - b.h, 0), g.z); if (d < R && (b.alive || b.falling)) near.push([d, b]); });
       near.sort((a, b) => a[0] - b[0]); if (near.length > 40) near.length = 40;
       near.forEach((e) => { const b = e[1], want = Math.min(left, Math.round(R * R * 0.32 * q * (1 - e[0] / R))); let got = 0; if (want < 1) return;
         this._shed(b, want * 7, (x, y, z, nx, ny, nz, c) => { const d = Math.hypot(x - p.x, y - p.y, z - p.z); if (d > R || Math.random() > 1.15 - d / R) return; const k = 1 - d / R, s = 4 + 24 * k * Math.random(), ix = (x - p.x) / (d + 1), iy = (y - p.y) / (d + 1), iz = (z - p.z) / (d + 1);
@@ -1065,8 +1099,7 @@
       if (!noTopple) { const near = this.collide(p, radius * 0.5); this.addHit(p, radius * (power > 100 ? 1.05 : 1.25), power > 100 ? 0.2 : 1, near || power < 100 ? Math.min(radius * 0.17, 17) : 0.01); this.shatter(p, radius * 1.2, power > 100 ? 1.6 : 1); }
       this.forNear(p.x, p.z, radius + 200, (b) => {
         if (!b.alive) return;
-        const dx = Math.max(Math.abs(p.x - b.x) - b.hw, 0), dz = Math.max(Math.abs(p.z - b.z) - b.hd, 0), dy = Math.max(p.y - b.h, 0);
-        const d = Math.hypot(dx, dz, dy);
+        const q = gap(b, p.x, p.z), d = Math.hypot(q.x, q.z, Math.max(p.y - b.h, 0));
         if (d > radius) return;
         if (b.shield) { out.shield = b.name; return; }
         const f = 1 - d / radius;
@@ -1084,9 +1117,9 @@
     // a building that was hurt but stands: its wounds are drawn by the facade shader, this adds the fire in them
     scorch(b, p) {
       b.scorched = true; if (!G.fx) return;
-      const x = p ? clamp(p.x, b.x - b.hw, b.x + b.hw) : b.x, z = p ? clamp(p.z, b.z - b.hd, b.z + b.hd) : b.z, y = p ? clamp(p.y, 2, b.top * 0.92) : b.top * 0.7;
+      const l = p ? inBox(b, p.x, p.z) : { x: 0, z: 0 }, lx = l.x, lz = l.z, w = outBox(b, clamp(lx, -b.hw, b.hw), clamp(lz, -b.hd, b.hd)), x = b.x + w.x, z = b.z + w.z, y = p ? clamp(p.y, 2, b.top * 0.92) : b.top * 0.7;
       if (p && Math.hypot(x - p.x, y - p.y, z - p.z) > 22) return; // only broken windows at that distance
-      const ox = p ? Math.sign(p.x - b.x) * (Math.abs(p.x - b.x) > b.hw - 3 ? 1 : 0) : 0, oz = p ? Math.sign(p.z - b.z) * (Math.abs(p.z - b.z) > b.hd - 3 ? 1 : 0) : 0;
+      const n = outBox(b, Math.sign(lx) * (Math.abs(lx) > b.hw - 3 ? 1 : 0), Math.sign(lz) * (Math.abs(lz) > b.hd - 3 ? 1 : 0)), ox = n.x, oz = n.z;
       G.fx.addEmitter({ x: x + ox * 1.5, y, z: z + oz * 1.5, size: clamp(4 + b.hw * 0.14, 5, 11), life: 70, fire: 45, vx: ox * 2.5, vz: oz * 2.5 });
     }
 
@@ -1102,7 +1135,7 @@
         let dx = b.x - from.x, dz = b.z - from.z; const l = Math.hypot(dx, dz);
         if (l < 2) { const a = Math.random() * 6.283; dx = Math.cos(a); dz = Math.sin(a); } else { dx /= l; dz /= l; }
         c.mode = 'topple'; c.dx = dx; c.dz = dz; c.th = 0.04; c.om = 0.05;
-        const sup = Math.abs(dx) * b.hw + Math.abs(dz) * b.hd;
+        const sup = Math.abs(dx * (b.rc || 1) + dz * (b.rs || 0)) * b.hw + Math.abs(dz * (b.rc || 1) - dx * (b.rs || 0)) * b.hd;
         c.px = b.x + dx * sup; c.pz = b.z + dz * sup;
       } else c.dur = clamp(Math.sqrt(2 * b.top / 5.2), 1.3, 11.5); // resisted free fall
       this.collapsing.push(c);
@@ -1188,7 +1221,7 @@
       if (c) { // toppled: a long ridge of rubble where the tower fell
         m.position.set(c.px + c.dx * b.top * 0.48, 0, c.pz + c.dz * b.top * 0.48);
         m.scale.set(b.top * 0.55, clamp(Math.max(b.hw, b.hd) * 0.6, 4, 20), Math.max(b.hw, b.hd) * 1.3); m.rotation.y = -Math.atan2(c.dz, c.dx);
-      } else { m.position.set(b.x, 0, b.z); m.scale.set(b.hw * 1.2, clamp(b.top * 0.1, 3, 22), b.hd * 1.2); m.rotation.y = (Math.random() - 0.5) * 0.4; }
+      } else { m.position.set(b.x, 0, b.z); m.scale.set(b.hw * 1.2, clamp(b.top * 0.1, 3, 22), b.hd * 1.2); m.rotation.y = (Math.random() - 0.5) * 0.4 - (b.rot || 0); }
       m.matrixAutoUpdate = false; m.updateMatrix(); m.receiveShadow = true; m.layers.enable(2);
       (b.par || this.scene).add(m);
       for (let i = 0; i < 3 && G.fx; i++) { const a = Math.random() * 6.283; G.fx.addEmitter({ x: b.x + Math.cos(a) * b.hw * 0.6, y: 4, z: b.z + Math.sin(a) * b.hd * 0.6, size: 4 + Math.random() * 3, life: 50 + Math.random() * 40, fire: 40 }); }
@@ -1201,7 +1234,7 @@
     // nothing of it can show, so that it is left out there. Blocks with a landmark have their own ground and are not counted
     _paved() {
       const N = 2048, S = SIZE / N, d = new Uint8Array(N * N); (this.streetPlans || []).forEach((c) => {
-        const full = (x, z) => { const i = Math.round((x - c.x) / 170), j = Math.round((z - c.z) / 170); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (c.plain.has((i + a) + ',' + (j + b)) && Math.abs(x - c.x - (i + a) * 170) < 101 && Math.abs(z - c.z - (j + b) * 170) < 101) return true; return false; };
+        const full = (x, z) => { const o = c.plan.back(x - c.x, z - c.z, true), u = o[0], v = o[1], i = Math.round(u / 170), j = Math.round(v / 170); if (c.plain.has(i + ',' + j)) return true; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (Math.abs(u - (i + a) * 170) < 98 && Math.abs(v - (j + b) * 170) < 98 && c.plain.has((i + a) + ',' + (j + b))) return true; return false; };
         const at = (v) => Math.floor((v + HALF) / S), r = c.r + 400; for (let j = at(c.z - r); j <= at(c.z + r); j++) for (let i = at(c.x - r); i <= at(c.x + r); i++) { let ok = i >= 0 && j >= 0 && i < N && j < N; for (let a = 0; a <= 4 && ok; a++) for (let b = 0; b <= 4 && ok; b++) ok = full(i * S - HALF - 0.5 + a * (S + 1) / 4, j * S - HALF - 0.5 + b * (S + 1) / 4); if (ok) d[j * N + i] = 255; } });
       const t = new T.DataTexture(d, N, N, T.RedFormat, T.UnsignedByteType); t.needsUpdate = true; TR.U.tPaved.value = t;
     }
@@ -1244,7 +1277,7 @@
     // everything that is a point of light at night
     _nightLamps() {
       const r = G.rng(77), Q = this.lamps;
-      (this.streetPlans || []).forEach((c) => c.blocks.forEach((k) => { const q = k.split(','), x = c.x + q[0] * 170, z = c.z + q[1] * 170; [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach((d, i) => { const w = r(), s = i % 3 ? 21.25 : -21.25; Q.push([x + d[0] * 69.5 + d[1] * s, 8.1, z + d[1] * 69.5 + d[0] * s, 1, w > 0.7 ? 0.86 : 0.6, w > 0.7 ? 0.7 : 0.26, 0.75 + 0.5 * r(), 0]); }); }));
+      (this.streetPlans || []).forEach((c) => c.blocks.forEach((k) => { const q = k.split(','), x = q[0] * 170, z = q[1] * 170; [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach((d, i) => { const w = r(), s = i % 3 ? 21.25 : -21.25, a = c.plan.at(x + d[0] * 69.5 + d[1] * s, z + d[1] * 69.5 + d[0] * s); Q.push([a[0], 8.1, a[1], 1, w > 0.7 ? 0.86 : 0.6, w > 0.7 ? 0.7 : 0.26, 0.75 + 0.5 * r(), 0]); }); }));
       this.buildings.forEach((b) => { if (b.top > 110 && b.hw < 90) Q.push([b.x, b.top + 1.5, b.z, 1, 0.06, 0.03, 1.1, 0]); }); // warning lights for aircraft
       const y = (p) => p.d + 1;
       (this.roadPaths || []).forEach((pts) => { const ph = [r(), r()]; for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1]; const l = Math.hypot(b.x - a.x, b.z - a.z) || 1, nx = -(b.z - a.z) / l * 6, nz = (b.x - a.x) / l * 6;
@@ -1486,7 +1519,7 @@
     }
 
     // last thing before a frame is drawn: choose the ground patches this camera needs
-    view(camera, dens) { const y = Math.max(camera.position.y, 1), far = 3.3 / dens / G.airK(y, 0); this.land.update(camera, far); this.abroad.update(camera, far); this.trees.view(camera); (this.street || (this.street = new G.Street(this))).view(camera); }
+    view(camera, dens) { const y = Math.max(camera.position.y, 1), far = 3.3 / dens / G.airK(y, 0); this.land.update(camera, far); this.abroad.update(camera, far); this.trees.view(camera); (this.street || (this.street = new G.Street(this))).view(camera); (this.fittings || (this.fittings = new G.Fittings(this))).view(camera.position); }
     // how far the finest ground and the trees reach, from the graphics settings
     setDetail(viewKm, fx) { this.land.range = this.abroad.range = clamp(viewKm / 46, 0.6, 1.4) * 8000; this.trees.far.value = clamp(2200 + 2400 * fx, 2800, 4700); }
 
@@ -1519,13 +1552,13 @@
       this.buildings.forEach((b) => {
         const t = clamp(b.h / 200, 0, 1);
         x.fillStyle = b.kind === 'sam' ? '#ff4040' : `rgb(${110 + t * 120},${120 + t * 110},${130 + t * 100})`;
-        x.fillRect(mx(b.x - b.hw), mz(b.z - b.hd), Math.max(1.5, b.hw * 2 * this.mapScale), Math.max(1.5, b.hd * 2 * this.mapScale));
+        const w = Math.max(1.5, b.hw * 2 * this.mapScale), d = Math.max(1.5, b.hd * 2 * this.mapScale); x.save(); x.translate(mx(b.x), mz(b.z)); x.rotate(b.rot || 0); x.fillRect(-w / 2, -d / 2, w, d); x.restore();
       });
     }
     _mapKill(b) {
       const x = this.mapCtx; if (!x) return;
       x.fillStyle = '#5a1c10';
-      x.fillRect(this.mx(b.x - b.hw) - 0.5, this.mz(b.z - b.hd) - 0.5, Math.max(2.5, b.hw * 2 * this.mapScale + 1), Math.max(2.5, b.hd * 2 * this.mapScale + 1));
+      const w = Math.max(2.5, b.hw * 2 * this.mapScale + 1), d = Math.max(2.5, b.hd * 2 * this.mapScale + 1); x.save(); x.translate(this.mx(b.x), this.mz(b.z)); x.rotate(b.rot || 0); x.fillRect(-w / 2, -d / 2, w, d); x.restore();
     }
   }
   G.World = World;

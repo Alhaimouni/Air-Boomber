@@ -268,7 +268,7 @@
         const r = R0 + 8; let lo = 1e9, hi = -1e9; for (let i = 0; i < 17; i++) { const a = i * PI / 4, q = i < 16 ? (i < 8 ? r : r * 0.5) : 0, px = x + Math.cos(a) * q, pz = z + Math.sin(a) * q, h = w.rawHeight(px, pz); lo = Math.min(lo, h); hi = Math.max(hi, h); if (h < -0.3 || hi - lo > lim || G.cityPaved(city, px, pz) || w._keepOff(px, pz) || w.surfaceAt(px, pz) !== 'grass') return false; }
         if (Math.hypot(x - G.DEVHOUSE.x, z - G.DEVHOUSE.z) < 1500 || w.roadDist[Math.round((z + 96000) / 125) * 1537 + Math.round((x + 96000) / 125)] < r + 70) return false;
         for (const l of this.spots.values()) for (const s of l) if (Math.hypot(s[0] - x, s[1] - z) < 430) return false; if (out.some((s) => Math.hypot(s[0] - x, s[1] - z) < 430)) return false;
-        let hit = false; w.forNear(x, z, r + 60, (b) => { if (Math.abs(b.x - x) < b.hw + r && Math.abs(b.z - z) < b.hd + r) hit = true; }); return !hit; };
+        let hit = false; w.forNear(x, z, r + 60, (b) => { if (Math.abs(b.x - x) < (b.ex || b.hw) + r && Math.abs(b.z - z) < (b.ez || b.hd) + r) hit = true; }); return !hit; };
       for (const lim of [3, 12, 30]) for (let k = 0; k < 4 && out.length < n; k++) for (let i = 0; i < n && out.length < n; i++) { const a = a0 + (i + k * 0.27) * 2 * PI / n; for (let o = 260; o < 1300; o += 90) { const p = G.cityEdge(city, a, o); if (free(p[0], p[1], lim)) { out.push(p); break; } } }
       this.spots.set(city.name, out); return out;
     }

@@ -1039,7 +1039,7 @@
     { const hv = Math.hypot(f.vel.x, f.vel.z) || 1, dir = new V3(f.vel.x / hv, 0, f.vel.z / hv), d0 = 70 + s.span * 2.2; // how far back the wreck camera settles
       g.deadCam = { look: f.pos.clone(), dir, d: Math.min(d0, s.cam.dist), d0, max: d0 + 190, h: 6, drop: Math.min(f.pos.y * 0.5, 60) }; }
     // where the line of flight leaves the building again: fuel and wreckage burst out there
-    const vx = f.vel.x / V, vz = f.vel.z / V, tx = Math.abs(vx) > 0.02 ? (b.x + Math.sign(vx) * b.hw - f.pos.x) / vx : 1e9, tz = Math.abs(vz) > 0.02 ? (b.z + Math.sign(vz) * b.hd - f.pos.z) / vz : 1e9, th = clamp(Math.min(tx, tz), 4, 90), en = Math.sqrt(mass / 12000) * V / 150;
+    const vx = f.vel.x / V, vz = f.vel.z / V, lp = Object.assign({}, G.inBox(b, f.pos.x, f.pos.z)), lv = Object.assign({}, G.inBox({ x: 0, z: 0, rot: b.rot, rc: b.rc, rs: b.rs }, vx, vz)), tx = Math.abs(lv.x) > 0.02 ? (Math.sign(lv.x) * b.hw - lp.x) / lv.x : 1e9, tz = Math.abs(lv.z) > 0.02 ? (Math.sign(lv.z) * b.hd - lp.z) / lv.z : 1e9, th = clamp(Math.min(tx, tz), 4, 90), en = Math.sqrt(mass / 12000) * V / 150;
     const ex = { x: f.pos.x + vx * th, y: Math.max(3, f.pos.y + f.vel.y / V * th * 0.6), z: f.pos.z + vz * th }, r0 = clamp(s.span * 0.34, 5, 20);
     G.fx.planeImpact(f.pos, f.vel, s.span, mass, camera.position, ex); G.audio.glass(camera.position.distanceTo(f.pos), 1.6);
     w.addHit(f.pos, 26 + s.span * 1.5, 1.4, r0); [-1, 1].forEach((k) => w.addHit({ x: f.pos.x - vz * k * r0 * 0.95, y: f.pos.y + k * 1.5, z: f.pos.z + vx * k * r0 * 0.95 }, 18 + s.span, 1.2, r0 * 0.6));
@@ -1283,7 +1283,7 @@
     if (isAuto()) auto.lvl = autoStart();
     applyGfx();
     if (g.post && eff().post) renderer.setRenderTarget(g.post.rt); // shaders differ between the HDR frame and the screen
-    g.world.street = new G.Street(g.world); G.fx.warm(); // these used to be made at the first city and the first big blast, which froze the picture there
+    g.world.street = new G.Street(g.world); g.world.fittings = new G.Fittings(g.world); G.fx.warm(); // these used to be made at the first city and the first big blast, which froze the picture there
     renderer.compile(scene, camera); renderer.setRenderTarget(null); // build every shader now, so none is compiled mid-flight (that is what causes first-look stutter)
     { // the shadow passes use small shaders of their own, one for plain and one for repeated shapes
       const b = new T.BoxGeometry(1, 1, 1), depth = (side) => new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, side });
