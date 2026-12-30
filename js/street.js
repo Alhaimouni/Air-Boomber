@@ -35,7 +35,7 @@
     build() { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(this.n, 3)); g.setAttribute('tone', new T.Float32BufferAttribute(this.c, 4)); g.setAttribute('glow', new T.Float32BufferAttribute(this.g, 4)); return g; }
   }
   // z ahead. tall: an off-roader or van in place of a saloon
-  function carShape(tall, far) {
+  function carShape(tall, far, under) {
     const s = new Shape(), P = [1, 1, 1, 1], D = [0.92, 0.92, 0.92, 1], GL = [0.018, 0.022, 0.026], K = [0.02, 0.02, 0.022], y1 = tall ? 0.95 : 0.8, y2 = tall ? 1.78 : 1.42, W = 0.9;
     s.block([W * 0.97, -2.18, 2.18, 0.24], [W, -2.24, 2.24, 0.52], K.length ? [P, P, P, P, P] : P); s.block([W, -2.24, 2.24, 0.52], [W * 0.95, -2.16, tall ? 2.12 : 2.08, y1], [P, D, P, D, P]);
     const cb = tall ? [-2.05, 1.05] : [-1.62, 0.92], ct = tall ? [-1.85, 0.35] : [-1.0, 0.18]; s.block([W * 0.93, cb[0], cb[1], y1], [W * 0.74, ct[0], ct[1], y2], [GL, GL, GL, GL, P]);
@@ -43,6 +43,7 @@
       s.box(e * 0.66, 0.6, 2.2, 0.36, 0.15, 0.1, [0.75, 0.76, 0.78], [2.6, 2.4, 1.9, 0]); s.box(e * 0.66, 0.62, -2.2, 0.36, 0.14, 0.1, [0.3, 0.02, 0.015], [1.5, 0.04, 0.02, 0]); if (!far) s.box(e * (W + 0.07), y1 + 0.02, 0.72, 0.16, 0.12, 0.1, K); });
     if (!far) { s.box(0, 0.36, 2.2, 0.95, 0.2, 0.1, K); s.box(0, 0.5, -2.215, 0.5, 0.11, 0.05, [0.6, 0.6, 0.56]); }
     [-1, 1].forEach((x) => [-1.34, 1.36].forEach((z) => far ? s.quad(...[[-0.3, 0], [0.3, 0], [0.3, 0.62], [-0.3, 0.62]].map((q) => [x * 0.92, q[1], z - q[0] * x]), K) : s.wheel(x * 0.82, 0.33, z, 0.34, 0.21)));
+    if (under) { const B = [0.035, 0.033, 0.031], E = [0.075, 0.07, 0.065]; s.quad([-W * 0.96, 0.25, -2.17], [W * 0.96, 0.25, -2.17], [W * 0.96, 0.25, 2.17], [-W * 0.96, 0.25, 2.17], B); s.box(0.15, 0.17, -0.3, 0.12, 0.09, 3.2, E); s.box(0, 0.15, 1.35, 0.7, 0.12, 0.7, E); s.box(0, 0.22, -1.34, 1.3, 0.1, 0.12, E); return s.build(); } // its underside, for one lying on its roof
     s.quad([-1.0, 0.03, 2.4], [1.0, 0.03, 2.4], [1.0, 0.03, -2.4], [-1.0, 0.03, -2.4], [0, 0, 0, -1]); return s.build(); // the dark under the car
   }
   function postShape() { const s = new Shape(), M = [0.16, 0.17, 0.18]; s.block([0.11, -0.11, 0.11, 0], [0.06, -0.06, 0.06, 8.3], M); s.box(0, 0, 0, 0.42, 0.7, 0.42, M); s.box(0, 8.2, 1.15, 0.09, 0.09, 2.4, M); s.box(0, 8.12, 2.35, 0.32, 0.13, 0.75, [0.3, 0.31, 0.32], [2.6, 1.75, 0.95, 0]); return s.build(); }
@@ -64,10 +65,23 @@
   }
 
   class Street {
+    // the cars parked along one side of the street next to block i, j
+    _row(i, j, ns, sd, fn) {
+      const mid = (ns ? i : j) * BS + 85, l0 = (ns ? j : i) * BS;
+      for (let p = Math.floor((l0 - 53) / SPOT); (p + 0.5) * SPOT <= l0 + 53; p++) { const lc = (p + 0.5) * SPOT; if (Math.abs(lc - l0) >= 53) continue; const h = ih(p, (ns ? i : j) * 4 + (ns ? 0 : 2) + (sd > 0 ? 1 : 0), 7); if (h <= 0.42) continue;
+        const l = lc - (h - 0.7) * 1.2, a = mid + sd * (minor(ns ? i : j) ? 9.1 : 14.95), dir = ns ? -sd : sd; fn(ns ? a : l, ns ? l : a, ns ? (dir > 0 ? 0 : Math.PI) : dir * Math.PI / 2, h); }
+    }
+    // every car parked within r of a place in the world
+    parked(x, z, r, fn) {
+      const c = (this.w.streetPlans || []).find((q) => Math.hypot(q.x - x, q.z - z) < q.r + r + 300); if (!c) return; const o = c.plan.back(x - c.x, z - c.z), cx = o[0], cz = o[1], R = r * 1.2 + 90, has = c.has;
+      for (let i = Math.floor((cx - R) / BS); i <= Math.ceil((cx + R) / BS); i++) for (let j = Math.floor((cz - R) / BS); j <= Math.ceil((cz + R) / BS); j++) for (let ns = 0; ns < 2; ns++) {
+        if (!(ns ? (has(i, j) || has(i + 1, j)) && !c.one(i, j, i + 1, j) : (has(i, j) || has(i, j + 1)) && !c.one(i, j, i, j + 1))) continue;
+        for (let sd = -1; sd <= 1; sd += 2) this._row(i, j, ns, sd, (u, v) => { const a = c.plan.at(u, v); if (Math.hypot(a[0] - x, a[1] - z) < r) fn(a[0], 0, a[1]); }); }
+    }
     constructor(world) {
       this.w = world; this.at = new T.Vector3(1e9, 0, 0); this.eye = new T.Vector3(); this.dir = new T.Vector3(); this.segs = []; const mk = (geo, kind, reach, max) => { const g = geo.clone(), pa = new T.InstancedBufferAttribute(new Float32Array(max * 4), 4); pa.setUsage(T.DynamicDrawUsage); g.setAttribute('paint', pa); const m = new T.InstancedMesh(g, material(kind, reach), max); m.instanceMatrix.setUsage(T.DynamicDrawUsage); m.frustumCulled = false; m.count = 0; m.visible = false; m.receiveShadow = true; m.matrixAutoUpdate = false; world.scene.add(m); m.max = max; m.pa = pa; return m; };
       const S = [carShape(false), carShape(true), carShape(false, true), carShape(true, true)], N = [90, 60, 500, 300]; this.park = S.map((g, i) => mk(g, 'parked', NEAR, N[i])); this.move = S.map((g, i) => mk(g, 'car', NEAR + 20, N[i])); // saloon and tall, then both again simpler for further off
-      this.post = mk(postShape(), 'post', POSTS, 900); this.sig = mk(signalShape(), 'signal', POSTS, 300); this.L = { park: [], post: [], sig: [] }; this.all = [...this.park, ...this.move, this.post, this.sig];
+      this.post = mk(postShape(), 'post', POSTS, 900); this.sig = mk(signalShape(), 'signal', POSTS, 300); this.L = { park: [], post: [], sig: [], wreck: [] }; this.burnt = [mk(carShape(false, false, true), 'parked', NEAR, 160), mk(carShape(true, false, true), 'parked', NEAR, 90)]; this.all = [...this.park, ...this.move, ...this.burnt, this.post, this.sig];
       this.hw = []; (world.roadRuns || []).forEach((R) => { for (let i = 1; i < R.length; i++) if (R[i].on) this.hw.push([R[i - 1], R[i]]); });
       (world.roadLinks || []).forEach((L) => this.hw.push(L));
     }
@@ -75,7 +89,7 @@
     _done(m) { m.visible = m.count > 0; if (!m.count) return; m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, m.count * 16); m.instanceMatrix.needsUpdate = true; m.pa.clearUpdateRanges(); m.pa.addUpdateRange(0, m.count * 4); m.pa.needsUpdate = true; }
     // everything that stands still, laid out again whenever the camera has moved a little
     _still(cam) {
-      const c = this.city, put = (L, u, v, y, yaw, h) => { const e = c.plan.lie(u, v), a = c.plan.at(u, v); L.push(a[0], y, a[1], yaw - e.rot, h); }; this.segs.length = 0; const L = this.L; L.park.length = L.post.length = L.sig.length = 0;
+      const c = this.city, put = (L, u, v, y, yaw, h) => { const e = c.plan.lie(u, v), a = c.plan.at(u, v); L.push(a[0], y, a[1], yaw - e.rot, h); }; this.segs.length = 0; const L = this.L, w = this.w; L.park.length = L.post.length = L.sig.length = L.wreck.length = 0; const scars = this.scars = w.scars ? w.scars.near(cam.x, cam.z, NEAR + 300) : [];
       if (c) {
         const o = c.plan.back(cam.x - c.x, cam.z - c.z), cx = o[0], cz = o[1], R = POSTS * 1.15, i0 = Math.floor((cx - R) / BS), i1 = Math.ceil((cx + R) / BS), j0 = Math.floor((cz - R) / BS), j1 = Math.ceil((cz + R) / BS), has = c.has;
         for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
@@ -87,8 +101,10 @@
             for (let sd = -1; sd <= 1; sd += 2) {
               if (ns ? has(sd < 0 ? i : i + 1, j) : has(i, sd < 0 ? j : j + 1)) for (let q = 0; q < 4; q++) { const l = l0 - 63.75 + q * 42.5, a = mid + sd * 17.9; put(L.post, ns ? a : l, ns ? l : a, 0.3, ns ? (sd < 0 ? Math.PI / 2 : -Math.PI / 2) : (sd < 0 ? 0 : Math.PI), -1); }
               if (Math.abs(sx - cx) > NEAR + 70 || Math.abs(sz - cz) > NEAR + 70) continue;
-              for (let p = Math.floor((l0 - 53) / SPOT); (p + 0.5) * SPOT <= l0 + 53; p++) { const lc = (p + 0.5) * SPOT; if (Math.abs(lc - l0) >= 53) continue; const h = ih(p, (ns ? i : j) * 4 + (ns ? 0 : 2) + (sd > 0 ? 1 : 0), 7); if (h <= 0.42) continue;
-                const l = lc - (h - 0.7) * 1.2, a = mid + sd * (minor(ns ? i : j) ? 9.1 : 14.95), dir = ns ? -sd : sd; put(L.park, ns ? a : l, ns ? l : a, 0.06, ns ? (dir > 0 ? 0 : Math.PI) : dir * Math.PI / 2, h); }
+              this._row(i, j, ns, sd, (u, v, yaw, h) => {
+                const a = c.plan.at(u, v), hit = scars.length ? w.scars.at(a[0], a[1], scars) : null; if (!hit) { put(L.park, u, v, 0.06, yaw, h); return; }
+                const k = w.scars.k, r1 = h * 53 % 1, r2 = h * 97 % 1; if (k < 0.16) return; const o = Math.max(k * hit.R, 1), far = (1 - k) * (hit.nuke ? 9 : 6) * (0.5 + r1), roll = k < 0.42 ? Math.PI * (r2 < 0.5 ? 1 : -1) : k < 0.66 && r2 > 0.35 ? Math.PI / 2 * (r1 < 0.5 ? 1 : -1) : 0; // near the blast on its roof, further off on its side, then only burnt
+                L.wreck.push(a[0], 0.06, a[1], yaw - c.plan.lie(u, v).rot, h, (a[0] - hit.x) / o * far, (a[1] - hit.z) / o * far, roll, (1 - k) * 9 * (roll ? 1 : 0.05), hit.t + o / 450, (r1 - 0.5) * (roll ? 2.5 : 0.5)); });
             }
           }
           const n4 = has(i, j) + has(i + 1, j) + has(i, j + 1) + has(i + 1, j + 1), X = i * BS + 85, Z = j * BS + 85; if (n4 < 3 || (minor(i) && minor(j)) || c.one(i, j, i + 1, j) || c.one(i, j, i, j + 1) || c.one(i + 1, j, i + 1, j + 1) || c.one(i, j + 1, i + 1, j + 1) || Math.abs(X - cx) > R || Math.abs(Z - cz) > R) continue;
@@ -104,15 +120,24 @@
         for (let sd = -1; sd <= 1; sd += 2) for (let ln = 0; ln < (minor(id) ? 1 : 2); ln++) {
           const dir = ns ? -sd : sd, off = V * now + (ns ? 0 : 85), La = Math.min((l0 - 85) * dir, (l0 + 85) * dir) - off;
           for (let cl = Math.floor(La / BS); cl * BS < La + BS; cl++) for (let sl = 0; sl < 3; sl++) { const h = ih(cl * 3 + sl, id * 8 + (ns ? 0 : 4) + ln * 2 + (dir > 0 ? 1 : 0), 11); if (h <= 0.45) continue; const Lp = cl * BS + 20 + sl * 15 + (h - 0.75) * 9; if (Lp < La || Lp >= La + BS) continue;
-            const l = (Lp + off) * dir, a = mid + sd * (3.3 + ln * 6.6); const P = c.plan, O = G.CityPlan.OUT; P.bend(ns ? a : l, ns ? l : a); const x = c.x + O[0], z = c.z + O[1]; if (!this._seen(x, 0, z, 6, NEAR + 20)) continue; P.bend(ns ? a : l + dir, ns ? l + dir : a); this._car(this.move, x, 0.06, z, Math.atan2(c.x + O[0] - x, c.z + O[1] - z), h); }
+            const l = (Lp + off) * dir, a = mid + sd * (3.3 + ln * 6.6); const P = c.plan, O = G.CityPlan.OUT; P.bend(ns ? a : l, ns ? l : a); const x = c.x + O[0], z = c.z + O[1]; if (!this._seen(x, 0, z, 6, NEAR + 20) || this._shut(x, z)) continue; P.bend(ns ? a : l + dir, ns ? l + dir : a); this._car(this.move, x, 0.06, z, Math.atan2(c.x + O[0] - x, c.z + O[1] - z), h); }
         }
       }
       for (let n = 0; n < this.near.length; n++) {
         const A = this.near[n][0], B = this.near[n][1], len = B.run - A.run, dx = (B.x - A.x) / len, dz = (B.z - A.z) / len;
         for (let sd = -1; sd <= 1; sd += 2) for (let ln = 0; ln < 2; ln++) { const off = (HWV - 4 * ln) * now, La = Math.min(A.run * sd, B.run * sd) - off;
-          for (let cl = Math.floor(La / HWC) - 1; cl * HWC < La + len + HWC; cl++) { const h = ih(cl, ln * 2 + (sd > 0 ? 1 : 0), 23); if (h <= 0.4) continue; const L = (cl + 0.5) * HWC + (h - 0.7) * 120; if (L < La || L >= La + len) continue; const t = (L + off) * sd - A.run, a = sd * (2.9 + ln * 5.4);
+          for (let cl = Math.floor(La / HWC) - 1; cl * HWC < La + len + HWC; cl++) { const h = ih(cl, ln * 2 + (sd > 0 ? 1 : 0), 23); if (h <= 0.4) continue; const L = (cl + 0.5) * HWC + (h - 0.7) * 120; if (L < La || L >= La + len) continue; const t = (L + off) * sd - A.run, a = sd * (2.9 + ln * 5.4); if (this._shut(A.x + dx * t, A.z + dz * t)) continue;
             this._car(this.move, A.x + dx * t - dz * a, A.y + (B.y - A.y) * t / len + 0.02, A.z + dz * t + dx * a, Math.atan2(dx * sd, dz * sd), h); } }
       }
+    }
+    // nobody drives where a bomb has fallen
+    _shut(x, z) { const H = this.scars; for (let i = 0; i < H.length; i++) if (Math.hypot(H[i].x - x, H[i].z - z) < H[i].R) return true; return false; }
+    // a car thrown by a blast: along its arc, then lying where it came down
+    _wreck(Q, i, now) {
+      const t = now - Q[i + 9], T0 = Q[i + 7] ? 1.5 : 0.4; if (t < 0) { this._car(this.park, Q[i], Q[i + 1], Q[i + 2], Q[i + 3], Q[i + 4]); return; } const k = Math.min(1, t / T0), x = Q[i] + Q[i + 5] * k, z = Q[i + 2] + Q[i + 6] * k; if (!this._seen(x, 2, z, 8, NEAR)) return;
+      const h = Q[i + 4], tall = h * 37 % 1 > 0.68, m = this.burnt[tall ? 1 : 0], roll = Q[i + 7] * k * (Q[i + 7] && k < 1 ? 1 + 0.6 * (1 - k) : 1), up = Math.abs(Math.sin(Q[i + 7])) > 0.5 ? 0.9 : Q[i + 7] ? (tall ? 1.72 : 1.36) : -0.12, n = this._put(m, x, Q[i + 1] + up * (Q[i + 7] ? k : 1) + Q[i + 8] * 4 * k * (1 - k), z, Q[i + 3] + Q[i + 10] * k, -1); if (n < 0) return;
+      const e = m.instanceMatrix.array, o = n * 16, c = Math.cos(roll), s = Math.sin(roll); for (let j = 0; j < 3; j++) { const a = e[o + j], b = e[o + 4 + j]; e[o + j] = a * c + b * s; e[o + 4 + j] = b * c - a * s; }
+      const f = Math.min(1, t * 1.5), rust = 0.02 + 0.03 * (h * 71 % 1); colour(h, m.pa.array, n * 4); const pa = m.pa.array; pa[n * 4] += (rust * 1.7 - pa[n * 4]) * f; pa[n * 4 + 1] += (rust - pa[n * 4 + 1]) * f; pa[n * 4 + 2] += (rust * 0.75 - pa[n * 4 + 2]) * f;
     }
     // is a thing of this size in the picture? Leaves its squared distance in d2
     _seen(x, y, z, r, far) { const e = this.eye, f = this.dir, dx = x - e.x, dy = y - e.y, dz = z - e.z; this.d2 = dx * dx + dy * dy + dz * dz; if (this.d2 > far * far) return false; const a = dx * f.x + dy * f.y + dz * f.z + r; return a > 0 && (this.d2 < r * r || this.d2 * this.cone < a * a); }
@@ -134,6 +159,7 @@
       for (let i = 0; i < P.length; i += 5) this._car(this.park, P[i], P[i + 1], P[i + 2], P[i + 3], P[i + 4]);
       for (let i = 0; i < Q.length; i += 5) if (this._seen(Q[i], 4, Q[i + 2], 9, POSTS)) this._put(this.post, Q[i], Q[i + 1], Q[i + 2], Q[i + 3], -1);
       for (let i = 0; i < S.length; i += 5) if (this._seen(S[i], 4, S[i + 2], 12, POSTS)) { const k = this._put(this.sig, S[i], S[i + 1], S[i + 2], S[i + 3], -1); if (k >= 0) this.sig.pa.array[k * 4] = S[i + 4]; }
+      for (let i = 0; i < L.wreck.length; i += 11) this._wreck(L.wreck, i, w.now);
       this._traffic(w.now); this.all.forEach((m) => this._done(m));
     }
   }
