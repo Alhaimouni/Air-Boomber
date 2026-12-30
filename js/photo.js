@@ -11,7 +11,7 @@
 
   // One look gives everything: xy = slope of the surface, z = brightness against its average, w = warmth against its average
   P.PARS = `uniform mediump sampler2DArray tPhG; uniform mediump sampler2DArray tPhW; uniform float uPh;
-    vec4 phG(float l, vec2 q){ return texture(tPhG, vec3(q, l)) * 2.0 - 1.0; } vec4 phW(float l, vec2 q){ return texture(tPhW, vec3(q, l)) * 2.0 - 1.0; }
+    vec4 phG(float l, vec2 q){ return texture(tPhG, vec3(q, l)) * 2.0 - 1.0; } vec4 phGd(float l, vec2 q, vec2 dx, vec2 dy){ return textureGrad(tPhG, vec3(q, l), dx, dy) * 2.0 - 1.0; } vec4 phW(float l, vec2 q){ return texture(tPhW, vec3(q, l)) * 2.0 - 1.0; }
     vec3 phTint(vec3 c, vec4 s, float k){ return c * max(1.0 + s.z * k, 0.06) * (1.0 + vec3(0.32, 0.0, -0.42) * s.w * k); }\n`;
   const picture = (url) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error(url)); i.crossOrigin = 'anonymous'; i.src = url; });
   async function load(key) {

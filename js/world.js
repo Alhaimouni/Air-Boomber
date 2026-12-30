@@ -674,7 +674,7 @@
             ${G.Photo.PARS}
             ${TR.CLOUDS}`)
           .replace('#include <color_fragment>', `
-            vec3 gN; float gRd = 0.0;
+            vec3 gN; float gRd = 0.0; vec3 dPx = dFdx(vTp), dPy = dFdy(vTp);
             {
               vec2 p = vTp.xz; float dst = length(vTp - cameraPosition), cold = 0.0;
               ${far ? `vec4 fg = farGround(p); if (fg.x < (dst > 9000.0 ? -7.5 : -18.0)) discard; vec4 geo = vec4(-fg.yz / sqrt(1.0 + dot(fg.yz, fg.yz)) * 0.5 + 0.5, clamp(0.59 + fg.w * 0.0035, 0.2, 1.0), 1.0);
@@ -740,8 +740,9 @@
                 rc = mix(rc, mix(vec3(0.30, 0.285, 0.26), vec3(0.50, 0.36, 0.23), des) * (0.75 + 0.5 * dC.r), gul * 0.55);
                 if (phF > 0.0) { // rock faces are looked at from the side: the picture is laid on the plane the face is turned to, so it is not drawn out down the slope
                   vec2 an = abs(sl); float ax = smoothstep(-0.12, 0.12, an.x - an.y + (dC.g - 0.5) * 0.12), flatK = step(max(an.x, an.y), 0.70 + (dC.g - 0.5) * 0.1); vec2 side = ax > 0.5 ? vec2(p.y, h) : vec2(p.x, h), q = flatK > 0.5 ? p : side; vec2 bq = flatK > 0.5 ? vec2(1.0) : vec2(0.8, 0.5);
-                  vec4 r0 = phG(1.0, R2 * q / 830.0), r1 = phG(1.0, q / 173.0 + dB.rg * 0.15), r2 = phG(0.0, R1 * q / 61.0); r1.w *= 0.6; rc = phTint(rc, r0, phF * 0.4); rc = phTint(rc, r1, phF * (0.25 + 0.75 * dB.g)); rc = phTint(rc, r2, phF * 0.8); vec2 rb = r1.xy * 0.35 + r2.xy * 0.3;
-                  if (phN > 0.0) { vec4 r3 = phG(0.0, q.yx / 13.0); rc = phTint(rc, r3, phN * 0.9); rb += r3.yx * 0.3 * phN; }
+                  vec2 gx = flatK > 0.5 ? dPx.xz : ax > 0.5 ? dPx.zy : dPx.xy, gy = flatK > 0.5 ? dPy.xz : ax > 0.5 ? dPy.zy : dPy.xy; /* how fast the place changes from pixel to pixel, told outright: where the plane switches, the card would guess wrong and leave a line */
+                  vec4 r0 = phGd(1.0, R2 * q / 830.0, gx / 830.0, gy / 830.0), r1 = phGd(1.0, q / 173.0 + dB.rg * 0.15, gx / 173.0, gy / 173.0), r2 = phGd(0.0, R1 * q / 61.0, gx / 61.0, gy / 61.0); r1.w *= 0.6; rc = phTint(rc, r0, phF * 0.4); rc = phTint(rc, r1, phF * (0.25 + 0.75 * dB.g)); rc = phTint(rc, r2, phF * 0.8); vec2 rb = r1.xy * 0.35 + r2.xy * 0.3;
+                  if (phN > 0.0) { vec4 r3 = phGd(0.0, q.yx / 13.0, gx.yx / 13.0, gy.yx / 13.0); rc = phTint(rc, r3, phN * 0.9); rb += r3.yx * 0.3 * phN; }
                   bump += rb * bq * rk * phF; }
                 c = mix(c, rc, rk); bump += (bB * 0.6 + bC * 0.2 + bD * 0.25 * nearK) * rk * (1.0 - 0.5 * phF); }
               // snow lies on high ground but slides off the steep faces
@@ -1562,7 +1563,8 @@
     }
 
     // last thing before a frame is drawn: choose the ground patches this camera needs
-    view(camera, dens) { const y = Math.max(camera.position.y, 1), far = 3.3 / dens / G.airK(y, 0); this.land.update(camera, far); this.abroad.update(camera, far); this.trees.view(camera); (this.street || (this.street = new G.Street(this))).view(camera); (this.fittings || (this.fittings = new G.Fittings(this))).view(camera.position); }
+    view(camera, dens) { const y = Math.max(camera.position.y, 1), far = 3.3 / dens / G.airK(y, 0); this.land.update(camera, far); this.abroad.update(camera, far); this.trees.view(camera); (this.street || (this.street = new G.Street(this))).view(camera); (this.fittings || (this.fittings = new G.Fittings(this))).view(camera.position); (this.rocks || (this.rocks = new G.Rocks(this))).view(camera.position); }
+    desertAt(x, z) { return desertF(x, z); }
     // how far the finest ground and the trees reach, from the graphics settings
     setDetail(viewKm, fx) { this.abroad.range = clamp(viewKm / 46, 0.6, 1.4) * 8000; this.land.range = this.abroad.range / 2; this.trees.far.value = clamp(2200 + 2400 * fx, 2800, 4700); }
 

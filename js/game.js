@@ -1302,7 +1302,7 @@
     if (isAuto()) auto.lvl = autoStart();
     applyGfx();
     if (g.post && eff().post) renderer.setRenderTarget(g.post.rt); // shaders differ between the HDR frame and the screen
-    g.world.street = new G.Street(g.world); g.world.fittings = new G.Fittings(g.world); G.fx.warm(); { const b = G.buildBomb(G.WEAPONS.tsar), h = g.world._heapMesh(1), q = new T.Mesh(h.geometry, h.material); q.receiveShadow = true; b.visible = h.visible = q.visible = false; scene.add(b, q); } // these used to be made at the first city and the first big blast, which froze the picture there
+    g.world.street = new G.Street(g.world); g.world.fittings = new G.Fittings(g.world); g.world.rocks = new G.Rocks(g.world); G.fx.warm(); { const b = G.buildBomb(G.WEAPONS.tsar), h = g.world._heapMesh(1), q = new T.Mesh(h.geometry, h.material); q.receiveShadow = true; b.visible = h.visible = q.visible = false; scene.add(b, q); } // these used to be made at the first city and the first big blast, which froze the picture there
     renderer.compile(scene, camera); renderer.setRenderTarget(null); // build every shader now, so none is compiled mid-flight (that is what causes first-look stutter)
     { // the shadow passes use small shaders of their own, one for plain and one for repeated shapes
       const b = new T.BoxGeometry(1, 1, 1), depth = (side) => new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, side });
