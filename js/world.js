@@ -46,7 +46,7 @@
     { name: 'Zahrium', x: 600, z: 50000, r: 3800, seed: 13, style: 'gulf', core: 0.42, mid: 0.72, hmax: 400, hmid: 75, tallP: 0.45 },
     { name: 'Qasmira', x: -21000, z: 42000, r: 3500, seed: 14, style: 'cairo', core: 0.1, mid: 0.72, hmax: 140, hmid: 34, tallP: 0.07 },
     // Jordan: the capital, the northern governorates of Zarqa and Irbid, Jerash and Madaba, and Petra in the south
-    { name: 'Rashadun', x: -48000, z: 34000, r: 3600, seed: 15, style: 'levant', core: 0, mid: 0.52, hmax: 120, hmid: 22, tallP: 0.012 },
+    { name: 'Rashadun', x: -48000, z: 34000, r: 3600, seed: 15, style: 'levant', kit: 'levant', core: 0, mid: 0.52, hmax: 120, hmid: 22, tallP: 0.012 },
     { name: 'Zerindal', x: -40500, z: 28200, r: 1900, seed: 21, style: 'levant', green: 0.6, core: 0, mid: 0.4, hmax: 60, hmid: 18, tallP: 0, ind: 0.2 },
     { name: 'Orbesh', x: -50500, z: 22000, r: 2200, seed: 22, style: 'levant', core: 0, mid: 0.45, hmax: 70, hmid: 20, tallP: 0.006 },
     { name: 'Taromere', x: -52500, z: 28000, r: 800, seed: 24, style: 'levant', town: true, core: 0, mid: 0.2, hmax: 30, hmid: 14, tallP: 0, ind: 0 },
@@ -1007,6 +1007,8 @@
         [1, 2].forEach((k) => { if (bm[k]) { const bs = bm[k].geometry.boundingSphere; this.fineBatches.push({ m: bm[k], x: cx + bs.center.x, y: bs.center.y, z: cz + bs.center.z, r: bs.radius, far: k === 1 ? 4200 : 10000 }); } });
       });
     }
+    // tells the towns of Blender models what is in view
+    cutTowns(cam) { if (!this.towns) return; const F = this._fr || (this._fr = new T.Frustum()), M = this._fm || (this._fm = new T.Matrix4()); F.setFromProjectionMatrix(M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); for (let i = 0; i < this.towns.length; i++) this.towns[i].cut(F.planes); }
     // lift a building out of its batch into a mesh of its own, so it can be moved
     _detach(b) {
       if (b.mesh) return b.mesh; if (b.kit) return b.kit.lift(b); this.fitDirty = true;
@@ -1156,7 +1158,7 @@
       // level of detail: lodK is how many screen pixels a metre covers relative to a 1080p screen at the normal field of view,
       // so every cut-off below sits where the object has shrunk to well under a pixel, whatever the resolution or zoom
       const lod = clamp(this.lodK || 1, 0.75, 4), full = this.cullDist || 46000;
-      if (cam && this.town) this.town.view(cam, lod); TR.U.uCloudT.value = this.now; if (cam) this.trees.update(cam); if (cam) G.cullParked(this, cam, lod);
+      if (cam && this.towns) for (let i = 0; i < this.towns.length; i++) this.towns[i].view(cam, lod); TR.U.uCloudT.value = this.now; if (cam) this.trees.update(cam); if (cam) G.cullParked(this, cam, lod);
       if (cam && this.treeChunks) { const td = full * 0.55 + 9000, y2 = cam.y * cam.y; for (let i = 0; i < this.treeChunks.length; i++) { const t = this.treeChunks[i], dx = cam.x - t.x, dz = cam.z - t.z;
         if (t.far) { const lim = Math.min(t.far * lod, full) + t.pad; t.im.visible = dx * dx + dz * dz + y2 < lim * lim; } else t.im.visible = Math.abs(dx) < td && Math.abs(dz) < td && cam.y < 60000; } }
       if (cam && this.fineBatches) { for (let i = 0; i < this.fineBatches.length; i++) { const t = this.fineBatches[i], dx = cam.x - t.x, dy = cam.y - t.y, dz = cam.z - t.z, lim = t.far * lod + t.r; t.m.visible = dx * dx + dy * dy + dz * dz < lim * lim; } }

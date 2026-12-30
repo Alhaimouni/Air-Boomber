@@ -1,7 +1,8 @@
-"""Builds the houses of the Blender town and writes js/towndata.js and img/town/far.webp + mask.webp.
+"""Builds the houses of the Blender cities and writes, for the town, js/towndata.js and img/town/far.webp + mask.webp.
 
     pip install bpy pillow numpy        (Blender as a Python module, 5.x)
-    python tools/town/kit.py            every model;  --only casa,hall for some;  --look DIR draws pictures;  --blend FILE keeps the scene
+    python tools/town/kit.py            every model;  --only casa,hall for some (writes nothing; --quick leaves out the baking);  --look DIR draws pictures;  --blend FILE keeps the scene
+    --kit levant                        the buildings of Rashadun: js/levantdata.js and img/levant
 
 Each building comes out twice. Near by: every window, shutter and railing as geometry, with the shade of its corners worked
 out per vertex. Far off: a few dozen triangles carrying a picture of the detailed one, baked by Cycles.
@@ -13,8 +14,14 @@ import bpy
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import shape
 from shape import Model, SURF
-from models import BUILD
+KIT = sys.argv[sys.argv.index('--kit') + 1] if '--kit' in sys.argv else 'town'
+if KIT == 'levant':
+    from levant import BUILD
+    shape.MOST[0] = 3.2
+else:
+    from models import BUILD
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '../..'))
 TILE, SS, COLS = 512, 2, 4       # size of one building's picture, how much larger it is baked, pictures in a row
@@ -229,7 +236,7 @@ def main():
         uvs, dens = pack(low, TILE)
         hi, lo = mesh(name, [f[0] for f in faces], {'col': C, 'mask': M}), mesh(name + ' far', [q[0] for q in low], None, uvs)
         S = TILE * SS
-        a, b = bake(hi, lo, mc, S), bake(hi, lo, mm, S)
+        a, b = (bake(hi, lo, mc, S), bake(hi, lo, mm, S)) if '--quick' not in sys.argv else (np.ones((S, S, 4), np.float32),) * 2
         ox, oy = i % COLS * TILE, i // COLS * TILE
         for src, dst in ((a, col), (b, msk)):
             w = src[..., 3].reshape(TILE, SS, TILE, SS).sum((1, 3))
@@ -237,13 +244,13 @@ def main():
             dst[oy:oy + TILE, ox:ox + TILE] = spread(v, (w > 0) * 1.0, 24)
         L, LN, U, LX = [], [], [], []
         W, H = COLS * TILE, rows * TILE
-        for (pts, _), uv in zip(low, uvs):
+        for (pts, wt), uv in zip(low, uvs):
             p = [Vector(q) for q in pts]
             nor = (p[1] - p[0]).cross(p[2] - p[0]).normalized()
             k0 = len(L)
             for q, e in zip(p, uv):
                 L.append((round(q.x * POS), round(q.z * POS), round(-q.y * POS), 0))
-                LN.append((round(nor.x * 127), round(nor.z * 127), round(-nor.y * 127), 9))
+                LN.append((round(nor.x * 127), round(nor.z * 127), round(-nor.y * 127), 9 if wt > 0.99 else 8))  # 8: small things on the roof, left out from very far
                 U.append((round((ox + e[0] * TILE) / W * 65535), round((oy + (1 - e[1]) * TILE) / H * 65535)))
             LX += [k0 + t for j in range(1, len(p) - 1) for t in (0, j, j + 1)]
         P = np.array([q for f in low for q in f[0]])
@@ -270,12 +277,12 @@ def main():
     if '--only' in sys.argv:
         return
     from PIL import Image
-    os.makedirs(ROOT + '/img/town', exist_ok=True)
+    os.makedirs(ROOT + '/img/' + KIT, exist_ok=True)
     im = lambda a: Image.fromarray(np.uint8(np.clip(a, 0, 1) * 255 + 0.5))
-    im(srgb(col)).save(ROOT + '/img/town/far.webp', quality=88, method=6)
-    im(msk).save(ROOT + '/img/town/mask.webp', quality=90, method=6)
-    with open(ROOT + '/js/towndata.js', 'w') as f:
-        f.write('// Made by tools/town/kit.py from models built in Blender. Do not edit.\nG.TOWNDATA = ' + json.dumps(dict(pos=POS, models=out), separators=(',', ':'))[:-1] + ',"bin":"' + base64.b64encode(bytes(blob)).decode() + '"};\n')
+    im(srgb(col)).save(ROOT + '/img/' + KIT + '/far.webp', quality=88, method=6)
+    im(msk).save(ROOT + '/img/' + KIT + '/mask.webp', quality=90, method=6)
+    with open(ROOT + '/js/' + KIT + 'data.js', 'w') as f:
+        f.write('// Made by tools/town/kit.py from models built in Blender. Do not edit.\nG.' + KIT.upper() + 'DATA = ' + json.dumps(dict(pos=POS, models=out), separators=(',', ':'))[:-1] + ',"bin":"' + base64.b64encode(bytes(blob)).decode() + '"};\n')
 
 
 if __name__ == '__main__':

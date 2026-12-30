@@ -1018,7 +1018,7 @@
   // the rest of the picture follows the camera: sky, haze, sun, shadows, weather. at: what the shadows are centred on
   function finishCamera(dt, at) {
     const fx = G.fx;
-    camera.updateProjectionMatrix(); camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
+    camera.updateProjectionMatrix(); camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert(); g.world.cutTowns(camera);
     const K = G.Sky, hdr = !!(g.post && eff().post), space = G.smoothstep(14000, 75000, camera.position.y); daylight(dt, hdr, space);
     const cpg = g.model.userData.cp; if (cpg && cpg.glass) cpg.glass.uniforms.sunV.value.copy(G.SUN).transformDirection(camera.matrixWorldInverse); // sun glint on the canopy
     sky.position.copy(camera.position);

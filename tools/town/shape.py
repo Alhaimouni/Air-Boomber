@@ -5,7 +5,7 @@ and a paint number: 0 keeps its colour, 1 takes the wall colour of the copy in t
 """
 import math, random
 
-SURF = dict(plaster=0, brick=1, concrete=2, stone=3, tiles=4, felt=5, plain=6, glass=7, metal=8)
+SURF = dict(plaster=0, brick=1, concrete=2, stone=3, tiles=4, felt=5, plain=6, glass=7, metal=8, ashlar=9)
 
 
 def hexc(h):
@@ -16,8 +16,11 @@ WHITE, TRIM, STONE, DARK, WOOD = hexc(0xf4f0e8), hexc(0xe9e2d2), hexc(0xcdbf9f),
 TILE, SLATE, IRON, FELT, CONC = hexc(0xa9573a), hexc(0x565d66), hexc(0x24272a), hexc(0x6d6a64), hexc(0xa3a19b)
 
 
-def finer(s, most=1.7):  # cuts long stretches of wall, so that shade falls off near an edge and not over the whole wall
-    s = sorted(s)
+MOST = [1.7]  # how long a stretch of wall may be before it is cut
+
+
+def finer(s):  # cuts long stretches of wall, so that shade falls off near an edge and not over the whole wall
+    s, most = sorted(s), MOST[0]
     out = [s[0]]
     for a, b in zip(s, s[1:]):
         k = max(1, math.ceil((b - a) / most))
