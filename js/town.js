@@ -1,20 +1,20 @@
-// Cities whose buildings are models made in Blender (tools/town): Oravento, and Rashadun after Amman. Near by a house is drawn with every
+// Cities whose buildings are models made in Blender (tools/town): Oravento, and Rashadun after Amman; and the airports of all of them. Near by a house is drawn with every
 // window, shutter and railing as geometry, all copies of a model in one go; further off as a few dozen triangles with a picture of it baked in
 // Blender, all houses of a 700 m square in one mesh. A house that is hit is lifted out into a mesh of its own, like the other buildings (World._detach).
 (function () {
   'use strict';
   const T = THREE, S0 = G.WX.S0, V3 = T.Vector3, CELL = 700;
-  // near: how far the full models reach, in metres; most: how many of them are drawn at once, the nearest first (of these only the ones in view); look: how stained the walls are, and how bright
-  const SETS = { town: { data: 'TOWNDATA', near: 170, most: 170, look: [0.42, 1] }, levant: { data: 'LEVANTDATA', near: 135, most: 120, look: [0.15, 1.2] } };
+  // near: how far the full models reach, in metres; most: how many of them are drawn at once, the nearest first (of these only the ones in view); look: how stained the walls are, how bright, and how rough the plaster and concrete
+  const SETS = { town: { data: 'TOWNDATA', near: 170, most: 170, look: [0.42, 1, 1] }, levant: { data: 'LEVANTDATA', near: 135, most: 120, look: [0.15, 1.2, 1] }, airport: { data: 'AIRPORTDATA', near: 190, most: 110, look: [0.1, 1, 0.4] } };
   function open(id) {
     const S = SETS[id]; if (S.kits) return S; const D = G[S.data], s = atob(D.bin), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); D.bin = null; S.buf = u.buffer; S.D = D; S.kits = {};
-    const blank = (r, g, b) => { const t = new T.DataTexture(new Uint8Array([r, g, b, 255]), 1, 1); t.needsUpdate = true; return t; }, U = S.U = { uLk: { value: new T.Vector2(S.look[0], S.look[1]) }, tTown: { value: blank(150, 140, 125) }, tTownM: { value: blank(0, 0, 0) } }; // the pictures for far off
+    const blank = (r, g, b) => { const t = new T.DataTexture(new Uint8Array([r, g, b, 255]), 1, 1); t.needsUpdate = true; return t; }, U = S.U = { uLk: { value: new T.Vector3(...S.look) }, tTown: { value: blank(150, 140, 125) }, tTownM: { value: blank(0, 0, 0) } }; // the pictures for far off
     const pic = (f, key, srgb) => new T.TextureLoader().load('img/' + id + '/' + f + '.webp?v=1', (t) => { t.flipY = false; t.colorSpace = srgb ? T.SRGBColorSpace : T.NoColorSpace; t.anisotropy = 4; t.needsUpdate = true; U[key].value = t; });
     pic('far', 'tTown', true); pic('mask', 'tTownM', false); return S;
   }
   function kit(S, name) {
-    if (S.kits[name]) return S.kits[name]; const arr = (r, C) => new C(S.buf, r[0], r[1]), metres = (a) => { const n = a.length / 4, o = new Float32Array(n * 3); for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) o[i * 3 + k] = a[i * 4 + k] / S.D.pos; return o; };
-    const m = S.D.models.find((q) => q.name === name), hp = arr(m.hi[0], Int16Array), hn = arr(m.hi[1], Int8Array), hc = arr(m.hi[2], Uint8Array).slice();
+    if (S.kits[name]) return S.kits[name]; const D = S.D, m = D.models.find((q) => q.name === name), step = m.pos || D.pos, arr = (r, C) => new C(S.buf, r[0], r[1]), metres = (a) => { const n = a.length / 4, o = new Float32Array(n * 3); for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) o[i * 3 + k] = a[i * 4 + k] / step; return o; };
+    const hp = arr(m.hi[0], Int16Array), hn = arr(m.hi[1], Int8Array), hc = arr(m.hi[2], Uint8Array).slice();
     for (let i = 0; i < hc.length; i += 4) hc[i + 3] += hp[i + 3] * 4 + hn[i + 3] * 16; // paint, corner of the pane, surface
     const near = new T.BufferGeometry(), b = m.box;
     near.setAttribute('position', new T.BufferAttribute(metres(hp), 3)); near.setAttribute('normal', new T.BufferAttribute(hn, 4, true)); near.setAttribute('kCol', new T.BufferAttribute(hc, 4)); near.setIndex(new T.BufferAttribute(arr(m.hi[3], m.big ? Uint32Array : Uint16Array), 1));
@@ -49,7 +49,7 @@
           ${near ? 'float kc = kCol.a + 0.5; vSurf = floor(kc / 16.0); kc = mod(kc, 16.0); vPane = vec2(mod(floor(kc / 4.0), 2.0), floor(kc / 8.0)); vPaint = floor(mod(kc, 4.0)); vCol = kCol.rgb / 255.0;' : 'vKuv = kUv;'}`);
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
           varying vec3 vWp, vWo, vLc, vAcc; varying vec4 vWall; flat varying vec3 vNl; ${near ? 'varying vec3 vCol; varying vec2 vPane; flat varying float vSurf, vPaint;' : 'varying vec2 vKuv; uniform sampler2D tTown, tTownM;'}
-          uniform vec4 uHit[${H}]; uniform vec4 uHitT[${H}]; uniform int uHitN; uniform float uNow, uLv, uCr; uniform vec2 uLk; ${G.Photo.PARS}
+          uniform vec4 uHit[${H}]; uniform vec4 uHitT[${H}]; uniform int uHitN; uniform float uNow, uLv, uCr; uniform vec3 uLk; ${G.Photo.PARS}
           vec2 gWb = vec2(0.0); vec3 gWt = vec3(1.0, 0.0, 0.0), gWu = vec3(0.0, 1.0, 0.0), gGlow = vec3(0.0); float gGlass = 0.0, gHot = 0.0, gMetal = 0.0;
           float fhash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
           float fnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(fhash(i), fhash(i+vec2(1,0)), f.x), mix(fhash(i+vec2(0,1)), fhash(i+vec2(1,1)), f.x), f.y); }
@@ -66,10 +66,10 @@
           if (ash) { vec3 n = vNl; vec2 a = vec2(abs(n.y) > 0.5 ? vLc.x : dot(vLc, normalize(vec3(n.z, 0.0, -n.x))), abs(n.y) > 0.5 ? vLc.z : vLc.y) / vec2(0.62, 0.29); float r = floor(a.y); a.x += 0.5 * mod(r, 2.0) + 0.2 * fhash(vec2(r, 3.0)); // courses of cut stone, no two blocks quite alike
             float px = dist * 0.0011, k = 1.0 - smoothstep(0.05, 0.16, px), h = fhash(vec2(floor(a.x), r) + floor(vWall.a * 90.0)); vec2 e = (0.5 - abs(fract(a) - 0.5)) * vec2(0.62, 0.29); float j = 1.0 - smoothstep(0.005, 0.012 + px, min(e.x, e.y));
             c *= mix(vec3(1.0), mix(vec3(0.86, 0.85, 0.83), vec3(1.07, 1.05, 1.0), h), k) * (1.0 - 0.34 * j * k * min(1.0, 0.012 / (px + 0.004))); }
-          if (vSurf > 6.5 && vSurf < 7.5) { glass = 1.0; id = fract(vCol.r + vWall.a); }
+          bool hall = abs(vSurf - 10.0) < 0.5; if (hall || (vSurf > 6.5 && vSurf < 7.5)) { glass = 1.0; id = hall ? vCol.r : fract(vCol.r + vWall.a); }
           else if (uPh > 0.0 && (vSurf < 6.5 || ash)) { // the photographs the rest of the game is made of
             float k = uPh * smoothstep(420.0, 200.0, dist); vec3 n = vNl; bool roof = n.y > 0.2; vec3 t = abs(n.y) > 0.96 ? vec3(1.0, 0.0, 0.0) : normalize(vec3(n.z, 0.0, -n.x)); vec2 q = abs(n.y) > 0.96 ? vLc.xz : vec2(dot(vLc, t), vLc.y / sqrt(1.0 - n.y * n.y)); q += vWall.a * 7.0;
-            float s = ash ? 2.0 : vSurf; if (s < 5.5) { vec4 a = phW(s, q / (s < 0.5 ? 3.1 : s < 1.5 ? 1.7 : s < 2.5 ? 4.6 : s < 3.5 ? 3.4 : 4.5)); float w = s < 0.5 ? 0.35 : ash ? 0.3 : 1.0; a.w *= w; c = phTint(c, a, k * w); 
+            float s = ash ? 2.0 : vSurf; if (s < 5.5) { vec4 a = phW(s, q / (s < 0.5 ? 3.1 : s < 1.5 ? 1.7 : s < 2.5 ? 4.6 : s < 3.5 ? 3.4 : 4.5)); float w = s < 0.5 ? 0.35 : ash ? 0.3 : 1.0; if (s < 2.5) w *= uLk.z; a.w *= w; c = phTint(c, a, k * w); 
               #ifndef USE_INSTANCING
               t = normalize(t);
               #else
@@ -85,8 +85,13 @@
             ${near ? `vec3 V = (vWp - cameraPosition) / max(dist, 0.01), N = normalize(cross(dFdx(vWp), dFdy(vWp))); if (dot(N, V) > 0.0) N = -N; vec3 Tn = normalize(cross(vec3(0.0, 1.0, 0.0), N));
             g = room(vPane, vec3(dot(V, Tn) / 1.6 * 5.0, V.y / 2.0 * 5.0, max(-dot(V, N), 0.02)), h3, clamp(dist / 200.0 - 0.3, 0.0, 1.0)) * 0.75;
             float drape = h2 < 0.62 ? smoothstep(0.0, 0.02, abs(vPane.x - 0.5) - (0.18 + 0.24 * h3)) : 0.0, fold = 0.75 + 0.25 * sin(vPane.x * 75.0 + 2.0 * sin(vPane.y * 3.0)); if (h2 > 0.8) { drape = smoothstep(0.0, 0.02, vPane.y - (0.25 + 0.6 * h3)); fold = 0.8 + 0.2 * step(0.3, fract(vPane.y * 22.0)); }
-            vec3 cloth = (h3 < 0.5 ? vec3(0.62, 0.6, 0.55) : vec3(0.5, 0.42, 0.32)) * fold; g = mix(g, cloth * 0.42 * (0.35 + 0.65 * vCol.g), drape * (1.0 - gone)); glow = lamp * lit * mix(0.18 + g * 2.2, cloth * 0.8, drape);` : 'glow *= 1.0 - 0.78 * smoothstep(0.35, 0.75, texture2D(tTownM, vKuv, 3.0).r); /* walls of glass: no glare from afar */'}
+            vec3 cloth = (h3 < 0.5 ? vec3(0.62, 0.6, 0.55) : vec3(0.5, 0.42, 0.32)) * fold; g = mix(g, cloth * 0.42 * (0.35 + 0.65 * vCol.g), drape * (1.0 - gone)); glow = lamp * lit * mix(0.18 + g * 2.2, cloth * 0.8, drape);
+            if (hall) { /* the glass of a big hall: a pale floor, a ceiling with rows of lamps and a wall far behind */
+              float y0 = vLc.y > 5.3 ? 5.2 : 0.2, y1 = vLc.y > 5.3 ? max(16.0, vLc.y + 3.0) : 4.9, ty = (V.y < 0.0 ? y0 - vLc.y : y1 - vLc.y) / (abs(V.y) < 1e-3 ? 1e-3 : V.y), tz = 24.0 / max(length(V.xz), 0.05), t = min(ty, tz); vec3 q = vWp + V * t; float fine = clamp(1.5 - dist / 260.0, 0.0, 1.0);
+              g = ty > tz ? vec3(0.2, 0.19, 0.175) * (0.7 + 0.5 * fine * step(0.55, fract((q.x + q.z) / 9.0)) * step(q.y, y0 + 3.4)) : V.y < 0.0 ? vec3(0.3, 0.29, 0.27) * (0.85 + 0.15 * step(0.04, fract(q.x / 3.0)) * step(0.04, fract(q.z / 3.0))) : vec3(0.26, 0.26, 0.25) + vec3(0.9, 0.86, 0.75) * fine * step(0.8, fract(q.x / 4.5)) * step(0.35, fract(q.z / 4.5));
+              g *= mix(0.75, 0.3, clamp(t / 40.0, 0.0, 1.0)); glow = vec3(1.0, 0.86, 0.66) * (0.12 + g * 2.6) * step(0.001, sk.z); }` : 'glow *= 1.0 - 0.78 * smoothstep(0.35, 0.75, texture2D(tTownM, vKuv, 3.0).r); /* walls of glass: no glare from afar */'}
             g *= 1.0 - 0.6 * gone; c = mix(c, g, glass); gGlass = glass * (1.0 - gone); gGlow = glow * glass * (1.0 - min(1.0, dmg * 1.6)) * step(uLv, 0.01); }
+          ${near ? 'if (abs(vSurf - 11.0) < 0.5) gGlow = c * 1.5 * sk.y * (1.0 - min(1.0, dmg * 1.6)); /* the letters of a sign shine at night */' : ''}
           soot = clamp(soot, 0.0, 1.0); float sm = smoothstep(0.0, 0.75, soot * (0.75 + 0.6 * tex)); c *= mix(1.0, 0.13, sm); gGlass *= 1.0 - sm * 0.7;
           if (hole > 0.0) { float edge = smoothstep(0.0, 0.16, hole), slab = 1.0 - smoothstep(0.1, 0.16, abs(fract(vWo.y / 3.2 + (tex - 0.5) * 0.3 * hole) - 0.5) * (1.0 + hole)); c = mix(vec3(0.2, 0.19, 0.175) * (0.3 + 1.1 * tex), mix(vec3(0.012, 0.011, 0.01), vec3(0.11, 0.1, 0.09) * (0.5 + tex), slab * 0.8), edge); gGlass = 0.0; }
           float em = fnoise(tp * vec2(0.55, 1.1) + 3.0) * 0.6 + fnoise(tp * 2.6 + vec2(0.0, -uNow * 0.35)) * 0.4; gHot = clamp(hot, 0.0, 1.2) * smoothstep(0.0, 0.35, hole) * smoothstep(0.52, 0.8, em) * (0.75 + 0.25 * sin(uNow * 7.0 + em * 30.0));
@@ -118,7 +123,7 @@
       if (!this.sets.has(name)) this.sets.set(name, { K, L: [] }); const e = { x, z, r: Math.hypot(hw, hd), b: null, wall, accent, seed, sx, name, near: false, M: new T.Matrix4().set(rc * sx, 0, -rs, x, 0, 1, 0, 0, rs * sx, 0, rc, z, 0, 0, 0, 1) }; this.sets.get(name).L.push(e);
       const ck = Math.floor(x / CELL) + ',' + Math.floor(z / CELL); let c = this.cells.get(ck); if (!c) this.cells.set(ck, c = { L: [] }); c.L.push(e); e.c = c;
       const b = e.b = Object.assign({ mesh: null, x: cx, z: cz, hw, hd, rot, rc, rs, ex, ez, h, top: K.h, vol, hp: 1 + vol / 50000, alive: true, scorched: false, ox0: x, oy0: 0, oz0: z, par: this.group, bm: null, rg: null, value: Math.max(1500, Math.round(vol * 0.5 * ((o && o.mult) || 1) / 100) * 100), name: null, airport: false, kind: 'bld', landmark: false, kit: this, copy: e, K }, o);
-      b.maxHp = b.hp; w.buildings.push(b); w.targetCount++;
+      b.maxHp = b.hp; w.buildings.push(b); if (!b.airport) w.targetCount++;
       for (let ix = Math.floor((cx - ex) / 250); ix <= Math.floor((cx + ex) / 250); ix++) for (let iz = Math.floor((cz - ez) / 250); iz <= Math.floor((cz + ez) / 250); iz++) { const k = ix + ',' + iz; let a = w.grid.get(k); if (!a) w.grid.set(k, a = []); a.push(b); }
       return b;
     }
@@ -181,7 +186,7 @@
     // World._panes: its windows in world coordinates
     panes(b) {
       const g = b.K.near, P = g.attributes.position.array, C = g.attributes.kCol.array, X = g.index.array, tri = [], col = [], area = []; let sum = 0;
-      for (let i = 0; i < X.length; i += 3) { if (C[X[i] * 4 + 3] >> 4 !== 7) continue; const q = []; for (let k = 0; k < 3; k++) { const j = X[i + k] * 3, x = P[j] * b.copy.sx, z = P[j + 2]; q.push(b.ox0 + x * b.rc - z * b.rs, P[j + 1], b.oz0 + x * b.rs + z * b.rc); }
+      for (let i = 0; i < X.length; i += 3) { const sf = C[X[i] * 4 + 3] >> 4; if (sf !== 7 && sf !== 10) continue; const q = []; for (let k = 0; k < 3; k++) { const j = X[i + k] * 3, x = P[j] * b.copy.sx, z = P[j + 2]; q.push(b.ox0 + x * b.rc - z * b.rs, P[j + 1], b.oz0 + x * b.rs + z * b.rc); }
         const ux = q[3] - q[0], uy = q[4] - q[1], uz = q[5] - q[2], vx = q[6] - q[0], vy = q[7] - q[1], vz = q[8] - q[2], nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, l = Math.hypot(nx, ny, nz); if (l < 0.05) continue; sum += l / 2; area.push(sum); tri.push(q.concat([nx / l, ny / l, nz / l])); col.push([0.3, 0.36, 0.4]); }
       return { tri, col, area, sum };
     }

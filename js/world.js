@@ -494,12 +494,17 @@
   // airport stands and taxiways: poured concrete in slabs, joints, tyre and oil stains, yellow guide lines. lay = metres from the middle, z = half width
   G.apronMaterial = () => paintGround(new T.MeshStandardMaterial({ color: 0x6b6b67, roughness: 0.93 }), 'apron', '', `
       float hw = vSt.z, n1 = fnoise(p * 0.03 + hw), n2 = fnoise(p * 0.55), tone = fhash(floor(p / 7.5) + hw); bool taxi = hw < 16.0;
-      c *= (taxi ? 0.62 : 0.86) * (0.86 + 0.2 * n1 + (0.12 * (tone - 0.5) + 0.12 * (n2 - 0.5)) * clamp(1.3 - w, 0.0, 1.0));
+      c *= (taxi ? 0.62 : hw > 90.0 ? 1.2 : 0.86) * (0.86 + 0.2 * n1 + (0.12 * (tone - 0.5) + 0.12 * (n2 - 0.5)) * clamp(1.3 - w, 0.0, 1.0));
       vec2 j = abs(fract(p / 7.5) - 0.5) * 7.5; c *= 1.0 - 0.42 * clamp(aab(3.75 - j.x, -0.1, 0.07, w) + aab(3.75 - j.y, -0.1, 0.07, w), 0.0, 1.0);
       float oil = smoothstep(0.66, 0.9, fnoise(p * 0.12 + 9.0) * 0.7 + n2 * 0.3); c *= 1.0 - 0.4 * oil;
       vec3 yel = vec3(0.62, 0.4, 0.03);
       if (taxi) { float a = abs(p.x); c *= 1.0 - 0.2 * aab(a, 1.5, 4.0, 1.2); c = mix(c, yel, aab(a, -0.18, 0.18, w) * 0.9); c = mix(c, yel, (aab(a, hw - 1.3, hw - 1.1, w) + aab(a, hw - 0.8, hw - 0.6, w)) * 0.8); }
-      else if (hw > 90.0) { float q = mod(p.y + 40.0, 80.0) - 40.0; c = mix(c, yel, aab(abs(q), -0.17, 0.17, w) * step(-hw * 0.72, p.x) * 0.85); c = mix(c, yel, aab(abs(p.x + hw * 0.72), -0.17, 0.17, w) * 0.85); c = mix(c, vec3(0.55), aab(abs(abs(q) - 34.0), -0.12, 0.12, w) * step(0.0, p.x) * 0.6); }`, true);
+      else if (hw > 90.0) { float q = mod(p.y + 40.0, 80.0) - 40.0; c = mix(c, yel, aab(abs(q), -0.17, 0.17, w) * step(-hw * 0.72, p.x) * 0.85); c = mix(c, yel, aab(abs(p.x + hw * 0.72), -0.17, 0.17, w) * 0.85); c = mix(c, vec3(0.55), aab(abs(abs(q) - 34.0), -0.12, 0.12, w) * step(0.0, p.x) * 0.6);
+        float nl = uWx[${G.WX.S0}].y; if (nl > 0.0) { vec2 m = vec2(p.x - hw - 2.0, mod(p.y, 80.0) - 40.0); gPool = vec3(1.0, 0.9, 0.72) * nl * (1.5 * exp(-dot(m, m) / 2600.0) * smoothstep(300.0, 230.0, abs(p.y)) + 0.05); } }`, true); /* the floodlights on their masts, js/airports.js */
+  // the roads of an airport, 14 or 15 m wide: a broken line in the middle, a line along each edge
+  G.accessMaterial = () => paintGround(new T.MeshStandardMaterial({ color: 0x2f3134, roughness: 0.95 }), 'access', ASPHALT, `
+      float a = abs(p.x), nl = uWx[${G.WX.S0}].y; c = asphalt(c * (0.9 + 0.25 * fnoise(p * 0.07)), p, w); c *= 1.0 - 0.12 * aab(abs(a - 3.2), 0.6, 1.3, 0.8);
+      c = mix(c, vec3(0.52), (aab(a, -0.1, 0.1, w) * aab(fract(p.y / 9.0), 0.0, 0.4, w / 9.0) + aab(a, vSt.z - 0.75, vSt.z - 0.6, w)) * 0.75); if (nl > 0.0) gPool = vec3(1.0, 0.8, 0.55) * 0.14 * nl;`, true);
   function makeCityMaterial(env) {
     const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0.0, side: T.DoubleSide });
     m.onBeforeCompile = cityPatch; G.sunShadow(m); if (env) { m.envMap = env; m.envMapIntensity = 1; } return m;
@@ -561,7 +566,7 @@
       { const own = new T.Mesh(new T.BufferGeometry(), makeCityMaterial(cityEnv)); own.visible = false; this.scene.add(own); } // a building that is hit is drawn from both sides; this gets that shader built while loading
  this.hits = []; this.hitT = 0; this.now = 0; this.farDirty = true;
       this.destroyedCount = 0; this.targetCount = 0;
-      this.airdef = new G.AirDef(this); this._terrain(); AIRPORTS.forEach((a, i) => this._airport(a, i)); this._carrier(); this._spaceCenter();
+      this.airdef = new G.AirDef(this); this._terrain(); AIRPORTS.forEach((a, i) => this._airport(a, i)); G.airportsReady(this); this._carrier(); this._spaceCenter();
       G.buildCity(this); this.airdef.ready(); this._paved(); this._roads();
       this._batch();
       this._trees(); this._scenery(); this._nightLamps(); this.devhouse = new G.DevHouse(this);
@@ -816,13 +821,13 @@
         this.rwMat = new T.MeshStandardMaterial({ map: runwayTexture(), roughness: 0.9 }); G.sunShadow(this.rwMat);
         this.apMat = G.apronMaterial();
         this.shoulderMat = new T.MeshStandardMaterial({ color: 0x55585a, roughness: 0.95 });
-        this.roadMat = new T.MeshStandardMaterial({ color: 0x2f3134, roughness: 0.95 });
+        this.roadMat = G.accessMaterial(); this.lotMat = G.lampLit(new T.MeshStandardMaterial({ color: 0x3a3c3e, roughness: 0.95 }));
       }
       const rw = new T.Mesh(new T.PlaneGeometry(60, 3600), this.rwMat);
       rw.rotation.x = -Math.PI / 2; rw.position.set(ox, 0.08, oz); rw.receiveShadow = true; sc.add(rw);
       const slab = (x0, x1, z0, z1, mat, y) => {
         const pg = new T.PlaneGeometry(x1 - x0, z1 - z0), wx = x1 - x0, wz = z1 - z0, m = new T.Mesh(pg, mat || this.apMat);
-        if (!mat) { const u = pg.attributes.uv, la = new Float32Array(12); for (let i = 0; i < 4; i++) { const a = (u.getX(i) - 0.5) * wx, b = (u.getY(i) - 0.5) * wz; la.set(wx > wz && wz < 40 ? [b, a, wz / 2] : [a, b, wx / 2], i * 3); } pg.setAttribute('lay', new T.BufferAttribute(la, 3)); }
+        if (!mat || mat === this.roadMat) { const u = pg.attributes.uv, la = new Float32Array(12); for (let i = 0; i < 4; i++) { const a = (u.getX(i) - 0.5) * wx, b = (u.getY(i) - 0.5) * wz; la.set(wx > wz && wz < 40 ? [b, a, wz / 2] : [a, b, wx / 2], i * 3); } pg.setAttribute('lay', new T.BufferAttribute(la, 3)); }
         m.rotation.x = -Math.PI / 2; m.position.set((x0 + x1) / 2 + ox, y || 0.05, (z0 + z1) / 2 + oz); m.receiveShadow = true; sc.add(m);
         this.paved.push([x0 + ox, x1 + ox, z0 + oz, z1 + oz]);
       };
@@ -830,43 +835,18 @@
       slab(-42, 42, -1860, 1860, this.shoulderMat, 0.03);
       slab(130, 160, -1750, 1750);
       [-1700, -600, 600, 1700].forEach((z) => slab(30, 130, z - 15, z + 15));
-      slab(160, 560, -480, 480);
-      if (main) { slab(-410, -390, -4200, 1200, this.roadMat); slab(-390, 130, 1185, 1200, this.roadMat); }
-      else if (!ap.noLink) { const t = CITIES.find((c) => c.name === ap.city), tx = t.x - ox, reach = (z, s) => { let x = tx - s * t.r; for (let i = 0; i < 40 && !G.cityPaved(t, x + ox, z + oz); i++) x += s * 25; return x; }; if (tx > 0) slab(560, reach(-402, 1), -410, -395, this.roadMat); else slab(reach(-202, -1), -42, -210, -195, this.roadMat); }
+      const E = G.APRON_END, A = G.buildAirport(this, ap, idx); slab(160, E, -480, 480); // aircraft stand on this one; behind it the buildings, the road past them and the car park
+      slab(E, 646, -480, -410, this.shoulderMat); slab(E, 646, -395, 500, this.shoulderMat); slab(646, 660, -395, 500, this.roadMat); slab(660, A.lot[1], A.lot[2], A.lot[3], this.lotMat);
+      if (main) { slab(-390, 660, -1950, -1935, this.roadMat); slab(646, 660, -1935, -410, this.roadMat); }
+      if (main) { slab(E, 660, -410, -395, this.roadMat); slab(-410, -390, -4200, 1200, this.roadMat); slab(-390, 130, 1185, 1200, this.roadMat); }
+      else if (!ap.noLink) { const t = CITIES.find((c) => c.name === ap.city), tx = t.x - ox, reach = (z, s) => { let x = tx - s * t.r; for (let i = 0; i < 40 && !G.cityPaved(t, x + ox, z + oz); i++) x += s * 25; return x; }; if (tx > 0) slab(E, reach(-402, 1), -410, -395, this.roadMat); else { slab(reach(-202, -1), -95, -210, -195, this.roadMat); slab(-110, -95, -1935, -210, this.roadMat); slab(-110, 660, -1950, -1935, this.roadMat); slab(646, 660, -1935, -410, this.roadMat); slab(E, 660, -410, -395, this.roadMat); } } // west of the runway the road goes round its end
+      else slab(E, 660, -410, -395, this.roadMat);
       // lights
       const L = (x, z, r, g, b) => { this.lamps.push([x + ox, 0.6, z + oz, r, g, b, 1.5, 0.45]); };
       for (let z = -1800; z <= 1800; z += 60) { L(-31, z, 1, 0.95, 0.8); L(31, z, 1, 0.95, 0.8); }
       for (let x = -27; x <= 27; x += 6) { L(x, 1802, 0.1, 1, 0.2); L(x, -1802, 1, 0.1, 0.1); }
       for (let i = 1; i <= 14; i++) for (let k = -1; k <= 1; k++) L(k * 3, 1800 + i * 30, 1, 1, 1);
       for (let z = -1740; z <= 1740; z += 90) L(145, z, 0.2, 0.4, 1);
-      // buildings
-      const steel = [0x9aa3aa, 0xb7b9b4, 0x8c959c, 0xa9a08c], nh = main ? 4 : 2;
-      for (let i = 0; i < nh; i++) {
-        const gb = new GB(), col = C(steel[(i + idx) % 4]);
-        const arch = new T.CylinderGeometry(1, 1, 1, 20, 1, false, 0, Math.PI);
-        gb.add(arch, 0, 0, 0, 28, 80, 46, col, 0, 0, Math.PI / 2);
-        gb.box(40.2, 0, 0, 0.6, 14, 70, C(0x3a3f45), null);
-        gb.box(0, 0, 0, 80, 0.3, 92, C(0x4a4d50));
-        this.addBuilding(gb, ox + 500, 0, oz - 330 + i * 220, { name: 'Hangar', airport: true, ch: 26 });
-      }
-      { // control tower
-        const gb = new GB();
-        gb.cyl(0, 0, 0, 5, 38, 10, C(0xc9c9c4), [3, 4, 1, 3]);
-        gb.cyl(0, 38, 0, 9, 6, 10, C(0x2c4a6a), [2, 6, 2, 1], { top: 1.25, capCol: C(0x8a8c8e) });
-        gb.cyl(0, 44, 0, 1, 10, 6, C(0xc23a2a));
-        this.addBuilding(gb, ox + 300, 0, oz - 620, { name: 'Control tower', airport: true });
-      }
-      { // terminal
-        const gb = new GB();
-        if (main) { gb.box(0, 0, 0, 60, 18, 420, C(0x4d6f8f), [3, 4.5, 2, 9], C(0xd8d8d2)); gb.box(-40, 0, 0, 22, 9, 300, C(0xb0aeaa), [5, 4, 3, 4]); }
-        else gb.box(0, 0, 0, 44, 12, 170, C(idx === 1 ? 0x8a917c : 0x4d6f8f), [3.5, 4, idx === 1 ? 3 : 2, 5], C(0xd8d8d2));
-        this.addBuilding(gb, ox + 640, 0, oz + (main ? 0 : 260), { name: 'Terminal', airport: true });
-      }
-      // parked aircraft
-      const parked = main ? [['a320', 545, -160], ['a320', 545, 0], ['a320', 545, 160]] : idx === 1 ? [['f16', 330, 60], ['typhoon', 330, 110], ['su27', 330, 170], ['mig29', 330, 230], ['a10', 330, 290], ['rafale', 330, 350], ['b1', 345, 430], ['b52', 400, -40], ['tu160', 250, -360]] : [['a320', 545, 250], ['a320', 430, 120]].slice(0, idx === 2 ? 2 : 1);
-      parked.forEach((p, i) => {
-        G.parkAircraft(this, p[0], ox + p[1], 0, oz + p[2], -Math.PI / 2, (i + idx * 2 + 1) % 5);
-      });
       // the flight line beside the take-off end, noses towards the taxiway: any of these can be taken on foot (js/walk.js)
       const line = G.flightLine(idx); slab(160, 305, line.z0, 1700); line.forEach((p) => G.parkAircraft(this, p.id, ox + p.x, 0, oz + p.z, Math.PI / 2, 0));
     }
@@ -899,7 +879,7 @@
       const radarMat = new T.MeshStandardMaterial({ color: 0x8a9097, metalness: 0.6, roughness: 0.4 });
       const spin = (x, y, z, w, h, sp) => { const r = new T.Mesh(new T.BoxGeometry(w, h, 0.5), radarMat); r.position.set(x, y, z); this.scene.add(r); (this.spinners || (this.spinners = [])).push({ m: r, sp }); };
       spin(c.x + 30, Y + 41, c.z + 47, 9, 3.4, 1.6); spin(c.x + 30, Y + 33, c.z + 39, 4, 2, -3.2);
-      AIRPORTS.forEach((a) => spin(a.x + 300, 47.5, a.z - 620, 7, 2.6, 1.4));
+      this.apRadars.forEach((a) => spin(a[0], a[1], a[2], 7, 2.6, 1.4));
       // escort destroyers
       const ship = (x, z, rot) => {
         const sb = new GB(), hc = C(0x6a7179), sc2 = C(0x7c838b), dk = C(0x3c4046);
@@ -1113,7 +1093,7 @@
         b.hp -= power * 4 * f * f;
         if (b.hp <= 0) {
           this.destroy(b, delayFn ? delayFn(d) : Math.random() * 0.4, power > 100 || noTopple ? null : p);
-          if (b.airport) out.penalty += 20000; else { out.money += b.value; out.destroyed++; if (b.name) out.names.push(b.name); }
+          if (b.airport) out.penalty += b.fine || 20000; else { out.money += b.value; out.destroyed++; if (b.name) out.names.push(b.name); }
         } else {
           if (!b.scorched) { this.scorch(b, p); if (!b.airport) { out.money += Math.round(b.value * 0.1); out.damaged++; } }
         }
@@ -1317,7 +1297,7 @@
         const con = h > 420 - cold * 900 || vnoise(x / 6000 + 2, z / 6000) > 0.56 ? 0 : 1, wood = fo > 0.35, size = wood ? 27 + rnd() * 12 : 11 + rnd() * 8;
         return [size * (h > 1000 ? 0.75 : 1), (wood ? 0 : 4) + con + (rnd() < 0.5 ? 2 : 0)];
       };
-      this.trees = new TR.Trees(this.scene, (x, z) => this.groundHeight(x, z), plant, this.parkTrees || []); this.treeChunks = [];
+      this.trees = new TR.Trees(this.scene, (x, z) => this.groundHeight(x, z), plant, (this.parkTrees || []).concat(this.apTrees || [])); this.treeChunks = [];
       const merge = (parts) => { // parts: [geometry, x, y, z, sx, sy, sz]
         const pos = [], nor = [], v = new T.Vector3();
         parts.forEach((p) => { const gg = p[0].index ? p[0].toNonIndexed() : p[0], a = gg.attributes.position, n = gg.attributes.normal;

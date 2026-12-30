@@ -25,7 +25,7 @@ def draw(show, folder, col, srgb):
     w.node_tree.nodes['Background'].inputs[1].default_value = 0.7
     s = bpy.data.objects.new('s', bpy.data.lights.new('s', 'SUN')); s.data.energy = 3.5; s.rotation_euler = (0.85, 0.1, -0.6); sc.collection.objects.link(s)
     cam = bpy.data.objects.new('c', bpy.data.cameras.new('c')); sc.collection.objects.link(cam); sc.camera = cam; cam.data.angle = math.radians(35)
-    sc.render.resolution_x, sc.render.resolution_y, sc.cycles.samples = 760, 560, 16
+    sc.render.resolution_x, sc.render.resolution_y, sc.cycles.samples = 760, 560, 6
     sc.view_settings.view_transform = 'Standard'
     for hi, lo in show:
         lo.hide_render = hi.hide_render = True
