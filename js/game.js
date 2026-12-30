@@ -46,7 +46,9 @@
   const isAuto = () => gfx.preset === 'auto';
   const useAA = () => (isAuto() ? !(isMobile && (window.devicePixelRatio || 1) >= 2) : gfx.aa); // on a dense phone screen MSAA costs a lot and shows little
   const bootGfx = { aa: useAA(), power: gfx.power }; // these two only take effect when the renderer is created
-  const renderer = new T.WebGLRenderer({ canvas, antialias: bootGfx.aa, logarithmicDepthBuffer: true, powerPreference: gfx.power, stencil: false });
+  // The film-look frame smooths its own edges. Smoothing the canvas under it as well shows nothing and costs a laptop chip milliseconds, so that is only for settings that draw straight to the canvas
+  bootGfx.screen = bootGfx.aa && !(isAuto() ? gfx.autoLvl < 0 || (LADDER[gfx.autoLvl] || LADDER[0]).post : gfx.post);
+  const renderer = new T.WebGLRenderer({ canvas, antialias: bootGfx.screen, logarithmicDepthBuffer: true, powerPreference: gfx.power, stencil: false });
   const auto = { lvl: 0, n: 0, t: 0, low: 0, ok: 0, hold: 0, backoff: 20, wait: 3, from: -1 };
   const eff = () => (isAuto() ? LADDER[auto.lvl] : gfx); // the settings actually in force
   // device pixels per CSS pixel: Auto never renders above 2x (a 3x phone screen is nine times the work of 1x for no visible gain)
@@ -140,7 +142,7 @@
     $('gShadows').checked = E.shadows; $('gPost').checked = !!E.post; $('gSea').checked = E.sea; $('gAA').checked = bootGfx.aa && useAA();
     $('gAuto').textContent = isAuto() ? 'Auto is holding ' + Math.min(60, gfx.fpsCap || 60) + ' FPS by adjusting resolution and detail. Now on step ' + (auto.lvl + 1) + ' of ' + LADDER.length + (auto.lvl ? '' : ' (full detail)') + '. Moving any slider below switches to Custom.' : 'Fixed settings. Choose Auto to let the game adjust itself to this device.'; $('gFpsCap').value = String(gfx.fpsCap); $('gShowFps').checked = gfx.showFps; $('gPower').value = gfx.power;
     $('gGpu').textContent = gpuName();
-    $('gReload').classList.toggle('hidden', useAA() === bootGfx.aa && gfx.power === bootGfx.power);
+    $('gReload').classList.toggle('hidden', useAA() === bootGfx.aa && (!bootGfx.aa || bootGfx.screen || !!E.post || isAuto()) && gfx.power === bootGfx.power);
     const px = renderer.getDrawingBufferSize(new T.Vector2()); $('gRes').textContent = px.x + ' × ' + px.y + ' pixels';
   }
   function setGfx(k, v, custom) { if ((custom || k === 'aa') && isAuto()) { Object.assign(gfx, LADDER[auto.lvl], { aa: bootGfx.aa }); gfx.preset = 'custom'; } gfx[k] = v; if (custom) gfx.preset = 'custom'; saveGfx(); applyGfx(); syncGfxUI(); }
@@ -247,7 +249,7 @@
     else if (s.rocket) { ap = g.homeAp = G.PAD; g.flight.reset(new V3(G.PAD.x, s.gearH, G.PAD.z)); G.Space.start(s); }
     else if (!air) g.flight.reset(new V3(ap.x, s.gearH, ap.z + 1650), 0, 0);
     g.ammo = s.weapons.map((w) => ({ def: G.WEAPONS[w.type], count: w.count, max: w.count })); g.weaponIdx = 0; g.flares = s.flares;
-    g.state = 'fly'; g.time = 0; g.sortie = 0; g.hasFlown = !!air; g.view = 0; g.camYaw = 0; g.camPitch = 0; g.zoom = 1; g.dropT = 0; g.flareT = 0; g.passT = 0; g.deadT = 0;
+    g.state = 'fly'; g.warmView = true; g.time = 0; g.sortie = 0; g.hasFlown = !!air; g.view = 0; g.camYaw = 0; g.camPitch = 0; g.zoom = 1; g.dropT = 0; g.flareT = 0; g.passT = 0; g.deadT = 0;
     g.gearPrev = g.flight.gear; g.flapPrev = g.flight.flaps; g.flapSet = g.flight.flapsTarget; g.hotBrakes = false; g.flapOverMsg = false; g.gearMove = g.flapMove = false; g.bump = 0; g.buffet = 0; g.headY = 0; g.gearWarn = false;
     g.deadCam = null; g.deadPart = null; G.fx.wreck.clear(); g.hasFlownMission = false; $('btnAgain').textContent = 'Fly again'; g.helpHidden = false; g.camFwd = new V3(0, 0, -1); g.model.visible = true; g.shock = null; g.samGrace = 25;
     g.missiles.forEach((m) => scene.remove(m.mesh)); g.missiles.length = 0;
@@ -1261,7 +1263,10 @@
       hangar.look(hTgt, hAng, hPitch, hDist); G.Lights.frame(hModel, save.lights, navT, 0.35, 0.8, 1, renderer.getDrawingBufferSize(_v2).y, hcam.fov); wing.update(dt, keys, G.pad); hangar.render(eff().post ? g.post : null, raw);
     } else if (g.state === 'cine') { updateCine(dt); renderWorld(); }
     else if (g.state === 'walk') { updateWalk(dt); renderWorld(); }
-    else if (g.state === 'fly' || g.state === 'dead') { update(dt); renderWorld(); G.Story.afterRender(); }
+    else if (g.state === 'fly' || g.state === 'dead') {
+      // the first frame of a flight is drawn from the cockpit too, out of sight: the driver only finishes its shaders and pictures when they are really used, and that took over half a second at the first look inside
+      if (g.warmView) { g.warmView = false; if (g.state === 'fly' && !g.view && g.model.userData.cockpit) { g.view = 1; update(dt); renderWorld(); g.view = 0; } }
+      update(dt); renderWorld(); G.Story.afterRender(); }
     else if (now - pauseR > 250) { pauseR = now; renderWorld(); } // nothing moves while paused: redraw four times a second, not sixty
   }
 
@@ -1269,7 +1274,8 @@
   setTimeout(() => {
     G.fx = new G.FX(scene);
     g.world = new G.World(scene, cityEnv);
-    const post = new G.Post(renderer, scene, bootGfx.aa ? 4 : 0); g.post = post.ok ? post : null; g.farShadow = new G.FarShadow(renderer, scene); g.cabin = new G.CabinLight(renderer);
+    const shared = /intel|uhd|iris|mali|adreno|powervr/i.test(gpuName()) && !/arc\(tm\) a/i.test(gpuName()); // graphics built into the processor share its memory: two samples a pixel cost them a fifth of the frame less than four
+    const post = new G.Post(renderer, scene, bootGfx.aa ? (shared ? 2 : 4) : 0); g.post = post.ok ? post : null; g.farShadow = new G.FarShadow(renderer, scene); g.cabin = new G.CabinLight(renderer);
     g.weather = new G.WX.Weather(scene, g.world);
     g.weather.onHit = () => { G.fx.flash = 1; G.fx.shake = Math.max(G.fx.shake, 0.8); G.audio.explosion(20, 0.5); msg('Lightning strike — the metal skin carried it round you', 'bad'); };
     spawnTraffic(); spawnNaval(); spawnBalloons();
