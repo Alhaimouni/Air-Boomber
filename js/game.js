@@ -50,6 +50,8 @@
   // The film-look frame smooths its own edges. Smoothing the canvas under it as well shows nothing and costs a laptop chip milliseconds, so that is only for settings that draw straight to the canvas
   bootGfx.screen = bootGfx.aa && !(isAuto() ? gfx.autoLvl < 0 || (LADDER[gfx.autoLvl] || LADDER[0]).post : gfx.post);
   const renderer = new T.WebGLRenderer({ canvas, antialias: bootGfx.screen, logarithmicDepthBuffer: true, powerPreference: gfx.power, stencil: false }); G.depth.init(renderer);
+  // three.js puts whatever has its middle behind the camera last, though a block of houses one stands in the middle of hides nearly everything else. Such things come first here, so that the rest is skipped unseen
+  const front = (o) => (o.z > 1 ? -2 : o.z); renderer.setOpaqueSort((a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || a.material.id - b.material.id || front(a) - front(b) || a.id - b.id);
   const auto = { lvl: 0, n: 0, t: 0, low: 0, ok: 0, hold: 0, backoff: 20, wait: 3, from: -1 };
   const eff = () => (isAuto() ? LADDER[auto.lvl] : gfx); // the settings actually in force
   // device pixels per CSS pixel: Auto never renders above 2x (a 3x phone screen is nine times the work of 1x for no visible gain)

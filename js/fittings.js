@@ -59,7 +59,7 @@
   const _c = new T.Color();
   class Fittings {
     constructor(world) {
-      this.w = world; this.at = new T.Vector3(1e9, 0, 0); this.near = new T.Vector3(1e9, 0, 0); const box = new T.BoxGeometry(1, 1, 1); box.translate(0, 0.5, 0); const drum = new T.CylinderGeometry(0.5, 0.5, 1, 10, 1); drum.translate(0, 0.5, 0);
+      this.w = world; this.fr = new T.Frustum(); this.pm = new T.Matrix4(); this.at = new T.Vector3(1e9, 0, 0); this.near = new T.Vector3(1e9, 0, 0); const box = new T.BoxGeometry(1, 1, 1); box.translate(0, 0.5, 0); const drum = new T.CylinderGeometry(0.5, 0.5, 1, 10, 1); drum.translate(0, 0.5, 0);
       const mk = (g, max, fade, col, rail) => { const mat = new T.MeshStandardMaterial({ roughness: 0.85, metalness: 0, vertexColors: !!col });
         mat.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\nfloat away = distance(cameraPosition, instanceMatrix[3].xyz); transformed *= smoothstep(${fade.toFixed(1)}, ${(fade * 0.9).toFixed(1)}, away);`);
           // on two houses in three the balcony has iron railings: the plain sides are cut into bars; where those get thinner than a pixel, every third pixel stands for them
@@ -67,21 +67,33 @@
             sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vRl; varying float vRk;').replace('#include <color_fragment>', `#include <color_fragment>
               if (vRk > 0.5 && vRl.y > 0.075) { float u = vRl.z > 1.07 ? vRl.x : vRl.z, w = max(fwidth(u), 1e-4), bars = mod(floor(gl_FragCoord.x), 3.0); if (vRl.y < 0.92 && vRl.y > 0.12 && (w < 0.03 ? fract(u / 0.12) > 0.24 : bars > 0.5)) discard; diffuseColor.rgb = vec3(0.035, 0.037, 0.04); }`); } };
         G.sunShadow(mat); mat.customProgramCacheKey = () => 'fit|' + fade + !!col + !!rail;
-        const m = new T.InstancedMesh(g, mat, max); m.instanceMatrix.setUsage(T.DynamicDrawUsage); m.instanceColor = new T.InstancedBufferAttribute(new Float32Array(max * 3), 3); m.instanceColor.setUsage(T.DynamicDrawUsage); m.frustumCulled = false; m.receiveShadow = true; m.matrixAutoUpdate = false; m.count = 0; m.visible = false; m.max = max; world.scene.add(m); return m; };
+        const m = new T.InstancedMesh(g, mat, max); m.instanceMatrix.setUsage(T.DynamicDrawUsage); m.instanceColor = new T.InstancedBufferAttribute(new Float32Array(max * 3), 3); m.instanceColor.setUsage(T.DynamicDrawUsage); m.frustumCulled = false; m.receiveShadow = true; m.matrixAutoUpdate = false; m.count = 0; m.visible = false; m.max = max; m.M = new Float32Array(max * 16); m.K = new Float32Array(max * 3); m.n = 0; m.of = []; world.scene.add(m); return m; };
       this.box = mk(box, 16000, ROOF); this.drum = mk(drum, 6000, ROOF); this.bal = mk(balconyShape(), 5000, WALL, true, true); this.unit = mk(box, 1500, WALL); this.awn = mk(awningShape(), 1500, WALL, true); this.all = [this.box, this.drum, this.bal, this.unit, this.awn];
     }
     add(m, L, b) {
-      const M = m.instanceMatrix.array, K = m.instanceColor.array, bc = b.rc, bs = b.rs; let n = m.count; for (let i = 0; i < L.length && n < m.max; i += 8, n++) {
+      const M = m.M, K = m.K, bc = b.rc, bs = b.rs, from = m.n; let n = from; for (let i = 0; i < L.length && n < m.max; i += 8, n++) {
         const k = n * 16, a = L[i + 3] + b.rot, c = Math.cos(a), s = Math.sin(a), X = L[i], Z = L[i + 2], sx = L[i + 4], sy = L[i + 5], sz = L[i + 6];
         M[k] = c * sx; M[k + 1] = 0; M[k + 2] = s * sx; M[k + 3] = 0; M[k + 4] = 0; M[k + 5] = sy; M[k + 6] = 0; M[k + 7] = 0; M[k + 8] = -s * sz; M[k + 9] = 0; M[k + 10] = c * sz; M[k + 11] = 0; M[k + 12] = b.ox0 + X * bc - Z * bs; M[k + 13] = b.oy0 + L[i + 1]; M[k + 14] = b.oz0 + X * bs + Z * bc; M[k + 15] = 1;
-        _c.setHex(L[i + 7]); K[n * 3] = _c.r; K[n * 3 + 1] = _c.g; K[n * 3 + 2] = _c.b; } m.count = n;
+        _c.setHex(L[i + 7]); K[n * 3] = _c.r; K[n * 3 + 1] = _c.g; K[n * 3 + 2] = _c.b; } m.n = n; if (n > from) m.of.push({ from, n: n - from, x: b.x, y: b.h / 2, z: b.z, r: Math.hypot(b.hw, b.hd, b.h / 2) + 4, on: false });
     }
-    done(m) { m.visible = m.count > 0; if (!m.count) return; m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, m.count * 16); m.instanceMatrix.needsUpdate = true; m.instanceColor.clearUpdateRanges(); m.instanceColor.addUpdateRange(0, m.count * 3); m.instanceColor.needsUpdate = true; }
-    view(cam) {
-      const w = this.w, up = cam.y - Math.max(0, w.rawHeight(cam.x, cam.z)); if (up > ROOF + 250) { if (this.on) { this.on = false; this.all.forEach((m) => { m.visible = false; }); this.at.x = this.near.x = 1e9; } return; } this.on = true;
-      const far = this.at.distanceToSquared(cam) > 3600 || w.fitDirty, close = this.near.distanceToSquared(cam) > 400 || w.fitDirty; if (!far && !close) return; w.fitDirty = false;
-      if (far) { this.at.copy(cam); const L = []; w.forNear(cam.x, cam.z, ROOF, (b) => { if (!b.fit || b.mesh || !b.alive) return; const d = Math.hypot(b.x - cam.x, b.z - cam.z, b.h - cam.y); if (d < ROOF + 80) L.push([d, b]); }); L.sort((a, b) => a[0] - b[0]); this.box.count = this.drum.count = 0; L.forEach((e) => { this.add(this.box, e[1].fit[0], e[1]); this.add(this.drum, e[1].fit[1], e[1]); }); this.done(this.box); this.done(this.drum); }
-      if (close) { this.near.copy(cam); const L = []; if (up < 600) w.forNear(cam.x, cam.z, WALL, (b) => { if (!b.walls || b.mesh || !b.alive) return; const d = Math.hypot(b.x - cam.x, b.z - cam.z, Math.max(0, cam.y - b.h)) - Math.max(b.hw, b.hd); if (d < WALL + 20) L.push([d, b]); }); L.sort((a, b) => a[0] - b[0]); this.bal.count = this.unit.count = this.awn.count = 0; L.forEach((e) => { const b = e[1], q = b.hang || (b.hang = walls(b)); this.add(this.bal, q[0], b); this.add(this.unit, q[1], b); this.add(this.awn, q[2], b); }); this.done(this.bal); this.done(this.unit); this.done(this.awn); }
+    // Everything round the camera is laid out in m.M and m.K, house by house; only the houses in view, and those a little beside it, are sent on. That is
+    // done again when one comes into view that was left out
+    send(m, cam, force) {
+      const P = this.fr.planes, L = m.of; let need = force; for (let i = 0; i < L.length && !need; i++) { const h = L[i]; if (!h.on && this.sees(P, h, 0)) need = true; } if (!need) return;
+      const A = m.instanceMatrix.array, C = m.instanceColor.array; let n = 0; for (let i = 0; i < L.length; i++) { const h = L[i]; h.on = this.sees(P, h, 5 + 0.3 * Math.hypot(h.x - cam.x, h.z - cam.z)); if (!h.on) continue; A.set(m.M.subarray(h.from * 16, (h.from + h.n) * 16), n * 16); C.set(m.K.subarray(h.from * 3, (h.from + h.n) * 3), n * 3); n += h.n; }
+      m.count = n; m.visible = n > 0; if (!n) return; m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, n * 16); m.instanceMatrix.needsUpdate = true; m.instanceColor.clearUpdateRanges(); m.instanceColor.addUpdateRange(0, n * 3); m.instanceColor.needsUpdate = true;
+    }
+    sees(P, h, more) { for (let k = 0; k < 4; k++) { const q = P[k]; if (q.normal.x * h.x + q.normal.y * h.y + q.normal.z * h.z + q.constant < -h.r - more) return false; } return true; }
+    view(camera) {
+      const cam = camera.position, was = this.on; this.fr.setFromProjectionMatrix(this.pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); const made = this.lay(cam); if (this.on) this.all.forEach((m, i) => this.send(m, cam, !was || (made & (i < 2 ? 1 : 2)) > 0));
+    }
+    // returns 1 when the roofs were laid out again, 2 for the walls
+    lay(cam) {
+      const w = this.w, up = cam.y - Math.max(0, w.rawHeight(cam.x, cam.z)); if (up > ROOF + 250) { if (this.on) { this.on = false; this.all.forEach((m) => { m.visible = false; }); this.at.x = this.near.x = 1e9; } return 0; } this.on = true;
+      const far = this.at.distanceToSquared(cam) > 3600 || w.fitDirty, close = this.near.distanceToSquared(cam) > 400 || w.fitDirty; if (!far && !close) return 0; w.fitDirty = false;
+      if (far) { this.at.copy(cam); const L = []; w.forNear(cam.x, cam.z, ROOF, (b) => { if (!b.fit || b.mesh || !b.alive) return; const d = Math.hypot(b.x - cam.x, b.z - cam.z, b.h - cam.y); if (d < ROOF + 80) L.push([d, b]); }); L.sort((a, b) => a[0] - b[0]); [this.box, this.drum].forEach((m) => { m.n = 0; m.of = []; }); L.forEach((e) => { this.add(this.box, e[1].fit[0], e[1]); this.add(this.drum, e[1].fit[1], e[1]); }); }
+      if (close) { this.near.copy(cam); const L = []; if (up < 600) w.forNear(cam.x, cam.z, WALL, (b) => { if (!b.walls || b.mesh || !b.alive) return; const d = Math.hypot(b.x - cam.x, b.z - cam.z, Math.max(0, cam.y - b.h)) - Math.max(b.hw, b.hd); if (d < WALL + 20) L.push([d, b]); }); L.sort((a, b) => a[0] - b[0]); [this.bal, this.unit, this.awn].forEach((m) => { m.n = 0; m.of = []; }); L.forEach((e) => { const b = e[1], q = b.hang || (b.hang = walls(b)); this.add(this.bal, q[0], b); this.add(this.unit, q[1], b); this.add(this.awn, q[2], b); }); }
+      return (far ? 1 : 0) + (close ? 2 : 0);
     }
   }
   G.Fittings = Fittings;
