@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Air Boomber by Haimouni — Flight Simulator</title>
-<link rel="stylesheet" href="css/style.css?v=116">
-<link rel="stylesheet" href="css/story.css?v=116">
-<link rel="stylesheet" href="css/loading.css?v=116">
-<link rel="preload" as="script" href="js/game.js?v=116">
+<link rel="stylesheet" href="css/style.css?v=117">
+<link rel="stylesheet" href="css/story.css?v=117">
+<link rel="stylesheet" href="css/loading.css?v=117">
+<link rel="preload" as="script" href="js/game.js?v=117">
 </head>
 <body>
 <canvas id="gl"></canvas>
@@ -21,7 +21,7 @@
   <header><h1>AIR BOOMBER</h1><div class="by">BY HAIMOUNI</div></header>
   <div class="run" aria-hidden="true"><div class="trail"><div class="smoke"></div></div><div class="jet"><img src="img/loading/jet.webp?v=1" alt=""></div><div class="num"><i></i></div></div>
 </div>
-<script src="js/loading.js?v=116"></script>
+<script src="js/loading.js?v=117"></script>
 
 <div id="topbar"><span id="money">$0</span><span id="sortie"></span><span id="clock"></span></div>
 <div id="fps" class="hidden">-- FPS</div>
@@ -102,8 +102,8 @@
       </div>
       <button id="btnMore" class="wide" aria-expanded="false" aria-controls="moreOpts"><b>More</b><span id="moreSum"></span></button>
       <div id="moreOpts" class="hidden">
-        <label class="sand sel" title="Chosen before the flight. The clock then runs by itself while you fly, from sunrise through sunset into night">Time of day <select id="tod"></select></label>
-        <label class="sand sel" title="Random can be clear, rain or storms, each over part of the map. Your choice is for the next flight only">Weather <select id="weather"></select></label>
+        <label class="sand sel" title="Midday unless you change it. The clock then runs by itself while you fly, from sunrise through sunset into night">Time of day <select id="tod"></select></label>
+        <label class="sand sel" title="Clear unless you change it. Random can be clear, rain or storms, each over part of the map. Your choice is for the next flight only">Weather <select id="weather"></select></label>
         <label class="sand sel" title="How long a full day and night takes">A full day lasts <select id="dayLen"></select></label>
         <div class="brief" id="mBrief"></div>
       </div>
@@ -188,79 +188,79 @@
   <button id="padClose" class="primary">Done</button>
 </div></div>
 
-<script src="lib/three.min.js?v=116"></script>
-<script src="js/data.js?v=116"></script>
-<script src="js/physics.js?v=116"></script>
-<script src="js/rocket.js?v=116"></script>
-<script src="js/weather.js?v=116"></script>
-<script src="js/sky.js?v=116"></script>
-<script src="js/airframe.js?v=116"></script>
-<script src="js/exhaust.js?v=116"></script>
-<script src="js/fleet.js?v=116"></script>
-<script src="js/fleet2.js?v=116"></script>
-<script src="js/f16jodata.js?v=116"></script>
-<script src="js/f16jo.js?v=116"></script>
-<script src="js/blend.js?v=116"></script>
-<script src="js/skin.js?v=116"></script>
-<script src="js/fitout.js?v=116"></script>
-<script src="js/pilot.js?v=116"></script>
-<script src="js/cockpit.js?v=116"></script>
-<script src="js/flex.js?v=116"></script>
-<script src="js/vapour.js?v=116"></script>
-<script src="js/lights.js?v=116"></script>
-<script src="js/models.js?v=116"></script>
-<script src="js/render.js?v=116"></script>
-<script src="js/hangar.js?v=116"></script>
-<script src="js/photo.js?v=116"></script>
-<script src="js/fields.js?v=116"></script>
-<script src="js/terrain.js?v=116"></script>
-<script src="js/street.js?v=116"></script>
-<script src="js/fittings.js?v=116"></script>
-<script src="js/flora.js?v=116"></script>
-<script src="js/rocks.js?v=116"></script>
-<script src="js/grove.js?v=116"></script>
-<script src="js/country.js?v=116"></script>
-<script src="js/scars.js?v=116"></script>
-<script src="js/crowd.js?v=116"></script>
-<script src="js/roads.js?v=116"></script>
-<script src="js/world.js?v=116"></script>
-<script src="js/airfield.js?v=116"></script>
-<script src="js/cityplan.js?v=116"></script>
-<script src="js/lands.js?v=116"></script>
-<script src="js/airdef.js?v=116"></script>
-<script src="js/moon.js?v=116"></script>
-<script src="js/towndata.js?v=116"></script>
-<script src="js/levantdata.js?v=116"></script>
-<script src="js/airportdata.js?v=116"></script>
-<script src="js/town.js?v=116"></script>
-<script src="js/airports.js?v=116"></script>
-<script src="js/city.js?v=116"></script>
-<script src="js/devhouse.js?v=116"></script>
-<script src="js/home.js?v=116"></script>
-<script src="js/peopledata.js?v=116"></script>
-<script src="js/gait.js?v=116"></script>
-<script src="js/crewdata.js?v=116"></script>
-<script src="js/people.js?v=116"></script>
-<script src="js/copilot.js?v=116"></script>
-<script src="js/laguna.js?v=116"></script>
-<script src="js/car.js?v=116"></script>
-<script src="js/laptop.js?v=116"></script>
-<script src="js/family.js?v=116"></script>
-<script src="js/walk.js?v=116"></script>
-<script src="js/shatter.js?v=116"></script>
-<script src="js/nuke.js?v=116"></script>
-<script src="js/effects.js?v=116"></script>
-<script src="js/audio.js?v=116"></script>
-<script src="js/hud.js?v=116"></script>
-<script src="js/spaceview.js?v=116"></script>
-<script src="js/maks.js?v=116"></script>
-<script src="js/x15.js?v=116"></script>
-<script src="js/joystick.js?v=116"></script>
-<script src="js/cinema.js?v=116"></script>
-<script src="js/storydata.js?v=116"></script>
-<script src="js/story.js?v=116"></script>
-<script src="js/jobs.js?v=116"></script>
-<script src="js/menu.js?v=116"></script>
-<script>Loading.game('js/game.js?v=116');</script>
+<script src="lib/three.min.js?v=117"></script>
+<script src="js/data.js?v=117"></script>
+<script src="js/physics.js?v=117"></script>
+<script src="js/rocket.js?v=117"></script>
+<script src="js/weather.js?v=117"></script>
+<script src="js/sky.js?v=117"></script>
+<script src="js/airframe.js?v=117"></script>
+<script src="js/exhaust.js?v=117"></script>
+<script src="js/fleet.js?v=117"></script>
+<script src="js/fleet2.js?v=117"></script>
+<script src="js/f16jodata.js?v=117"></script>
+<script src="js/f16jo.js?v=117"></script>
+<script src="js/blend.js?v=117"></script>
+<script src="js/skin.js?v=117"></script>
+<script src="js/fitout.js?v=117"></script>
+<script src="js/pilot.js?v=117"></script>
+<script src="js/cockpit.js?v=117"></script>
+<script src="js/flex.js?v=117"></script>
+<script src="js/vapour.js?v=117"></script>
+<script src="js/lights.js?v=117"></script>
+<script src="js/models.js?v=117"></script>
+<script src="js/render.js?v=117"></script>
+<script src="js/hangar.js?v=117"></script>
+<script src="js/photo.js?v=117"></script>
+<script src="js/fields.js?v=117"></script>
+<script src="js/terrain.js?v=117"></script>
+<script src="js/street.js?v=117"></script>
+<script src="js/fittings.js?v=117"></script>
+<script src="js/flora.js?v=117"></script>
+<script src="js/rocks.js?v=117"></script>
+<script src="js/grove.js?v=117"></script>
+<script src="js/country.js?v=117"></script>
+<script src="js/scars.js?v=117"></script>
+<script src="js/crowd.js?v=117"></script>
+<script src="js/roads.js?v=117"></script>
+<script src="js/world.js?v=117"></script>
+<script src="js/airfield.js?v=117"></script>
+<script src="js/cityplan.js?v=117"></script>
+<script src="js/lands.js?v=117"></script>
+<script src="js/airdef.js?v=117"></script>
+<script src="js/moon.js?v=117"></script>
+<script src="js/towndata.js?v=117"></script>
+<script src="js/levantdata.js?v=117"></script>
+<script src="js/airportdata.js?v=117"></script>
+<script src="js/town.js?v=117"></script>
+<script src="js/airports.js?v=117"></script>
+<script src="js/city.js?v=117"></script>
+<script src="js/devhouse.js?v=117"></script>
+<script src="js/home.js?v=117"></script>
+<script src="js/peopledata.js?v=117"></script>
+<script src="js/gait.js?v=117"></script>
+<script src="js/crewdata.js?v=117"></script>
+<script src="js/people.js?v=117"></script>
+<script src="js/copilot.js?v=117"></script>
+<script src="js/laguna.js?v=117"></script>
+<script src="js/car.js?v=117"></script>
+<script src="js/laptop.js?v=117"></script>
+<script src="js/family.js?v=117"></script>
+<script src="js/walk.js?v=117"></script>
+<script src="js/shatter.js?v=117"></script>
+<script src="js/nuke.js?v=117"></script>
+<script src="js/effects.js?v=117"></script>
+<script src="js/audio.js?v=117"></script>
+<script src="js/hud.js?v=117"></script>
+<script src="js/spaceview.js?v=117"></script>
+<script src="js/maks.js?v=117"></script>
+<script src="js/x15.js?v=117"></script>
+<script src="js/joystick.js?v=117"></script>
+<script src="js/cinema.js?v=117"></script>
+<script src="js/storydata.js?v=117"></script>
+<script src="js/story.js?v=117"></script>
+<script src="js/jobs.js?v=117"></script>
+<script src="js/menu.js?v=117"></script>
+<script>Loading.game('js/game.js?v=117');</script>
 </body>
 </html>
