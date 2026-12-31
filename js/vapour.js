@@ -37,7 +37,7 @@
         if (c > -0.2 && c < 1 && W[k] > -90 && Math.abs(W[k] - wy) < 1.6 * sc) last = W[k];
         if (c > -0.05 && c < 1.9) { // thin at the front edge, deepest over the middle, torn off behind. The roots, where the vortices of the strakes run, carry the most
           const st = Math.exp(-Math.pow((r - 0.27) / 0.13, 2)); b = smooth(0.0, 0.22, c) * (1 - smooth(0.62, 1.55, c)) * (1 - smooth(0.72, 0.99, r)) * (0.42 + 0.35 * (1 - r) + 0.55 * st) * (r < 0.1 ? 0.55 + 4.5 * r : 1);
-          d = up * (0.12 + 0.34 * smooth(0, 1, c) + 0.42 * st * smooth(0, 0.9, c)) * (1.15 - 0.6 * r); if (b > 0.01) { hi = Math.max(hi, last + d * 1.9); lo = Math.min(lo, last - 0.15); zA = Math.min(zA, z); zB = Math.max(zB, z); }
+          d = up * (0.2 + 0.28 * smooth(0, 1, c) + 0.42 * st * smooth(0, 0.9, c)) * (1.15 - 0.6 * r); if (b > 0.01) { hi = Math.max(hi, last + d * 1.9); lo = Math.min(lo, last - 0.15); zA = Math.min(zA, z); zB = Math.max(zB, z); }
         }
         D[k * 4] = hf(Math.max(H[k], -6)); D[k * 4 + 1] = hf(last); D[k * 4 + 2] = hf(b); D[k * 4 + 3] = hf(d);
       } }
@@ -84,8 +84,8 @@
   function mount(m, spec) {
     if (spec.rocket || spec.space) return; const C = chart(m, spec); if (!(C.zB > C.zA)) return; const U = { tMap: { value: C.t }, tNz: { value: G.AF.noise() }, uE: { value: new V3() }, uLo: { value: new V3(-C.half, C.lo, C.zA) }, uHi: { value: new V3(C.half, C.hi, C.zB) }, uM: { value: new V3(1 / C.half, C.z0, 1 / (C.z1 - C.z0)) }, uK: { value: new T.Vector4(0, 0, clamp(11 / spec.span, 0.2, 1.3), 0) }, uFl: { value: new T.Vector4(1, 0, 0, 0) }, cSun: { value: new V3() }, cSky: { value: new V3() }, uN: { value: 20 }, uD: { value: 10 } };
     const mat = new T.ShaderMaterial({ uniforms: U, vertexShader: VS, fragmentShader: FS, transparent: true, depthWrite: false, side: T.BackSide, premultipliedAlpha: true, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor });
-    const lo = U.uLo.value, hi = U.uHi.value, g = box.clone(); g.scale(hi.x - lo.x, hi.y - lo.y + 3, hi.z - lo.z); g.translate(0, (hi.y + lo.y) / 2 + 1, (hi.z + lo.z) / 2); // room for wings that bend up
-    hi.y += 2.5; const o = new T.Mesh(g, mat); o.frustumCulled = false; o.renderOrder = 6; o.visible = false; o.matrixAutoUpdate = false; m.add(o); m.userData.wingCloud = { o, U, k: 0, warm: true };
+    const lo = U.uLo.value, hi = U.uHi.value, top = hi.y, y = G.Flex.TYPES[spec.id], room = 0.5 + (y ? y[1] * 4.5 : 0), g = box.clone(); g.scale(hi.x - lo.x, hi.y - lo.y + room, hi.z - lo.z); g.translate(0, (hi.y + room + lo.y) / 2, (hi.z + lo.z) / 2); // room for wings that bend up
+    const o = new T.Mesh(g, mat); o.frustumCulled = false; o.renderOrder = 6; o.visible = false; o.matrixAutoUpdate = false; m.add(o); m.userData.wingCloud = { o, U, top, k: 0, warm: true };
   }
   // how much mist the wings make now, 0 to 1. The pull of the wing on the air (pascals) against how damp the air is
   function want(f, spec, wx) {
@@ -99,8 +99,8 @@
   }
   // the eye, worked out here because the numbers of the world are too large for the graphics chip to turn round exactly
   function view(m, cam) {
-    const C = m.userData.wingCloud; if (!C || !C.o.visible) return; const u = C.U, lo = u.uLo.value, hi = u.uHi.value; _i.copy(m.matrixWorld).invert(); u.uE.value.copy(cam.position).applyMatrix4(_i); let D = 1e9;
-    for (let i = 0; i < 8; i++) { _v.set(i & 1 ? hi.x : lo.x, i & 2 ? hi.y - 2.5 : lo.y, i & 4 ? hi.z : lo.z).applyMatrix4(m.matrixWorld).applyMatrix4(cam.matrixWorldInverse); D = Math.min(D, -_v.z); } u.uD.value = Math.max(D, cam.near * 1.5);
+    const C = m.userData.wingCloud; if (!C || !C.o.visible) return; const u = C.U, lo = u.uLo.value, hi = u.uHi.value; _i.copy(m.matrixWorld).invert(); u.uE.value.copy(cam.position).applyMatrix4(_i); const F = G.Flex.U.uFx.value; hi.y = C.top + Math.max(0, F.z, F.w) * 1.1; let D = 1e9;
+    for (let i = 0; i < 8; i++) { _v.set(i & 1 ? hi.x : lo.x, i & 2 ? C.top : lo.y, i & 4 ? hi.z : lo.z).applyMatrix4(m.matrixWorld).applyMatrix4(cam.matrixWorldInverse); D = Math.min(D, -_v.z); } u.uD.value = Math.max(D, cam.near * 1.5);
   }
   G.Vapour = { mount, frame, view, want };
 
