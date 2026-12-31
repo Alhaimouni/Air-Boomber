@@ -141,10 +141,11 @@
       const to = f.mode === 'hang' ? 54 : f.mode === 'boost' ? mix(46, 32, smooth(3, 14, f.t)) : 27; s.cam.dist += (to - s.cam.dist) * (1 - Math.exp(-0.9 * dt)); s.cam.height = s.cam.dist * (f.mode === 'hang' ? 0.05 : 0.15);
       const thin = 1 - Math.min(1, G.atmosphere(f.pos.y).rho / 1.2); (ud.flames || []).forEach((q) => { const w = 1 + thin * thin * 1.2; q.scale.x = q.scale.y = w; });
       G.Maks.heat(f); if (f.heat > 0.3) G.fx.shake = Math.max(G.fx.shake, 0.05 * f.heat); if (fly && f.mode === 'boost' && f.ab > 0.05) G.Maks.exhaust(f, dt, 0.42, 14); else G.Maks.still();
-      if (fly && f.onGround && f.V > 9) for (dust += dt * clamp(f.V, 15, 70); dust > 1; dust--) [1.32, -1.32].forEach((x) => { // the skids scrape: sparks on the runway, dust beside it
+      if (fly && f.onGround && f.V > 9) for (dust += dt * clamp(f.V * 1.2, 15, 120); dust > 1; dust--) [1.32, -1.32].forEach((x) => { // the skids scrape: sparks on the runway, dust beside it
         _a.set(x, -1.28, 6.0).applyQuaternion(f.q).add(f.pos); const v = f.vel, r = () => Math.random() - 0.5, pv = f.surface === 'paved';
         if (pv && Math.random() < 0.8) G.fx.fire.spawn(_a.x, _a.y, _a.z, v.x * 0.75 + r() * 3, 0.6 + Math.random() * 2.2, v.z * 0.75 + r() * 4, 0.25 + Math.random() * 0.35, 0.09, 0.03, 1, 0.72, 0.3, 1, 0.8, 7);
-        if (Math.random() < (pv ? 0.35 : 1)) G.fx.smoke.spawn(_a.x, _a.y + 0.1, _a.z, v.x * 0.3 + r(), 0.7 + Math.random(), v.z * 0.3 + r(), 2.2, 0.5, pv ? 3.5 : 8, pv ? 0.7 : 0.62, pv ? 0.7 : 0.55, pv ? 0.7 : 0.44, pv ? 0.16 : 0.32, 0.8, 0);
+        const b = Math.random() * dt, c = pv ? 0.7 : 0.62; // spread along the way it has come, large and faint: one low veil, not a row of puffs
+        G.fx.smoke.spawn(_a.x - v.x * b, _a.y + 0.15, _a.z - v.z * b, v.x * 0.45 + r(), 0.35 + Math.random() * 0.5, v.z * 0.45 + r(), 1.5, 1.3, pv ? 4.5 : 8, c, pv ? c : 0.55, pv ? c : 0.44, pv ? 0.045 : 0.13, 0.8, 0);
       });
     },
     hud(x, W, H, small) {
