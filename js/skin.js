@@ -33,6 +33,8 @@
     nz = new T.DataTexture(d, N, N, T.RGBAFormat); nz.wrapS = nz.wrapT = T.RepeatWrapping; nz.magFilter = T.LinearFilter; nz.minFilter = T.LinearMipmapLinearFilter; nz.generateMipmaps = true; nz.needsUpdate = true; return nz;
   }
 
+  K.noise = noise;
+
   // ---------- factory schemes. c: colours; how: the pattern on top; k: size of the patches (per metre); soft: width of the sprayed edge;
   // under: colour below; line: how far the skin must turn down (0 = level sides) before the lower colour starts
   const SCH = K.SCHEMES = {

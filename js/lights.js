@@ -45,11 +45,12 @@
 
   // ---------- shared numbers and materials: only one detailed aircraft is ever on show
   const U = { uLv: { value: new Float32Array(8) }, uNt: { value: 0 }, uDay: { value: 1 }, uLn: { value: 0 }, uLo: { value: new V3() }, uLp: { value: Array.from({ length: MAXL }, () => new V3()) }, uLc: { value: Array.from({ length: MAXL }, () => new V3()) }, uLa: { value: Array.from({ length: MAXL }, () => new T.Vector4()) }, px: { value: 1 }, foc: { value: 900 } };
-  const lensMat = new T.ShaderMaterial({ side: T.DoubleSide, fog: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, uniforms: { uLv: U.uLv, uNt: U.uNt, uDay: U.uDay },
+  const lensMat = new T.ShaderMaterial({ side: T.DoubleSide, fog: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, uniforms: Object.assign({ uLv: U.uLv, uNt: U.uNt, uDay: U.uDay }, G.Flex.U),
     vertexShader: `#include <common>
       #include <logdepthbuf_pars_vertex>
+      ${G.Flex.PARS}
       attribute vec3 col; attribute vec3 base; attribute float grp; uniform float uLv[8]; uniform float uNt; uniform float uDay; varying vec3 vC;
-      void main(){ int g = int(grp + 0.5); vC = base * uDay + col * uLv[g] * (g == ${FORM} ? mix(0.12, 0.6, uNt) : mix(1.2, 5.0, uNt)); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      void main(){ int g = int(grp + 0.5); vC = base * uDay + col * uLv[g] * (g == ${FORM} ? mix(0.12, 0.6, uNt) : mix(1.2, 5.0, uNt)); gl_Position = projectionMatrix * modelViewMatrix * vec4(flexP(position), 1.0);
         #include <logdepthbuf_vertex>
       }`,
     fragmentShader: `#include <common>
@@ -61,11 +62,12 @@
         #include <colorspace_fragment>
       }` });
   // the halo round a lamp. aim: where it points and how wide it shines (cosine of the half angle; -2 = all round)
-  const glowMat = new T.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, blending: T.AdditiveBlending, uniforms: { uLv: U.uLv, uNt: U.uNt, px: U.px, foc: U.foc, uWx: G.WX.u, uWxT: G.WX.t },
+  const glowMat = new T.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, blending: T.AdditiveBlending, uniforms: { uLv: U.uLv, uNt: U.uNt, px: U.px, foc: U.foc, uWx: G.WX.u, uWxT: G.WX.t, ...G.Flex.U },
     vertexShader: `#include <common>
       #include <logdepthbuf_pars_vertex>
+      ${G.Flex.PARS}
       attribute vec3 col; attribute float grp; attribute vec4 aim; attribute float size; uniform float uLv[8]; uniform float uNt; uniform float px; uniform float foc; varying vec3 vC; varying float vK;
-      void main(){ vK = int(grp + 0.5) == ${FORM} ? 0.0 : 1.5; vec4 mv = modelViewMatrix * vec4(position, 1.0); float d = length(mv.xyz), on = uLv[int(grp + 0.5)];
+      void main(){ vK = int(grp + 0.5) == ${FORM} ? 0.0 : 1.5; vec4 mv = modelViewMatrix * vec4(flexP(position), 1.0); float d = length(mv.xyz), on = uLv[int(grp + 0.5)];
         if (aim.w > -1.5) { float c = dot(normalize(normalMatrix * aim.xyz), -mv.xyz / d); on *= smoothstep(aim.w - 0.18, aim.w + 0.18, c); if (int(grp + 0.5) == ${GEAR} || int(grp + 0.5) == ${LAND}) on *= 0.25 + 1.6 * pow(max(c, 0.0), 24.0); }
         float s = foc * size / d, w = clamp(s, 2.0 * px, 220.0 * px), f = min(1.0, pow(s / w, 0.6) * 2.0); if (uWx[0].x > 0.5) f *= 1.0 - wxGet(mat3(modelMatrix) * position + modelMatrix[3].xyz - cameraPosition).y;
         vC = col * on * f * mix(0.35, 2.2, uNt); mv.xyz *= 1.0 - min(0.5, size * 0.45 / d); gl_PointSize = w; gl_Position = projectionMatrix * mv; if (on * f < 0.004) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
@@ -179,7 +181,7 @@
     v[LAND] = on && sw.land ? 1 : 0; v[GEAR] = v[LAND] && gear > 0.97 ? 1 : 0; v[FORM] = v[LOGO] = on && sw.fx ? 1 : 0;
     if (ud.lampMat) { const b = 1 + 3 * night; if (v[GEAR]) ud.lampMat.color.setRGB(b, 0.92 * b, 0.68 * b); else ud.lampMat.color.setHex(0x30343a); }
     U.uNt.value = night; U.uDay.value = day; U.px.value = Math.max(0.7, h / 1080); U.foc.value = h / (2 * Math.tan(fov * 0.008727));
-    let n = 0; if (night > 0.02) { m.updateMatrixWorld(); const o = U.uLo.value.setFromMatrixPosition(m.matrixWorld); ud.lampSpill.forEach((q) => { const k = v[q.grp] * night; if (k < 0.01 || n >= MAXL) return; U.uLp.value[n].copy(q.p).applyMatrix4(q.host.matrixWorld).sub(o); const a = U.uLa.value[n]; if (q.a) _v.copy(q.a).transformDirection(q.host.matrixWorld); else _v.set(0, 0, 0); a.set(_v.x, _v.y, _v.z, q.w); U.uLc.value[n++].copy(q.c).multiplyScalar(k); }); } U.uLn.value = n;
+    let n = 0; if (night > 0.02) { m.updateMatrixWorld(); const o = U.uLo.value.setFromMatrixPosition(m.matrixWorld); ud.lampSpill.forEach((q) => { const k = v[q.grp] * night; if (k < 0.01 || n >= MAXL) return; G.Flex.move(U.uLp.value[n].copy(q.p).applyMatrix4(q.host.matrixWorld)).sub(o); const a = U.uLa.value[n]; if (q.a) _v.copy(q.a).transformDirection(q.host.matrixWorld); else _v.set(0, 0, 0); a.set(_v.x, _v.y, _v.z, q.w); U.uLc.value[n++].copy(q.c).multiplyScalar(k); }); } U.uLn.value = n;
   }
 
   // ---------- the switches: L is the master, 1 to 4 one kind each
