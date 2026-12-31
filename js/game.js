@@ -6,7 +6,7 @@
 
   // ---------- save
   const SAVE_KEY = 'airboomber.v1';
-  let save = { money: 0, owned: ['f16', 'a320'], sandbox: false, last: 0, defence: true, startAp: 0, startCity: 0, mLevel: 1, mLevelSel: 0, assist: 2, paint: {}, mode: 'free', freeStart: 'rw', units: 'aviation', mute: false, mCities: 1, tod: 'clock', weather: 'random', dayLen: 24, clock: 9, lights: null, lWhere: 0, lDist: 9000, best: {} };
+  let save = { money: 0, owned: ['f16', 'a320'], sandbox: false, last: 0, defence: true, startAp: 0, startCity: 0, mLevel: 1, mLevelSel: 0, assist: 2, paint: {}, mode: 'free', freeStart: 'rw', units: 'aviation', mute: false, mCities: 1, tod: 'noon', weather: 'clear', dayLen: 24, clock: 9, lights: null, lWhere: 0, lDist: 9000, best: {} };
   try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s && s.owned) save = Object.assign(save, s); } catch (e) { /* no save */ }
   g.fullHud = !!save.fullHud; G.units.metric = save.units === 'metric'; G.audio.muted = !!save.mute;
   if (!save.lights) save.lights = G.Lights.fresh();
@@ -15,7 +15,8 @@
   if (!save.best || typeof save.best !== 'object') save.best = {};
   // settings that older versions had: the finish and canopy paint, the demolition mode, and options the game now decides by itself
   Object.values(save.paint).forEach((p) => { if (p) { delete p.finish; delete p.glass; } }); if (save.mode === 'rush') save.mode = 'free';
-  ['mTarget', 'flareRefill', 'rTime', 'rCity', 'rDef'].forEach((k) => { delete save[k]; }); save.weather = 'random';
+  ['mTarget', 'flareRefill', 'rTime', 'rCity', 'rDef'].forEach((k) => { delete save[k]; }); save.weather = 'clear';
+  if (!save.noonStart) { save.tod = 'noon'; save.noonStart = true; } // once: older saves carry the old automatic clock
   const paintOf = (id) => save.paint[id] || {};
   const owns = (id) => save.sandbox || save.owned.indexOf(id) >= 0 || G.aircraftById(id).price === 0;
 
@@ -216,7 +217,7 @@
   const maksOn = () => !!save.maks && save.mode === 'free'; // the spaceplane rides along in free flight only
   function toHangar() {
     G.Flex.rest();
-    G.Walk.reset(); g.state = 'hangar'; save.weather = 'random'; /* a chosen weather lasts for one flight and its restarts */ G.Story.clear(); g.weather.off_(); G.Sky.indoor(); persist(); if (document.pointerLockElement) document.exitPointerLock();
+    G.Walk.reset(); g.state = 'hangar'; save.weather = 'clear'; /* a chosen weather lasts for one flight and its restarts */ G.Story.clear(); g.weather.off_(); G.Sky.indoor(); persist(); if (document.pointerLockElement) document.exitPointerLock();
     ['pause', 'summary', 'help'].forEach((id) => $(id).classList.add('hidden'));
     $('hangar').classList.remove('hidden'); $('flightUI').classList.add('hidden'); g.hctx.clearRect(0, 0, g.W, g.H);
     G.audio.silence(); $('objective').classList.add('hidden'); hShown = ''; showHangarAircraft(); G.Menu.go(!g.mode ? 'home' : g.mode === 'story' ? 'story' : 'plane');
@@ -402,7 +403,7 @@
       const bl = save.best['l' + save.lWhere]; best = bl ? 'Best landing ' + bl + ' / 100' : '';
     }
     const why = md === 'story' ? '' : own ? unfit(s, md) : save.money < s.price ? 'You need ' + G.money(s.price - save.money) + ' more' : '';
-    const said = (id) => $(id).options[$(id).selectedIndex].textContent, more = [['tod', 'clock'], ['weather', 'random'], ['dayLen', 24]].filter((q) => save[q[0]] !== q[1]).map((q) => said(q[0]));
+    const said = (id) => $(id).options[$(id).selectedIndex].textContent, more = [['tod', 'noon'], ['weather', 'clear'], ['dayLen', 24]].filter((q) => save[q[0]] !== q[1]).map((q) => said(q[0]));
     $('moreSum').textContent = more.join(' · ') || 'Time, weather, day length';
     $('mBrief').textContent = brief; $('mBrief').classList.toggle('hidden', md === 'free'); $('modeBest').textContent = best;
     $('planeCard').classList.toggle('locked', !own); if (!own) wing.toggle(false); // an aircraft that is not owned yet shows what it is and what it costs, nothing to set
