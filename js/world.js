@@ -452,9 +452,9 @@
   // paved ground with something painted on it: body runs with p (metres), w (pixel size), c (colour, to change) and glow
   function paintGround(m, name, pars, body, attr) {
     G.lampLit(m); const lamp = m.onBeforeCompile;
-    m.onBeforeCompile = (sh) => { lamp(sh); sh.uniforms.uNow = HU.uNow; Object.assign(sh.uniforms, G.Photo.U);
+    m.onBeforeCompile = (sh) => { lamp(sh); sh.uniforms.uNow = HU.uNow; Object.assign(sh.uniforms, G.Photo.U, G.Scars.U);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSt;' + (attr ? ' attribute vec3 lay;' : '')).replace('#include <begin_vertex>', '#include <begin_vertex>\nvSt = ' + (attr ? 'lay' : 'vec3(position.xz, 0.0)') + ';');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vSt; uniform float uNow; vec3 gGlow = vec3(0.0), gPool = vec3(-1.0);\n' + G.Photo.PARS + NOISE + CARS + pars)
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vSt; uniform float uNow; vec3 gGlow = vec3(0.0), gPool = vec3(-1.0);\n' + G.Photo.PARS + NOISE + CARS + G.Scars.PARS + 'bool gScar = false;\n' + pars)
         .replace('#include <color_fragment>', '#include <color_fragment>\n{ vec2 p = vSt.xy; vec2 fw2 = fwidth(p); float w = max(fw2.x, fw2.y), dist = length(vLp - cameraPosition); vec3 c = diffuseColor.rgb;\n' + body + '\ndiffuseColor.rgb = c; }')
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += gGlow;').replace('lampPool(vLp.xz)', '(gPool.x < 0.0 ? lampPool(vLp.xz) : gPool)'); };
     G.sunShadow(m); m.customProgramCacheKey = () => 'ground|' + name; return m;
@@ -462,14 +462,14 @@
   // the moving cars of one street, painted: a = metres from its middle, l = metres along it, ids = its number
   const TRAFFIC = () => G.STREET.HASH + `
     void traffic(inout vec3 c, float a, float l, vec2 id, bool ns, float w, float up, float nl){ float aa = abs(a); if (aa > 13.0) return; float dir = (a > 0.0 ? 1.0 : -1.0) * (ns ? -1.0 : 1.0);
-      ${G.STREET.MOVING} if (!runs || (ln > 0.5 && minor(int(ns ? id.x : id.y)))) return; carLights(qm, w, nl, up); if (up <= 0.0) return; vec4 k = carTop(qm, hm, w); c = mix(c * (1.0 - 0.4 * up * aab(qm.x, -1.2, 1.2, 0.6) * aab(qm.y, -2.6, 2.6, 0.6)), k.rgb, k.a * up); }`;
+      ${G.STREET.MOVING} if (!runs || gScar || (ln > 0.5 && minor(int(ns ? id.x : id.y)))) return; carLights(qm, w, nl, up); if (up <= 0.0) return; vec4 k = carTop(qm, hm, w); c = mix(c * (1.0 - 0.4 * up * aab(qm.x, -1.2, 1.2, 0.6) * aab(qm.y, -2.6, 2.6, 0.6)), k.rgb, k.a * up); }`;
   const LIGHTS = `void carLights(vec2 q, float w, float nl, float up){ if (nl <= 0.0) return; gGlow += nl * (vec3(1.0, 0.9, 0.7) * (0.9 * up * aab(q.y, 2.0, 2.7, w) * aab(abs(q.x), 0.4, 1.0, w) + 0.10 * aab(abs(q.x), -1.0, 1.7, 1.5) * smoothstep(17.0, 3.0, q.y) * step(2.2, q.y)) + vec3(0.9, 0.03, 0.01) * up * aab(q.y, -2.6, -2.0, w) * aab(abs(q.x), 0.45, 1.0, w)); }\n`;
   // worn asphalt under foot: grain, patches where the road was dug up, cracks, all gone before they could shimmer
   const ASPHALT = `vec3 asphalt(vec3 c, vec2 p, float w){ if (uPh > 0.0) { float far = uPh * smoothstep(3.0, 1.0, w); if (far > 0.0) c = phTint(c, phW(5.0, p / 29.0), far * 0.9); if (w < 0.3) c = phTint(c, phW(6.0, p.yx / 5.0), uPh * (1.0 - w / 0.3) * 0.9); }
       float k = clamp(1.4 - w * 14.0, 0.0, 1.0); if (k <= 0.0) return c; float n = fnoise(p * 1.7), g = fnoise(p * 23.0 + n * 5.0) * 0.6 + fnoise(p.yx * 41.0 - n * 7.0) * 0.4, crack = abs(fnoise(p * 0.55 + n * 0.5) - 0.5);
       c *= 1.0 + ((g - 0.5) * 0.9 * clamp(1.0 - w * 30.0, 0.0, 1.0) + (n - 0.5) * 0.3 + (fnoise(p * 6.0) - 0.5) * 0.25) * k; c *= 1.0 - 0.3 * k * smoothstep(0.007, 0.002, crack) * smoothstep(0.55, 0.7, fnoise(p * 0.09)); return c; }\n`;
   G.streetMaterial = (hex) => paintGround(new T.MeshStandardMaterial({ color: hex, roughness: 0.93 }), 'street', LIGHTS + ASPHALT + TRAFFIC(), `
-      vec2 r = mod(p, 170.0) - 85.0, s = abs(r), id = floor(p / 170.0); float n1 = fnoise(p * 0.07), n2 = w < 1.0 ? fnoise(p * 0.9) : 0.5, nl = uWx[S0].y; bool mnx = minor(int(id.x)), mnz = minor(int(id.y)); vec3 verge = (diffuseColor.r > diffuseColor.b * 1.15 ? vec3(0.20, 0.175, 0.11) : vec3(0.095, 0.145, 0.05)) * (0.7 + 0.35 * n1 + 0.3 * n2); // dry in the desert cities
+      vec2 r = mod(p, 170.0) - 85.0, s = abs(r), id = floor(p / 170.0); float n1 = fnoise(p * 0.07), n2 = w < 1.0 ? fnoise(p * 0.9) : 0.5, nl = uWx[S0].y; gScar = uScarN > 0 && scarred(vLp.xz); bool mnx = minor(int(id.x)), mnz = minor(int(id.y)); vec3 verge = (diffuseColor.r > diffuseColor.b * 1.15 ? vec3(0.20, 0.175, 0.11) : vec3(0.095, 0.145, 0.05)) * (0.7 + 0.35 * n1 + 0.3 * n2); // dry in the desert cities
       c *= 0.82 + 0.3 * n1 + 0.16 * (n2 - 0.5) * clamp(1.0 - w, 0.0, 1.0); c = asphalt(c, p, w);
       bool ns = s.x < 17.2 && s.y >= 17.2, ew = s.y < 17.2 && s.x >= 17.2; float up = smoothstep(${(G.STREET.NEAR * 0.8).toFixed(1)}, ${(G.STREET.NEAR * 0.98).toFixed(1)}, dist) * step(w, 3.0); // nearer than that the cars are real (street.js)
       if (ns || ew) {
@@ -485,12 +485,12 @@
         if (mn) { // side streets are narrower: a strip of grass and planting between the parked cars and the pavement
           float gr = aab(aa, kb + 0.45, 99.0, w); vec3 g = mix(vec3(0.27, 0.265, 0.25) * (0.85 + 0.3 * n2), verge, step(0.22, fract(l / 21.25 + 0.1)) * step(dI, 80.0)); if (uPh > 0.0 && w < 1.5) { vec4 g1 = phG(2.0, p / 6.3); g1.w *= 0.4; g = phTint(g, g1, uPh * (1.0 - w / 1.5) * 0.7); } g = mix(vec3(0.33, 0.32, 0.3), g, gr); c = mix(c, g, aab(aa, kb, 99.0, w) * smoothstep(17.4, 17.8, dI)); c *= 1.0 - 0.3 * aab(aa, kb - 0.6, kb, 0.5); }
         else { c = mix(c, vec3(0.3, 0.29, 0.27) * (0.85 + 0.3 * n2), aab(aa, 16.6, 17.5, w) * 0.8); c *= 1.0 - 0.3 * aab(aa, 15.9, 16.6, 0.5); }                                // gutter and kerb
-        if (up > 0.0 && aa > po - 1.95 && aa < po + 2.0) { ${G.STREET.PARKED} if (there) { vec4 k = carTop(q, h, w); c = mix(c * (1.0 - 0.45 * up * aab(q.x, -1.3, 1.3, 0.6) * aab(q.y, -2.6, 2.6, 0.6)), k.rgb, k.a * up); } }
+        if (up > 0.0 && aa > po - 1.95 && aa < po + 2.0) { ${G.STREET.PARKED} if (there) { vec4 k = carTop(q, h, w); if (gScar) k.rgb = vec3(0.03, 0.024, 0.02); c = mix(c * (1.0 - 0.45 * up * aab(q.x, -1.3, 1.3, 0.6) * aab(q.y, -2.6, 2.6, 0.6)), k.rgb, k.a * up); } }
         if (up + nl > 0.0) traffic(c, a, l, id, ns, w, up, nl); if (nl > 0.0) { vec2 lp = vec2(aa - 15.5, mod(l, 42.5) - 21.25); gPool = vec3(1.0, 0.62, 0.30) * mix(exp(-dot(lp, lp) / 170.0) * 2.0 + 0.18, 0.38, smoothstep(6.0, 34.0, w)) * nl; } else gPool = vec3(0.0);
       } else { c *= 0.94; if (mnx && mnz) { vec2 cn = s - vec2(10.5); float k = step(0.0, min(cn.x, cn.y)); c = mix(c, vec3(0.27, 0.265, 0.25) * (0.85 + 0.3 * n2), k); } if (up + nl > 0.0) { traffic(c, r.x, p.y, id, true, w, up, nl); traffic(c, r.y, p.x, id, false, w, up, nl); } gPool = vec3(1.0, 0.62, 0.30) * 0.3 * nl; }`.replace(/S0/g, G.WX.S0), true);
   G.highwayMaterial = (tex) => paintGround(new T.MeshStandardMaterial({ map: tex, roughness: 0.9, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), 'highway', LIGHTS + ASPHALT + G.STREET.HASH, `
       vec2 rd = vec2((0.5 - vMapUv.x) * 26.0, vMapUv.y * 40.0), rw = fwidth(rd); w = max(rw.x, rw.y); float a = rd.x, aa = abs(a), r = rd.y; c *= 0.85 + 0.3 * fnoise(rd * vec2(0.5, 0.04)); c = asphalt(c, rd, w);
-      if (aa < 12.0 && w < 3.0) { ${G.STREET.HIGHWAY} float up = smoothstep(${(G.STREET.NEAR * 0.8).toFixed(1)}, ${(G.STREET.NEAR * 0.98).toFixed(1)}, dist); if (runs) { carLights(qm, w, uWx[${G.WX.S0}].y, up); vec4 k = carTop(qm, hm, w); c = mix(c * (1.0 - 0.4 * up * aab(qm.x, -1.2, 1.2, 0.6) * aab(qm.y, -2.6, 2.6, 0.6)), k.rgb, k.a * up); } }`);
+      if (aa < 12.0 && w < 3.0) { ${G.STREET.HIGHWAY} float up = smoothstep(${(G.STREET.NEAR * 0.8).toFixed(1)}, ${(G.STREET.NEAR * 0.98).toFixed(1)}, dist); if (runs && !(uScarN > 0 && scarred(vLp.xz))) { carLights(qm, w, uWx[${G.WX.S0}].y, up); vec4 k = carTop(qm, hm, w); c = mix(c * (1.0 - 0.4 * up * aab(qm.x, -1.2, 1.2, 0.6) * aab(qm.y, -2.6, 2.6, 0.6)), k.rgb, k.a * up); } }`);
   // airport stands and taxiways: poured concrete in slabs, joints, tyre and oil stains, yellow guide lines. lay = metres from the middle, z = half width
   G.apronMaterial = () => paintGround(new T.MeshStandardMaterial({ color: 0x6b6b67, roughness: 0.93 }), 'apron', '', `
       float hw = vSt.z, n1 = fnoise(p * 0.03 + hw), n2 = fnoise(p * 0.55), tone = fhash(floor(p / 7.5) + hw); bool taxi = hw < 16.0;
@@ -618,7 +618,7 @@
         const d = rf[k]; if (d < 520) { const w = 120 + 50 * vnoise(x / 1500 + 8, z / 1500), bed = -14 + 14.5 * smoothstep(w * 0.55, w + 150, d); if (e > bed) e = d < w + 150 ? bed : bed + (e - bed) * smoothstep(w + 150, 520, d); }
         h[k] = e;
       }
-      this.heights = h;
+      this.heights = h; this.hN = N;
       // highways keep a gentle grade: cut and fill the land to meet them
       // ground they keep off: airports with their link roads, the space center, the devhouse and sights outside the cities
       const keep = AIRPORTS.map((q, i) => [q.x - (i ? 900 : 1000), q.x + 1000, q.z - (i ? 2900 : 4700), q.z + (i ? 2900 : 3300)]); AIRPORTS.forEach((q) => { const c = CITIES.find((t) => t.name === q.city); if (c && !q.noLink) keep.push([Math.min(q.x, c.x), Math.max(q.x, c.x), q.z - 700, q.z + 100]); });
@@ -628,22 +628,23 @@
       for (let k = 0; k < h.length; k++) { const d = f.dist[k]; if (d > 1700 || h[k] < 0 || (f.val[k] < 0.02 && h[k] < 0.02) || h[k] < SEA) continue; if (rf[k] < 330) { if (d < 135) h[k] = Math.min(h[k], f.val[k]); continue; } if (d < 460) h[k] = f.val[k] + (h[k] - f.val[k]) * smoothstep(135, 460, d); h[k] = Math.min(h[k], f.val[k] + Math.max(0, d - 135) * 0.8); }
       roads.forEach((P) => P.forEach((p, i) => { p.d = G.Roads.deck(p); if (!i || i === P.length - 1) return; const o = P[i - 1], q = P[i + 1], l = Math.hypot(q.x - o.x, q.z - o.z) || 1, nx = -(q.z - o.z) / l * 14, nz = (q.x - o.x) / l * 14; // never under the land beside another road
         for (let s = -1; s <= 1; s++) for (let t = -0.5; t <= 0.5; t += 0.5) p.d = Math.max(p.d, this.rawHeight(p.x + nx * s + (q.x - o.x) * t * 0.5, p.z + nz * s + (q.z - o.z) * t * 0.5) + 0.2); }));
+      this.heights = TR.sharpen(h); this.hN = TR.NF;
     }
 
     _terrain() {
-      this._paths(); this._heights(); const hs = this.heights;
+      this._paths(); this._heights(); const hs = this.heights, NH = this.hN, CH = SIZE / NH, wf = TR.flow;
       // land-cover textures: forest, farmland, desert and the beds of streams, plus highways drawn as lines
       const CS = this.coverN = 1024, cim = this.cover = new Uint8Array(CS * CS * 4), fw = this.flowN + 1;
       for (let j = 0; j < CS; j++) for (let i = 0; i < CS; i++) {
         const x = (i + 0.5) / CS * SIZE - HALF, z = (j + 0.5) / CS * SIZE - HALF, k = (j * CS + i) * 4;
-        const fx = Math.min(N - 1, (x + HALF) / CELL) | 0, fz = Math.min(N - 1, (z + HALF) / CELL) | 0, q = fz * (N + 1) + fx, hh = hs[q]; if (hh < -2) { cim[k + 2] = hh > -40 ? desertF(x, z) * 255 : 0; continue; }
-        let fo = 0, fa = 0; const slope = Math.hypot(hs[q + 1] - hh, hs[q + N + 1] - hh) / CELL;
-        if (hh < 1500) { fo = forestF(x, z); if (hh > 25) fo = Math.max(fo, smoothstep(0.4, 0.52, fbm(x / 1500 + 2, z / 1500 + 8, 2)) * smoothstep(25, 160, hh) * (1 - desertF(x, z))); fo *= (1 - smoothstep(1000, 1350, hh)) * (1 - smoothstep(0.55, 0.85, slope)); if (hh < 40) fa = farmF(x, z, fo) * (1 - smoothstep(0.06, 0.16, slope)); }
+        const fx = Math.min(NH - 2, (x + HALF) / CH) | 0, fz = Math.min(NH - 2, (z + HALF) / CH) | 0, q = fz * (NH + 1) + fx, hh = hs[q]; if (hh < -2) { cim[k + 2] = hh > -40 ? desertF(x, z) * 255 : 0; continue; }
+        let fo = 0, fa = 0; const slope = Math.hypot(hs[q + 2] - hh, hs[q + 2 * NH + 2] - hh) / CH / 2;
+        if (hh < 1500) { fo = forestF(x, z); if (hh > 25) fo = Math.max(fo, smoothstep(0.4, 0.52, fbm(x / 1500 + 2, z / 1500 + 8, 2)) * smoothstep(25, 160, hh) * (1 - desertF(x, z))); fo *= (1 - smoothstep(1000, 1350, hh)) * (1 - smoothstep(0.72, 1.0, slope)); if (hh < 40) fa = farmF(x, z, fo) * (1 - smoothstep(0.06, 0.16, slope)); }
         if (this._nearField(x, z)) fo = fa = 0; else if (this._keepOff(x, z)) fo = 0;
         const sx = Math.round((x + HALF) / SIZE * (fw - 1)), sz = Math.round((z + HALF) / SIZE * (fw - 1));
-        cim[k] = fo * 255; cim[k + 1] = fa * 255; cim[k + 2] = desertF(x, z) * 255; cim[k + 3] = hh > 2 ? clamp(Math.log2(this.flow[sz * fw + sx]) * 24, 0, 255) : 0;
+        cim[k] = fo * 255; cim[k + 1] = fa * 255; cim[k + 2] = desertF(x, z) * 255; const wr = wf ? wf[(fz >> 1) * (N + 1) + (fx >> 1)] : 0; cim[k + 3] = wr ? Math.min(255, wr * 1.15) : hh > 2 ? clamp(Math.log2(this.flow[sz * fw + sx]) * 24, 0, 255) : 0;
       }
-      this.flow = null;
+      this.flow = TR.flow = null;
       const coverTex = new T.DataTexture(cim, CS, CS, T.RGBAFormat, T.UnsignedByteType); coverTex.magFilter = coverTex.minFilter = T.LinearFilter; coverTex.needsUpdate = true;
       const LS = 2048, lc = document.createElement('canvas'); lc.width = lc.height = LS; const lx = lc.getContext('2d');
       const tm = (v) => (v + HALF) / SIZE * LS;
@@ -656,12 +657,12 @@
       this.roadPaths.forEach((pts) => { lx.beginPath(); pts.forEach((q, k) => { if (k % 12 === 0) { if (k) lx.lineTo(tm(q.x), tm(q.z)); else lx.moveTo(tm(q.x), tm(q.z)); } }); lx.stroke(); });
       lx.filter = 'none'; lx.globalCompositeOperation = 'source-over';
       const lineTex = new T.CanvasTexture(lc); lineTex.flipY = false; lineTex.anisotropy = 2;
-      const U = TR.U; U.tDet.value = TR.detailTexture(); U.tGeo.value = TR.geoTexture(hs, CELL, SEA);
+      const U = TR.U; U.tDet.value = TR.detailTexture(); U.tGeo.value = TR.geoTexture(hs, CH, SEA);
       // how much a place belongs to the open sea: 1 on the coast and beyond, 0 inland (lakes and rivers)
       const LD = G.Lands, ON = 256, od = new Uint8Array(ON * ON); for (let j = 0; j < ON; j++) for (let i = 0; i < ON; i++) od[j * ON + i] = (1 - smoothstep(1700, 5700, LD.home((i + 0.5) / ON * SIZE - HALF, (j + 0.5) / ON * SIZE - HALF))) * 255;
       const ot = LD.U.tOcean.value = new T.DataTexture(od, ON, ON, T.RedFormat, T.UnsignedByteType); ot.magFilter = ot.minFilter = T.LinearFilter; ot.needsUpdate = true; LD.build();
       const heightU = { value: null }, crown = { value: TR.crownTexture() };
-      const GUV = `(p * ${(1 / SIZE).toExponential(8)} + 0.5) * ${(N / (N + 1)).toFixed(8)} + ${(0.5 / (N + 1)).toFixed(8)}`;
+      const NG = TR.NF, GUV = `(p * ${(1 / SIZE).toExponential(8)} + 0.5) * ${(NG / (NG + 1)).toFixed(8)} + ${(0.5 / (NG + 1)).toFixed(8)}`;
       // far: the same ground for the other countries, whose shape comes from another set of pictures
       const makeLand = (far) => { const landMat = new T.MeshLambertMaterial(); landMat.onBeforeCompile = (sh) => {
         Object.assign(sh.uniforms, U, G.Photo.U, LD.U, { tCover: { value: coverTex }, tLines: { value: lineTex }, tCrown: crown, tH: heightU });
@@ -673,7 +674,7 @@
             ${G.Photo.PARS}
             ${TR.CLOUDS}`)
           .replace('#include <color_fragment>', `
-            vec3 gN; float gRd = 0.0;
+            vec3 gN; float gRd = 0.0; vec3 dPx = dFdx(vTp), dPy = dFdy(vTp);
             {
               vec2 p = vTp.xz; float dst = length(vTp - cameraPosition), cold = 0.0;
               ${far ? `vec4 fg = farGround(p); if (fg.x < (dst > 9000.0 ? -7.5 : -18.0)) discard; vec4 geo = vec4(-fg.yz / sqrt(1.0 + dot(fg.yz, fg.yz)) * 0.5 + 0.5, clamp(0.59 + fg.w * 0.0035, 0.2, 1.0), 1.0);
@@ -733,16 +734,19 @@
               if (fo > 0.0) { vec4 cr = texture2D(tCrown, p * 0.0042); vec4 cr2 = texture2D(tCrown, p.yx * 0.00151 + 0.2); vec3 leaf = mix(vec3(0.020, 0.042, 0.014), vec3(0.058, 0.088, 0.026), cr.a * 0.6 + dB.r * 0.5); leaf = mix(leaf, leaf * vec3(0.62, 0.80, 0.85), smoothstep(250.0, 600.0, h));
                 leaf *= (0.35 + 1.0 * cr.b) * (0.75 + 0.5 * cr2.b); c = mix(c, leaf, fo); bump = mix(bump, (cr.rg - 0.5) * 0.95 * clamp(1.4 - dst / 16000.0, 0.35, 1.0) + (cr2.rg - 0.5) * 0.4, fo); }
               // rock shows wherever the ground is too steep to hold soil; layered sandstone in the south
-              float rk = smoothstep(0.20, 0.36, slope + smoothstep(700.0, 1700.0, h) * 0.10); 
-              if (rk > 0.0) { float band = texture2D(tDet, vec2(h * 0.0042 + dB.r * 0.10, 0.31)).r; vec3 rc = mix(mix(vec3(0.120, 0.112, 0.102), vec3(0.265, 0.245, 0.220), dC.r * 0.65 + dB.r * 0.35), mix(vec3(0.260, 0.120, 0.070), vec3(0.500, 0.300, 0.185), band), des); rc *= 0.70 + 0.6 * mix(dD.r, 0.5, phF);
+              float gul = ${far ? '0.0' : 'smoothstep(0.30, 0.62, cov.a) * smoothstep(0.05, 0.16, steep)'}; // gullies on the slopes: worn debris instead of bare rock
+              float rk = smoothstep(0.30, 0.46, slope + smoothstep(700.0, 1700.0, h) * 0.16 + (dB.r - 0.5) * 0.10); 
+              if (rk > 0.0) { float band = texture2D(tDet, vec2(h * 0.0042 + dB.r * 0.10, 0.31)).r; vec3 rc = mix(mix(vec3(0.120, 0.112, 0.102), vec3(0.265, 0.245, 0.220), dC.r * 0.65 + dB.r * 0.35), mix(vec3(0.260, 0.120, 0.070), vec3(0.500, 0.300, 0.185), band), des); rc *= 0.70 + 0.6 * mix(dD.r, 0.5, phF); rc *= 0.80 + 0.40 * texture2D(tDet, vec2(h * 0.0021 + dA.g * 0.25, dot(p, vec2(0.000031, 0.000047)))).r; // beds of paler and darker stone
+                rc = mix(rc, mix(vec3(0.30, 0.285, 0.26), vec3(0.50, 0.36, 0.23), des) * (0.75 + 0.5 * dC.r), gul * 0.55);
                 if (phF > 0.0) { // rock faces are looked at from the side: the picture is laid on the plane the face is turned to, so it is not drawn out down the slope
                   vec2 an = abs(sl); float ax = smoothstep(-0.12, 0.12, an.x - an.y + (dC.g - 0.5) * 0.12), flatK = step(max(an.x, an.y), 0.70 + (dC.g - 0.5) * 0.1); vec2 side = ax > 0.5 ? vec2(p.y, h) : vec2(p.x, h), q = flatK > 0.5 ? p : side; vec2 bq = flatK > 0.5 ? vec2(1.0) : vec2(0.8, 0.5);
-                  vec4 r0 = phG(1.0, R2 * q / 830.0), r1 = phG(1.0, q / 173.0 + dB.rg * 0.15), r2 = phG(0.0, R1 * q / 61.0); r1.w *= 0.6; rc = phTint(rc, r0, phF * 0.4); rc = phTint(rc, r1, phF * (0.25 + 0.75 * dB.g)); rc = phTint(rc, r2, phF * 0.8); vec2 rb = r1.xy * 0.35 + r2.xy * 0.3;
-                  if (phN > 0.0) { vec4 r3 = phG(0.0, q.yx / 13.0); rc = phTint(rc, r3, phN * 0.9); rb += r3.yx * 0.3 * phN; }
+                  vec2 gx = flatK > 0.5 ? dPx.xz : ax > 0.5 ? dPx.zy : dPx.xy, gy = flatK > 0.5 ? dPy.xz : ax > 0.5 ? dPy.zy : dPy.xy; /* how fast the place changes from pixel to pixel, told outright: where the plane switches, the card would guess wrong and leave a line */
+                  vec4 r0 = phGd(1.0, R2 * q / 830.0, gx / 830.0, gy / 830.0), r1 = phGd(1.0, q / 173.0 + dB.rg * 0.15, gx / 173.0, gy / 173.0), r2 = phGd(0.0, R1 * q / 61.0, gx / 61.0, gy / 61.0); r1.w *= 0.6; rc = phTint(rc, r0, phF * 0.4); rc = phTint(rc, r1, phF * (0.25 + 0.75 * dB.g)); rc = phTint(rc, r2, phF * 0.8); vec2 rb = r1.xy * 0.35 + r2.xy * 0.3;
+                  if (phN > 0.0) { vec4 r3 = phGd(0.0, q.yx / 13.0, gx.yx / 13.0, gy.yx / 13.0); rc = phTint(rc, r3, phN * 0.9); rb += r3.yx * 0.3 * phN; }
                   bump += rb * bq * rk * phF; }
                 c = mix(c, rc, rk); bump += (bB * 0.6 + bC * 0.2 + bD * 0.25 * nearK) * rk * (1.0 - 0.5 * phF); }
               // snow lies on high ground but slides off the steep faces
-              float sn = smoothstep(1180.0, 1620.0, h + ${far ? '-250.0 + cold * 1900.0' : '0.0'} + (dB.r - 0.5) * 520.0 + (geo.b - 0.59) * -500.0) * (1.0 - smoothstep(0.26, 0.42, slope)) * (1.0 - des); c = mix(c, vec3(0.80, 0.84, 0.90), sn); bump *= 1.0 - sn * 0.55;
+              float sn = smoothstep(1180.0, 1620.0, h + ${far ? '-250.0 + cold * 1900.0' : '0.0'} + (dB.r - 0.5) * 520.0 + (geo.b - 0.59) * -500.0) * (1.0 - smoothstep(0.36, 0.58, slope - gul * 0.10)) * (1.0 - des); c = mix(c, vec3(0.80, 0.84, 0.90), sn); bump *= 1.0 - sn * 0.55;
               // beaches, darker where the waves reach
               float bh = h + (dC.r - 0.5) * 1.2, sand = smoothstep(-0.4, -1.4, bh); float ocean = ${far ? '1.0 - cold * 0.6' : `texture2D(tOcean, uv).r`}; // lakes and rivers have muddy, grown-over banks instead
               c = mix(c, mix(vec3(0.150, 0.150, 0.085), vec3(0.50, 0.42, 0.28), max(ocean, des * 0.8)) * (0.85 + 0.3 * dD.r), sand); c *= 1.0 - mix(0.12, 0.45, ocean) * smoothstep(-4.4, -5.6, bh); c = mix(c, vec3(0.055, 0.085, 0.035) * (0.7 + 0.9 * dD.r), smoothstep(-2.2, -3.6, bh) * smoothstep(-6.4, -5.0, bh) * (1.0 - max(ocean, des * 0.8)) * 0.6);
@@ -801,10 +805,10 @@
 
     rawHeight(x, z) {
       if (x < -HALF || x > HALF || z < -HALF || z > HALF) return G.Lands.height(x, z);
-      const fx = clamp((x + HALF) / CELL, 0, N - 0.001), fz = clamp((z + HALF) / CELL, 0, N - 0.001);
-      const ix = Math.floor(fx), iz = Math.floor(fz), u = fx - ix, v = fz - iz, hs = this.heights, k = iz * (N + 1) + ix;
+      const n = this.hN, c = SIZE / n, fx = clamp((x + HALF) / c, 0, n - 0.001), fz = clamp((z + HALF) / c, 0, n - 0.001);
+      const ix = Math.floor(fx), iz = Math.floor(fz), u = fx - ix, v = fz - iz, hs = this.heights, k = iz * (n + 1) + ix;
       // the same two triangles the GPU draws, so wheels meet the ground exactly where it is seen
-      return u + v <= 1 ? hs[k] + u * (hs[k + 1] - hs[k]) + v * (hs[k + N + 1] - hs[k]) : hs[k + N + 2] + (1 - u) * (hs[k + N + 1] - hs[k + N + 2]) + (1 - v) * (hs[k + 1] - hs[k + N + 2]);
+      return u + v <= 1 ? hs[k] + u * (hs[k + 1] - hs[k]) + v * (hs[k + n + 1] - hs[k]) : hs[k + n + 2] + (1 - u) * (hs[k + n + 1] - hs[k + n + 2]) + (1 - v) * (hs[k + 1] - hs[k + n + 2]);
     }
     groundHeight(x, z) { return onDeck(x, z) ? CARRIER.deckY : Math.max(this.rawHeight(x, z), SEA) + this.airdef.rise(x, z); }
     onDeck(x, z) { return onDeck(x, z); }
@@ -1187,7 +1191,7 @@
       if (this.seaU) this.seaU.time.value += dt;
       this.devhouse.update(dt, cam); if (cam) this.airdef.update(dt, cam, clamp(this.lodK || 1, 0.75, 4));
       this.now += dt; HU.uNow.value = this.now; if (cam && (this.hitT -= dt) <= 0) { this.hitT = 0.4; this._hitUniforms(cam); }
-      if (this.waves && this.waves.length) this._sweep(dt); if (this.collapsing.length) this.farDirty = true;
+      if (this.scars && cam) this.scars.update(dt, cam); if (this.waves && this.waves.length) this._sweep(dt); if (this.collapsing.length) this.farDirty = true;
       // level of detail: lodK is how many screen pixels a metre covers relative to a 1080p screen at the normal field of view,
       // so every cut-off below sits where the object has shrunk to well under a pixel, whatever the resolution or zoom
       const lod = clamp(this.lodK || 1, 0.75, 4), full = this.cullDist || 46000;
@@ -1346,7 +1350,7 @@
         const jx = x + (rnd() - 0.5) * 150, jz = z + (rnd() - 0.5) * 150, LD = G.Lands, home = Math.abs(jx) < HALF && Math.abs(jz) < HALF && Math.abs(x) < HALF && Math.abs(z) < HALF, S = home ? SIZE : LD.FS, cv = home ? this.cover : LD.cover, i = (jx / S + 0.5) * CS | 0, j = (jz / S + 0.5) * CS | 0; if (i < 0 || j < 0 || i >= CS || j >= CS) return null;
         const k = (j * CS + i) * 4, fo = cv[k] / 255, cold = home ? 0 : cv[k + 1] / 255, fa = home ? cv[k + 1] / 255 : 0, des = cv[k + 2] / 255, t = rnd();
         if (des > 0.6 || t > (fo > 0.35 ? 0.35 + fo : 0.045 + 0.02 * fa) * (1 - des)) return null;
-        const h = this.rawHeight(x, z); if (h < -0.6 || h > 1350 - cold * 1500 || (home && this._keepOff(x, z)) || this.surfaceAt(x, z) !== 'grass') return null;
+        const h = this.rawHeight(x, z); if (h < -0.6 || h > 1350 - cold * 1500 || (home && this._keepOff(x, z)) || this.surfaceAt(x, z) !== 'grass' || (this.scars && this.scars.bare(x, z))) return null;
         const con = h > 420 - cold * 900 || vnoise(x / 6000 + 2, z / 6000) > 0.56 ? 0 : 1, wood = fo > 0.35, size = wood ? 27 + rnd() * 12 : 11 + rnd() * 8;
         return [size * (h > 1000 ? 0.75 : 1), (wood ? 0 : 4) + con + (rnd() < 0.5 ? 2 : 0)];
       };
@@ -1559,9 +1563,10 @@
     }
 
     // last thing before a frame is drawn: choose the ground patches this camera needs
-    view(camera, dens) { const y = Math.max(camera.position.y, 1), far = 3.3 / dens / G.airK(y, 0); this.land.update(camera, far); this.abroad.update(camera, far); this.trees.view(camera); (this.street || (this.street = new G.Street(this))).view(camera); (this.fittings || (this.fittings = new G.Fittings(this))).view(camera.position); }
+    view(camera, dens) { const y = Math.max(camera.position.y, 1), far = 3.3 / dens / G.airK(y, 0); this.land.update(camera, far); this.abroad.update(camera, far); this.trees.view(camera); (this.street || (this.street = new G.Street(this))).view(camera); (this.fittings || (this.fittings = new G.Fittings(this))).view(camera.position); (this.rocks || (this.rocks = new G.Rocks(this))).view(camera.position); (this.crowd || (this.crowd = new G.Crowd(this))).view(camera); }
+    desertAt(x, z) { return desertF(x, z); }
     // how far the finest ground and the trees reach, from the graphics settings
-    setDetail(viewKm, fx) { this.land.range = this.abroad.range = clamp(viewKm / 46, 0.6, 1.4) * 8000; this.trees.far.value = clamp(2200 + 2400 * fx, 2800, 4700); }
+    setDetail(viewKm, fx) { this.abroad.range = clamp(viewKm / 46, 0.6, 1.4) * 8000; this.land.range = this.abroad.range / 2; this.trees.far.value = clamp(2200 + 2400 * fx, 2800, 4700); }
 
     // ---------- minimap
     _map() {

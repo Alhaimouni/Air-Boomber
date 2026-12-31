@@ -278,8 +278,9 @@
       const m = new T.Mesh(this.ringGeo, this._ringMat(color || 0xffffff, opacity || 0.5));
       m.position.set(p.x, Math.max(p.y, 1), p.z); this.scene.add(m); this.rings.push({ m, r: 2, maxR, speed, o: opacity || 0.5 });
     }
-    decal(p, r) {
+    decal(p, r, deep) {
       if (G.devGuard(p.x, p.z, r * 0.8)) return; // nor is its garden scorched
+      const w = G.game.world; if (deep && w && w.scars) { w.scars.mark(p, r); return; }
       const m = new T.Mesh(this.decalGeo, this.decalMat); m.position.set(p.x, (G.game.world ? G.game.world.groundHeight(p.x, p.z) : 0) + 0.45, p.z); m.rotation.y = Math.random() * 6.28; m.scale.set(r, 1, r); m.matrixAutoUpdate = false; m.updateMatrix(); this.scene.add(m);
       this.decals.push(m); if (this.decals.length > 160) this.scene.remove(this.decals.shift());
     }
@@ -295,8 +296,8 @@
 
     // conventional blast; R = damage radius. o.n: outward normal of the wall it went off against; o.air: nothing around it
     explosion(p, R, camPos, o) {
-      o = o || {}; const s = R / 50, rs = Math.sqrt(s), f = this.fire, sm = this.smoke, rnd = Math.random, q = clamp(this.quality || 1, 0.4, 1.4), N = (n) => Math.max(3, Math.round(n * q)), n = o.n, y = Math.max(p.y, 1);
-      const low = !o.air && p.y < 25 * rs, dir = (sp, e0) => { const a = rnd() * 6.283, e = e0 + rnd() * (1.45 - e0), c = Math.cos(e); let x = Math.cos(a) * c, yy = Math.sin(e), z = Math.sin(a) * c; if (o.air || (n && !n.y)) yy = yy * 2 - 1; if (n) { const d = x * n.x + yy * n.y + z * n.z; if (d < 0) { x -= 2 * d * n.x; yy -= 2 * d * n.y; z -= 2 * d * n.z; } x += n.x * 0.55; yy += n.y * 0.55; z += n.z * 0.55; } return [x * sp, yy * sp, z * sp]; };
+      o = o || {}; const s = R / 50, rs = Math.sqrt(s), f = this.fire, sm = this.smoke, rnd = Math.random, q = clamp(this.quality || 1, 0.4, 1.4), N = (n) => Math.max(3, Math.round(n * q)), n = o.n, gy = G.game.world ? G.game.world.groundHeight(p.x, p.z) : 0, y = Math.max(p.y, gy + 1);
+      const low = !o.air && p.y - gy < 25 * rs, dir = (sp, e0) => { const a = rnd() * 6.283, e = e0 + rnd() * (1.45 - e0), c = Math.cos(e); let x = Math.cos(a) * c, yy = Math.sin(e), z = Math.sin(a) * c; if (o.air || (n && !n.y)) yy = yy * 2 - 1; if (n) { const d = x * n.x + yy * n.y + z * n.z; if (d < 0) { x -= 2 * d * n.x; yy -= 2 * d * n.y; z -= 2 * d * n.z; } x += n.x * 0.55; yy += n.y * 0.55; z += n.z * 0.55; } return [x * sp, yy * sp, z * sp]; };
       // the flash: a tenth of a second of white light
       f.spawn(p.x, y + 2 * s, p.z, 0, 0, 0, 0.13, 30 * s, 62 * s, 1, 1, 1, 1, 0, 0, 2.6, 2);
       for (let i = 0; i < N(26); i++) { const v = dir((22 + rnd() * 58) * rs, 0.05); this.boil(p.x, y, p.z, v[0], v[1], v[2], 2.4 + rnd() * 2.6, 7 * s, (24 + rnd() * 18) * s, 1.7 + rnd() * 0.5, 1.5 + rnd() * 1.1, 0.16 + rnd() * 0.08, 0.95, 3.1, -1.6); } // fireball
@@ -304,9 +305,9 @@
       for (let i = 0; i < N(12); i++) { const v = dir((34 + rnd() * 50) * rs, 0.15); this.streak({ x: p.x, y, z: p.z }, v, (1.3 + rnd() * 1.6) * rs, 1.3 + rnd() * 1.5, rnd() < 0.5 ? 1.1 : 0.35, 0.3); }
       for (let i = 0; i < N(60); i++) { const v = dir((25 + rnd() * 95) * rs, 0); f.spawn(p.x, y, p.z, v[0], v[1], v[2], 0.6 + rnd() * 1.7, (0.5 + rnd() * 0.6) * rs, 0.25 * rs, 1, 0.62, 0.22, 1, 0.9, 14); }
       if (low) { // the ground: a skirt of dust racing out, and earth thrown up in the middle
-        for (let i = 0; i < N(30); i++) { const a = rnd() * 6.283, sp = (26 + rnd() * 30) * rs; sm.spawn(p.x + Math.cos(a) * 4 * s, 1 + rnd() * 3, p.z + Math.sin(a) * 4 * s, Math.cos(a) * sp, 1 + rnd() * 5, Math.sin(a) * sp, 5 + rnd() * 6, 8 * s, (34 + rnd() * 26) * s, 0.62, 0.57, 0.49, 0.62, 1.25, -0.15); }
-        for (let i = 0; i < N(16); i++) { const a = rnd() * 6.283, sp = rnd() * 16 * rs; sm.spawn(p.x, 1, p.z, Math.cos(a) * sp, (24 + rnd() * 44) * rs, Math.sin(a) * sp, 2.6 + rnd() * 2.2, 5 * s, 22 * s, 0.4, 0.34, 0.27, 0.9, 0.9, 13); }
-        this.decal(p, R * 0.5); this.addEmitter({ x: p.x, y: 2, z: p.z, size: 4 + 5 * s, life: 18 + 12 * s, fire: 6 + 4 * s });
+        for (let i = 0; i < N(30); i++) { const a = rnd() * 6.283, sp = (26 + rnd() * 30) * rs; sm.spawn(p.x + Math.cos(a) * 4 * s, gy + 1 + rnd() * 3, p.z + Math.sin(a) * 4 * s, Math.cos(a) * sp, 1 + rnd() * 5, Math.sin(a) * sp, 5 + rnd() * 6, 8 * s, (34 + rnd() * 26) * s, 0.62, 0.57, 0.49, 0.62, 1.25, -0.15); }
+        for (let i = 0; i < N(16); i++) { const a = rnd() * 6.283, sp = rnd() * 16 * rs; sm.spawn(p.x, gy + 1, p.z, Math.cos(a) * sp, (24 + rnd() * 44) * rs, Math.sin(a) * sp, 2.6 + rnd() * 2.2, 5 * s, 22 * s, 0.4, 0.34, 0.27, 0.9, 0.9, 13); }
+        this.decal(p, R * 0.5, true); this.addEmitter({ x: p.x, y: gy + 2, z: p.z, size: 4 + 5 * s, life: 18 + 12 * s, fire: 6 + 4 * s });
       }
       if (n) for (let i = 0; i < N(22); i++) { const v = dir((10 + rnd() * 26) * rs, 0); sm.spawn(p.x, y, p.z, v[0], v[1], v[2], 5 + rnd() * 6, 7 * s, (30 + rnd() * 20) * s, 0.72, 0.7, 0.66, 0.6, 1.5, 0.9); } // pulverised concrete off the wall
       if (!o.air) for (let i = 0; i < Math.round((8 + 8 * s) * q); i++) { const v = dir((10 + rnd() * 30) * rs, 0.1); this.chunks.spawn(p.x, y + 1, p.z, v[0], v[1], v[2], (0.5 + rnd() * rnd() * 1.8) * rs); }
@@ -364,7 +365,7 @@
         f.spawn(p.x, y, p.z, Math.cos(a) * Math.cos(e) * sp, Math.sin(e) * sp, Math.sin(a) * Math.cos(e) * sp, (3 + rnd() * 4) * Math.sqrt(s), 120 * s, 420 * s, 1, 0.75, 0.4, 0.9, 0.7, -6);
       }
       this.addEmitter({ x: p.x, y: 10, z: p.z, size: 150, life: 300, mush: 1, R, y0: p.y > 300 ? p.y : 0 });
-      this.decal(p, Math.min(R * 0.5, 1300));
+      this.decal(p, Math.min(R * 0.5, 1300), p.y < R * 0.3);
       this.light(p, 4e7 * s * s, 6 * Math.sqrt(s));
       const d = camPos ? camPos.distanceTo(p) : 5000;
       this.flash = Math.max(this.flash, clamp(4000 * s / (d + 500), 0.25, 1) * 1.4);

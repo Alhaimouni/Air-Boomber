@@ -7,7 +7,8 @@
   'use strict';
   const T = THREE, clamp = G.clamp, smoothstep = G.smoothstep;
   const TR = G.Terrain = {};
-  const NF = TR.N = 1536, W = NF + 1; // cells along one side of the fine grid
+  TR.N = 1536; // cells along one side of the grid the land is worked out on
+  const NF = TR.NF = TR.N * 2, W = NF + 1; // and of the finer one it is drawn and walked on
 
   // ---------- repeating noise
   // value noise that repeats every `per` cells, sampled over an n x n image
@@ -75,14 +76,30 @@
       for (let j = z0; j <= z1; j++) for (let i = x0; i <= x1; i++) { const x = i * c - half - p.x, z = j * c - half - p.z, t = clamp((x * dx + z * dz) / L2, 0, 1), d = Math.hypot(x - dx * t, z - dz * t), o = j * a + i; if (d < dist[o]) { dist[o] = d; val[o] = (p.y || 0) + ((q.y || 0) - (p.y || 0)) * t; } } } });
     return { dist, val };
   };
+  // The mountains as running water left them: worked out beforehand by tools/land/erode.py and kept as a change of height for every
+  // point of the finer grid. It loads before the world is built; without it the mountains are smooth, and everything still works.
+  TR.loadRelief = async function () {
+    try {
+      const r = await fetch('img/land/relief.gz?v=1'); if (!r.ok) return; const b = await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); const a = TR.N + 1; if (b.byteLength !== W * W + a * a) return;
+      TR.relief = new Int8Array(b, 0, W * W); TR.flow = new Uint8Array(b, W * W, a * a);
+    } catch (e) { /* smooth mountains */ }
+  };
+  // twice as fine on the same triangles, so flat ground and road cuttings stay as they are, plus the relief
+  TR.sharpen = function (h) {
+    const n = TR.N, a = n + 1, o = new Float32Array(W * W), e = TR.relief; let up = new Int32Array(W), row = new Int32Array(W);
+    for (let j = 0; j < W; j++) { const r = (j >> 1) * a, s = j & 1 ? r + a : r;
+      for (let i = 0; i < W; i++) { const k = i >> 1, q = i & 1, v = j & 1 ? (h[r + k + q] + h[s + k]) / 2 : (h[r + k] + h[r + k + q]) / 2, p = j * W + i; if (e) row[i] = e[p] + (i ? row[i - 1] - up[i - 1] : 0) + up[i]; o[p] = v + row[i]; }
+      const t = up; up = row; row = t; }
+    TR.relief = null; return o;
+  };
   // RG: slope of the ground, B: how sheltered a point is (hollows are dark), A: height around the waterline
   TR.geoTexture = function (h, cell, sea) {
-    const d = new Uint8Array(W * W * 4), half = NF / 4, lowW = half + 1, low = new Float32Array(lowW * lowW), t = new Float32Array(lowW * lowW);
-    for (let j = 0; j <= half; j++) for (let i = 0; i <= half; i++) low[j * lowW + i] = h[j * 4 * W + i * 4];
+    const d = new Uint8Array(W * W * 4), half = NF / 8, lowW = half + 1, low = new Float32Array(lowW * lowW), t = new Float32Array(lowW * lowW);
+    for (let j = 0; j <= half; j++) for (let i = 0; i <= half; i++) low[j * lowW + i] = h[j * 8 * W + i * 8];
     for (let p = 0; p < 2; p++) { const s = p ? t : low, o = p ? low : t, st = p ? lowW : 1; for (let j = 0; j <= half; j++) for (let i = 0; i <= half; i++) { const e = p ? j : i, k = j * lowW + i, m = e > 0 ? st : 0, q = e < half ? st : 0; o[k] = (s[k - m] + 2 * s[k] + s[k + q]) / 4; } }
-    for (let j = 0; j < W; j++) { const fz = j / 4, jz = Math.min(half - 1, fz | 0), v = fz - jz;
+    for (let j = 0; j < W; j++) { const fz = j / 8, jz = Math.min(half - 1, fz | 0), v = fz - jz;
       for (let i = 0; i < W; i++) { const k = j * W + i, o = k * 4, e = h[k], sx = (h[k + (i < NF ? 1 : 0)] - h[k - (i ? 1 : 0)]) / (2 * cell), sz = (h[k + (j < NF ? W : 0)] - h[k - (j ? W : 0)]) / (2 * cell), l = 1 / Math.sqrt(sx * sx + sz * sz + 1);
-        const fx = i / 4, ix = Math.min(half - 1, fx | 0), u = fx - ix, q = jz * lowW + ix, av = (low[q] * (1 - u) + low[q + 1] * u) * (1 - v) + (low[q + lowW] * (1 - u) + low[q + lowW + 1] * u) * v;
+        const fx = i / 8, ix = Math.min(half - 1, fx | 0), u = fx - ix, q = jz * lowW + ix, av = (low[q] * (1 - u) + low[q + 1] * u) * (1 - v) + (low[q + lowW] * (1 - u) + low[q + lowW + 1] * u) * v;
         d[o] = 127.5 - sx * l * 127 + 0.5; d[o + 1] = 127.5 - sz * l * 127 + 0.5; d[o + 2] = clamp(150 + (e - av) * 1.1, 40, 255); d[o + 3] = clamp((e - sea) / 24 + 0.5, 0, 1) * 255; } }
     const x = new T.DataTexture(d, W, W, T.RGBAFormat, T.UnsignedByteType); x.magFilter = T.LinearFilter; x.minFilter = T.LinearMipmapLinearFilter; x.generateMipmaps = true; x.needsUpdate = true; return x;
   };
@@ -125,7 +142,7 @@
     }
     // flat water: a tile wherever a patch, or one beside it, dips below `level`. Beyond the home map the ocean sheet takes over
     seaGeometry(level) {
-      const { n, lo } = this.lv[0], pos = [], idx = [], s = this.leaf, h = this.size / 2, wet = (i, j) => i >= 0 && j >= 0 && i < n && j < n && lo[j * n + i] < level;
+      const { n, lo } = this.lv[1], pos = [], idx = [], s = this.leaf * 2, h = this.size / 2, wet = (i, j) => i >= 0 && j >= 0 && i < n && j < n && lo[j * n + i] < level;
       const quad = (x0, z0, x1, z1) => { const k = pos.length / 3; pos.push(x0, 0, z0, x0, 0, z1, x1, 0, z1, x1, 0, z0); idx.push(k, k + 1, k + 2, k, k + 2, k + 3); };
       for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { let w = false; for (let y = -1; y <= 1 && !w; y++) for (let x = -1; x <= 1; x++) if (wet(i + x, j + y)) { w = true; break; } if (w) quad(i * s - h, j * s - h, (i + 1) * s - h, (j + 1) * s - h); }
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(pos.map((v, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setIndex(idx); return g;
@@ -141,7 +158,7 @@
   }
   TR.Land = Land;
   TR.LAND_PARS = `attribute vec4 iNode; uniform highp sampler2D tH; varying vec3 vTp;
-    float landH(vec2 w){ return texelFetch(tH, clamp(ivec2(floor(w / ${(192000 / NF).toFixed(4)} + ${(NF / 2 + 0.5).toFixed(1)})), ivec2(0), ivec2(${NF})), 0).r; }`;
+    /* the finest patches have cells of half the size */ float landH(vec2 w){ return texelFetch(tH, clamp(ivec2(floor(w / ${(192000 / NF).toFixed(4)} + ${(NF / 2 + 0.5).toFixed(1)})), ivec2(0), ivec2(${NF})), 0).r; }`;
   // odd vertices slide onto their even neighbours as a patch nears the end of its range, so detail never pops or cracks
   TR.LAND_VERT = `vec2 lw = iNode.xy + position.xz * iNode.z; float lh = landH(lw);
     float lk = clamp((distance(vec3(lw.x, lh, lw.y), cameraPosition) / iNode.w - 0.86) / 0.12, 0.0, 1.0);

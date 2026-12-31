@@ -1,0 +1,37 @@
+// node shot.js <port> <tag> [view names]
+const { chromium } = require('playwright'), fs = require('fs');
+const V = { co: ['Brackhollow', 500, 60, 340, 500, 20, 100],  rf1: ['Corvessa', 255, 330, 420, 60, 120, 60], rf2: ['Brackhollow', 595, 75, 300, 400, 10, 100], fr1: ['Corvessa', 1445, 9, 2300, 1520, 9, 2360],  st1: ['Corvessa', 1615, 3, 2200, 1615, 3, 2400], st2: ['Corvessa', 1445, 12, 2300, 1445, 0, 2420], st3: ['Dunmarrow', 1020+85, 9, -900, 1105, 2, -700], st4: ['Velmaris', 425, 5, 800, 425, 6, 1000], st5: ['Rashadun', 255+340, 12, 255+20, 595, 3, 400], cr1: ['Corvessa', 1700+85+170, 70, 2465+120, 1955, 0, 2465],
+ yd: ['Corvessa', 1700, 130, 2550, 1700, 0, 2380], dt1: ['Corvessa', 255+20, 3, 425, 255, 14, 600], dt2: ['Corvessa', -340, 230, 1200, 100, 90, 0], res: ['Corvessa', 2800, 60, 1300, 2900, 0, 1150],  topD: [-23400,3400,6600,-23400,0,4700], topP: [-56000,3800,-4600,-56000,0,-7600], topN: [1200,4200,-3200,1000,0,-8200], topA: [-48000,3600,37600,-48000,0,34200], midP: [-55500,420,-5900,-55700,0,-7000], midN: [2600,420,-6000,2000,0,-7300], midD: [-23000,300,5300,-23100,0,4500],  roof2: [-24370,16,4970,-24330,6,5040], isle: [-24250,60,5000,-24330,0,4900], high: [-14000,7000,-10000,-19000,0,-30000], peak: [-19000,900,-41000,-20500,100,-45500], houses: [-22600,45,5600,-22750,2,5450], blocks: [-48250,28,34900,-48330,8,34800], road: [-24400,14,4960,-24300,0,5060], roofs: [-24150,75,5300,-24050,0,5150], wall: [3420,30,-7050,3300,14,-7150],
+  // name: [cam x,y above ground,z, look x, look y abs/offset from ground, look z]
+  mount: [-14000, 500, -24000, -17000, 200, -27000], cliff: [0,0,0,0,0,0,'steep'], field: [3000, 180, 6000, 5000, 0, 9000], low: [1500, 25, 3500, 1800, 0, 4200],
+  desert: [-12000, 250, 46000, -14000, 0, 48500], suburb: [-24600, 110, 6300, -24000, 0, 5500], homes: [-24600, 30, 5900, -24350, 5, 5700], levant: [-48800, 120, 35600, -48300, 0, 34900], paris: [-56500, 90, -9300, -56000, 10, -8500], downtown: [700, 260, -7200, 0, 80, -9000], brick: [3500, 60, -6500, 3200, 5, -7000], street: [-24400, 4, 5000, -24200, 4, 5000]
+};
+(async () => {
+  const [port, tag, ...names] = process.argv.slice(2), b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const p = await b.newPage({ viewport: { width: 960, height: 540 } }); const errs = []; if (process.env.NOPH) await p.route('**/img/photo/**', r => r.abort());
+  p.on('pageerror', (e) => errs.push(String(e).slice(0, 500))); p.on('console', (m) => { if (m.type() === 'error' || /shader|WebGL/i.test(m.text())) errs.push(m.text().slice(0, 900)); });
+  await p.addInitScript((H) => { window.__cb = []; window.requestAnimationFrame = (f) => { window.__cb.push(f); return window.__cb.length; }; window.__t = 1e7; window.step = () => { const c = window.__cb; window.__cb = []; window.__t += 16; c.forEach((f) => f(window.__t)); }; try { localStorage.setItem('airboomber.gfx', JSON.stringify({ preset: 'high', v: 2 })); localStorage.setItem('airboomber.v1', JSON.stringify({ owned: ['f16', 'a320'], money: 0, tod: 'clock', clock: H, dayLen: 0, defence: false })); } catch (e) {} }, +(process.env.H || 10));
+  const t0 = Date.now(); await p.goto(`http://localhost:${port}/index.html`, { waitUntil: 'commit', timeout: 60000 });
+  await p.waitForFunction(() => document.getElementById('loading') && document.getElementById('loading').classList.contains('hidden') && window.G && G.game && G.game.world, null, { polling: 300, timeout: 400000 });
+  console.log('loaded', Date.now() - t0); await p.evaluate(() => { step(); step(); });
+  if (tag !== 'base') await p.waitForFunction(() => !G.Photo || G.Photo.done, null, { polling: 300, timeout: 60000 }).catch(() => errs.push('photo timeout'));
+  await p.evaluate(() => { const L = [...document.querySelectorAll('button')].map((e) => e.id + ':' + e.textContent.trim().slice(0, 20)); window.__L = L; });
+  await p.evaluate(() => { G.Story.stop && 0; window.__start && 0; });
+  const st = await p.evaluate(() => { const ids = ['btnAir', 'flyAir', 'startAir', 'btnFly', 'go', 'btnStart']; const el = ids.map((i) => document.getElementById(i)).find(Boolean); return [el && el.id, window.__L.join(' | ').slice(0, 1500), G.game.state]; });
+  console.log(JSON.stringify(st));
+  if (names[0] === 'probe') { await b.close(); return; }
+  await p.evaluate((W) => { document.getElementById('weather').value = W; document.getElementById('weather').dispatchEvent(new Event('change')); document.getElementById('btnStart').click(); }, process.env.W || 'clear');
+  await p.evaluate(() => { for (let i = 0; i < 3; i++) step(); }); console.log(await p.evaluate(() => G.game.state));
+  await p.evaluate(() => {
+    const g = G.game, w = g.world, ov = w.view.bind(w); w.view = (cam, d) => { const v = window.__V; if (v) { cam.position.set(v[0], v[1], v[2]); cam.up.set(0, 1, 0); cam.lookAt(v[3], v[4], v[5]); cam.updateMatrixWorld(); if (g.model) g.model.visible = false; } ov(cam, d); };
+    window.setV = (a) => { let [x, y, z, X, Y, Z, k] = a; if (k === 'steep') { let best = 0; for (let i = -56000; i < 20000; i += 500) for (let j = -56000; j < 20000; j += 500) { const h = w.groundHeight(i, j), s = Math.hypot(w.groundHeight(i + 120, j) - h, w.groundHeight(i, j + 120) - h) / 120; if (h > 350 && h < 1100 && s > best) { best = s; X = i; Z = j; } } const gx = w.groundHeight(X + 120, Z) - w.groundHeight(X - 120, Z), gz = w.groundHeight(X, Z + 120) - w.groundHeight(X, Z - 120), l = Math.hypot(gx, gz); x = X - gx / l * 420; z = Z - gz / l * 420; y = 130; Y = 0; }
+      window.__V = [x, w.groundHeight(x, z) + y, z, X, w.groundHeight(X, Z) + Y, Z]; };
+    window.shot = () => { const v = window.__V, f = g.flight; for (let i = 0; i < 3; i++) { f.pos.set(v[0], v[1] + 30, v[2]); f.vel.set(v[3] - v[0], 0, v[5] - v[2]).normalize().multiplyScalar(120); f.crashed = false; f.health = 100; g.view = 0; step(); } const c = g.renderer.domElement; return c.toDataURL('image/jpeg', 0.9); };
+  });
+
+  const fs = require('fs'); for (const k of ['heights', 'roadDist']) { const a = await p.evaluate((k) => { const u = new Uint8Array(G.game.world[k].buffer.slice(0)); let o = ''; for (let i = 0; i < u.length; i += 24576) o += btoa(String.fromCharCode.apply(null, u.subarray(i, i + 24576))); return o; }, k); fs.writeFileSync('/tmp/t/er/' + k + '.f32', Buffer.from(a, 'base64')); }
+  const pts = await p.evaluate(() => { const w = G.game.world, G3 = []; const walk = (x, seen) => { if (!x || typeof x !== 'object') return; if (Array.isArray(x)) return x.forEach(walk); if (x.pts && Array.isArray(x.pts)) x.pts.forEach((q) => { if (Array.isArray(q) && q.length >= 3) G3.push([q[0], q[1], q[2], x.r || 0, x.type, x.under || 0]); }); Object.values(x).forEach(walk); };
+    walk(G.STORY || G.Story || G.STORYDATA || {}); return { gates: G3, cities: G.CITIES.map((c) => [c.name, c.x, c.z, c.r, c.rz || 0]), air: G.AIRPORTS.map((a) => [a.x, a.z]), rivers: w.rivers.map((r) => r.map((q) => [q.x, q.z])), b: w.buildings.map((b) => [Math.round(b.x), Math.round(b.z)]), sams: w.sams.map((s) => [s.x || (s.pos && s.pos.x), s.z || (s.pos && s.pos.z)]), dh: [G.DEVHOUSE.x, G.DEVHOUSE.z], roads: w.roadPaths.map((P) => P.map((q) => [q.x, q.z])) }; });
+  fs.writeFileSync('/tmp/t/er/pts.json', JSON.stringify(pts)); console.log(pts.gates.length, pts.b.length, JSON.stringify(pts.sams.slice(0, 3)));
+  console.log('errors', errs.length, [...new Set(errs)].slice(0, 6).join('\n')); await b.close();
+})();
