@@ -113,7 +113,7 @@
     return (m.userData.jets = { L: L.slice(0, 6), fan });
   }
   G.haze = function (m, f, spec, cam, dt, h) {
-    if (spec.rocket || spec.space || !m.visible) return null; const J = jets(m, spec), n = J.L.length, rho = Math.min(1, G.atmosphere(f.pos.y).rho / 1.225), k = clamp((0.12 + 0.75 * f.rpm + 0.35 * f.ab) * (J.fan ? 0.6 : 1) * Math.pow(rho, 0.5), 0, 1.1); if (!n) return null;
+    if (spec.rocket || spec.space || !m.visible) return null; const J = jets(m, spec), n = J.L.length, rho = Math.min(1, G.atmosphere(f.pos.y).rho / 1.225), k = clamp((Math.min(0.12, f.rpm) + 0.75 * f.rpm + 0.35 * f.ab) * (J.fan ? 0.6 : 1) * Math.pow(rho, 0.5), 0, 1.1); if (!n) return null;
     _z.set(0, 0, 1).applyQuaternion(m.quaternion); _a.copy(m.position).sub(cam.position).normalize(); const tail = -_a.dot(_z), face = smooth(-0.35, 0.05, tail); // 1 from behind and the side, 0 from ahead; straight from behind the wobble is weaker, or it would bend the nozzle
     if (face * k < 0.02) return null; const tan = Math.tan(cam.fov * 0.008727), N = Math.min(6, Math.floor(MAX / n)), B = H.box.set(9, 9, -9, -9), as = cam.aspect; let c = 0, big = 0, ax = 0, ay = 0, ox = 0, oy = 0;
     J.L.forEach((e) => { const len = e.r * (13 + 12 * f.ab); let px = 0, py = 0, d0 = 0;

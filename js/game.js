@@ -175,10 +175,10 @@
     const s = G.AIRCRAFT[hIdx];
     buildHangarModel(); paintUI();
     $('hName').textContent = s.name; $('hRole').textContent = s.role; $('hFlag').src = G.flag(s); $('hFlag').alt = $('hFlag').title = s.origin;
-    const tw = (s.thrustAB || s.thrustDry) / (s.mass * 9.81);
+    const tw = (s.thrust && s.drop ? s.thrust / (s.wet * 9.81) : (s.thrustAB || s.thrustDry) / (s.mass * 9.81));
     const bars = [['Speed', s.machLimit / 2.35, 'Mach ' + s.machLimit], ['Power', tw / 1.25, tw.toFixed(2)], ['Agility', s.rollRate / 4.2 * 0.6 + s.maxG / 9 * 0.4, s.maxG + ' g']];
     $('hBars').innerHTML = bars.map((b) => `<div class="bar"><span>${b[0]}</span><i><b style="width:${clamp(b[1], 0.03, 1) * 100}%"></b></i><em>${b[2]}</em></div>`).join('');
-    $('hWeapons').textContent = (s.weapons.length ? s.weapons.map((w) => w.count + ' × ' + G.WEAPONS[w.type].name).join(', ') + (s.flares ? ', ' + s.flares + ' flares' : '') : s.cargo ? `Unarmed. Carries ${s.cargo} t of cargo and earns money by landing safely` : s.id === 'sr71' ? 'Unarmed reconnaissance, ' + s.flares + ' flares' : 'Unarmed. Earns money by landing safely') + '. ' + (s.mass / 1000).toFixed(1) + ' t, ' + s.span.toFixed(1) + ' m wingspan.';
+    $('hWeapons').textContent = (s.weapons.length ? s.weapons.map((w) => w.count + ' × ' + G.WEAPONS[w.type].name).join(', ') + (s.flares ? ', ' + s.flares + ' flares' : '') : s.cargo ? `Unarmed. Carries ${s.cargo} t of cargo and earns money by landing safely` : s.id === 'sr71' ? 'Unarmed reconnaissance, ' + s.flares + ' flares' : s.drop ? 'Unarmed. Dropped from a B-52, climbs to the edge of space and glides home' : 'Unarmed. Earns money by landing safely') + '. ' + (s.mass / 1000).toFixed(1) + ' t, ' + s.span.toFixed(1) + ' m wingspan.';
     const own = owns(s.id);
     $('btnBuy').classList.toggle('hidden', own); $('btnBuy').disabled = save.money < s.price;
     $('btnBuy').textContent = 'Buy for ' + G.money(s.price);
@@ -230,11 +230,11 @@
   }
   function startFlight(air, quiet) {
     if (!g.boarding) G.Walk.reset();
-    const s = g.spec = G.Maks.spec(g.forceSpec || G.AIRCRAFT[hIdx], !g.forceSpec && g.mode === 'free' && maksOn()); wing.toggle(false);
+    const s = g.spec = G.X15.spec(G.Maks.spec(g.forceSpec || G.AIRCRAFT[hIdx], !g.forceSpec && g.mode === 'free' && maksOn())); wing.toggle(false);
     G.audio.init(); G.audio.setAircraft(s);
     if (g.model) scene.remove(g.model);
     g.model = G.buildAircraft(s, { paint: g.boarding || paintOf(s.id) }); scene.add(g.model); warmModel();
-    g.flight = s.rocket ? new G.RocketFlight(s) : new G.Flight(s);
+    g.flight = s.rocket ? new G.RocketFlight(s) : s.drop ? new G.X15.Flight(s) : new G.Flight(s); if (s.drop) air = false;
     if (s.rocket) { air = false; G.Moon.init(scene, moon, g.world); }
     if (!s.rocket) G.Space.stop();
     G.Maks.start(s);
@@ -244,11 +244,12 @@
     const apIdx = g.forceAp != null ? g.forceAp : save.startAp; g.forceAp = null;
     let ap = g.homeAp = G.AIRPORTS[apIdx] || G.AIRPORTS[0];
     const CV = G.CARRIER; let fromCarrier = !air && apIdx === G.AIRPORTS.length;
-    if (s.rocket) fromCarrier = false;
+    if (s.rocket || s.drop) fromCarrier = false;
     if (fromCarrier && s.span > 22) { fromCarrier = false; g.tooBig = true; } else g.tooBig = false;
     g.cat = fromCarrier;
     if (fromCarrier) { ap = g.homeAp = CV; g.flight.reset(new V3(CV.x - 4, CV.deckY + s.gearH, CV.z - 30), 0, 0); }
     else if (s.rocket) { ap = g.homeAp = G.PAD; g.flight.reset(new V3(G.PAD.x, s.gearH, G.PAD.z)); G.Space.start(s); }
+    else if (s.drop) G.X15.begin(ap);
     else if (!air) g.flight.reset(new V3(ap.x, s.gearH, ap.z + 1650), 0, 0);
     g.ammo = s.weapons.map((w) => ({ def: G.WEAPONS[w.type], count: w.count, max: w.count })); g.weaponIdx = 0; g.flares = s.flares;
     g.state = 'fly'; g.warmView = true; g.time = 0; g.sortie = 0; g.hasFlown = !!air; g.view = 0; g.camYaw = 0; g.camPitch = 0; g.zoom = 1; g.dropT = 0; g.flareT = 0; g.passT = 0; g.deadT = 0;
@@ -258,7 +259,7 @@
     clearMission(); g.diff = diffFor(curLevel()); g.flakT = 3; g.flakBursts = [];
     $('hangar').classList.add('hidden'); $('summary').classList.add('hidden'); $('pause').classList.add('hidden'); $('flightUI').classList.remove('hidden');
     refreshMoney();
-    if (!quiet) msg(s.name + (air ? ' — air start, ' + ct.name + ' is 7 km ahead' : (s.rocket ? ' — on the pad at the Space Center. Press T to launch' : fromCarrier ? ' — on the catapult. Full throttle to launch' : ' — cleared for take-off, ' + ap.name + ' runway 36')), '');
+    if (!quiet) msg(s.name + (air ? ' — air start, ' + ct.name + ' is 7 km ahead' : (s.drop ? ' — under the wing of a B-52. Press Enter to drop' : s.rocket ? ' — on the pad at the Space Center. Press T to launch' : fromCarrier ? ' — on the catapult. Full throttle to launch' : ' — cleared for take-off, ' + ap.name + ' runway 36')), '');
     if (g.tooBig) msg(s.name + ' is too large for the carrier — starting at ' + ap.name, 'bad');
     if (g.mode === 'free' && !g.defence && !s.civil) msg('City air defence is switched off', '');
     if (!air) G.Menu.help(true);
@@ -411,6 +412,7 @@
   // why this aircraft cannot fly this mode
   function unfit(s, md) {
     if (s.rocket && md !== 'free') return 'The rocket only flies in Free flight';
+    if (s.drop && md !== 'free') return 'The X-15 only flies in Free flight';
     if (md === 'mission' && (s.civil || !s.weapons.length)) return 'This mode needs an armed aircraft';
     if (md === 'landing' && save.lWhere === G.AIRPORTS.length && s.span > 22) return 'This aircraft is too large for the carrier';
     return '';
@@ -1319,7 +1321,7 @@
     G.Walk.init(g, { msg, fade,
       // take a parked aircraft: a flight like any other, but starting where it stood. It is only borrowed: it is not added to the hangar
       fly: (spec, ap, livery) => { g.boarding = spec.id === 'a320' ? { livery } : {}; g.forceSpec = spec; g.forceAp = ap; startFlight(false, true); g.forceSpec = null; g.boarding = null; $('help').classList.add('hidden'); } });
-    G.Space.init(g, { msg, earn, fade, restart }); G.Maks.init(g, { msg, earn, fade, restart });
+    G.Space.init(g, { msg, earn, fade, restart }); G.Maks.init(g, { msg, earn, fade, restart }); G.X15.init(g, { msg, earn });
     G.Jobs.init(g, { msg, earn, box: (l) => { if (l) setObjective(l); else $('objective').classList.add('hidden'); } });
     G.Story.init(g, { msg, earn, startFlight, setWeather, setObjective, endRound, launchMissile, diffFor, ensureSites, modeUI, owned: (id) => save.owned.indexOf(id) >= 0, own: (id) => { save.owned.push(id); persist(); } });
     $('loading').classList.add('hidden');

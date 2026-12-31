@@ -39,6 +39,7 @@
     tu160: { tail: 'aft', top: -6, belly: -8, land: [[0.9, -19.5]] },
     b2: { tail: 'aft', top: 1, belly: 1 },
     sr71: { tail: 'aft', top: 1.5, belly: -2 },
+    x15: { tail: 'aft', belly: 0 },
     an225: { tail: 2.6, top: -7, belly: -9, land: [[1.5, -39.4]], scan: [0.8, -20] }
   };
 
