@@ -1297,7 +1297,6 @@
   }
 
   // ---------- boot
-  Loading.stage('build'); // the loading screen gets its last movement now, before the page freezes. Don't pause in between to redraw it: that made the first picture seconds later
   setTimeout(async () => {
     await G.Terrain.loadRelief();
     G.fx = new G.FX(scene);

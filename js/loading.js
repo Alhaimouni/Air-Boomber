@@ -1,6 +1,6 @@
 // The loading screen: photographs of the game's aircraft, and an F-16 that flies from 0 to 100 trailing smoke.
 // This file runs before all the others. While the world is being built the page itself cannot run anything for seconds at a time, so everything that
-// moves here is an animation of transform or opacity handed over in advance: the browser keeps those going by itself. How long each stage takes is
+// moves here is an animation of transform or opacity handed over in advance: the browser keeps those going by itself. How long the building takes is
 // remembered from the last start on this device, so the aircraft keeps an even pace.
 // The photographs are taken in the game: see tools/loading. Each start opens with the next one.
 (function () {
@@ -15,8 +15,9 @@
     ['a380', 'Airbus A380', 60, 'UklGRnwAAABXRUJQVlA4IHAAAAAQBACdASoYAA4APu1mqk4ppaOiMAgBMB2JYgCdEf/gPKAI1wgM+IJubAD91e+QpZ7qydalagkfeZC4dLGwzx1ZgrQQhGcW+hGUvihkWBoDKOuL7YpxcFTmiLL5bk7rW8BoDyEXn6jTcE7wj/fwAAAA'],
     ['f22', 'F-22 Raptor', 66, 'UklGRpAAAABXRUJQVlA4IIQAAADwAwCdASoYAA4APu1iqU2ppaOiMAgBMB2JYgCdAB7GREc9HLIXxdGQAP7XPbTpo2WXuoj59kEenWZTtOlPvVRIYN+uAG8IHhvjTnaidu47V6pS7NEmbzl4dPkni2tabxT029qUo7tvCqpa4ty9H9vG+V8LJ+sAW5DotFYY0UOi7AtcGAA=']
   ];
-  // the stages in order, with a first guess of their milliseconds. 'files' is the download, measured by what has arrived
-  const STAGES = [['files', 2500], ['engine', 700], ['build', 4300]];
+  // the two stages, with a first guess of their milliseconds: 'files' is the download, measured by what has arrived; 'build' is everything after it.
+  // Building is one single movement on purpose: pausing the game's start to redraw the screen in between cost seconds
+  const STAGES = [['files', 2500], ['build', 5000]];
   let mem = {}; try { mem = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { /* first start */ }
   const old = mem.ms || {}, ms = STAGES.map((s) => Math.min(60000, Math.max(30, +old[s[0]] || s[1]))), sum = ms.reduce((a, b) => a + b, 0), ends = ms.map((_, i) => ms.slice(0, i + 1).reduce((a, b) => a + b, 0) / sum * 100);
 
@@ -29,7 +30,7 @@
   let from = 0, to = 0, t1 = 0, span = 1, curve = [0, 0, 1, 1], anims = [];
   const now = () => { const k = Math.min(1, (performance.now() - t1) / span), B = (a, b, u) => 3 * a * u * (1 - u) * (1 - u) + 3 * b * u * u * (1 - u) + u * u * u; let lo = 0, hi = 1; for (let i = 0; i < 20; i++) { const u = (lo + hi) / 2; if (B(curve[0], curve[2], u) < k) lo = u; else hi = u; } return from + (to - from) * (k >= 1 ? 1 : B(curve[1], curve[3], lo)); };
   // fly to p percent over t milliseconds. Never backwards
-  const OUT = [0, 0, 0.58, 1], EVEN = [0.2, 0.7, 0.45, 1]; // EVEN keeps creeping on when a stage takes longer than last time
+  const OUT = [0, 0, 0.58, 1], EVEN = [0.2, 0.7, 0.45, 1], SLOW = [0.08, 0.6, 0.25, 1]; // EVEN keeps creeping on when a stage takes longer than last time
   function fly(p, t, bend) {
     const a = now(); p = Math.max(a, Math.min(100, p)); const was = anims; from = a; to = p; t1 = performance.now(); span = Math.max(1, t); curve = bend;
     const o = { duration: span, easing: `cubic-bezier(${bend})`, fill: 'both' }, i = Math.floor(a), j = Math.floor(p + 1e-6), row = (n) => `translate3d(0, ${(-n / 101 * 100).toFixed(4)}%, 0)`, w = (n) => (p > a ? Math.min(1, Math.max(0, (n - a) / (p - a))) : 1);
@@ -41,7 +42,7 @@
 
   // ---------- the photographs. The next one is asked for only when it is nearly its turn, and after the game's own files in the queue
   const shots = box.querySelector('.shots'), small = Math.min(innerWidth, innerHeight * 16 / 9) * Math.min(devicePixelRatio || 1, 2) <= 1400 && innerHeight * 16 / 9 * Math.min(devicePixelRatio || 1, 2) <= 1700, HOLD = 5500;
-  let idx = ((mem.shot | 0) % SHOTS.length + SHOTS.length) % SHOTS.length, over = false, timer = 0, shownAt = 0; const first = idx;
+  let cur = 0, idx = ((mem.shot | 0) % SHOTS.length + SHOTS.length) % SHOTS.length, over = false, timer = 0, shownAt = 0; const first = idx;
   function show(first) {
     const s = SHOTS[idx], d = document.createElement('div'), im = new Image(); d.className = 'shot'; d.innerHTML = `<span>${s[1]}</span>`; idx = (idx + 1) % SHOTS.length;
     im.alt = ''; im.style.objectPosition = s[2] + '% 50%'; im.fetchPriority = first ? 'auto' : 'low';
@@ -50,17 +51,17 @@
       if (over) return; const t = performance.now(), wait = first ? 0 : Math.max(0, shownAt + HOLD - t); shownAt = t + wait; d.prepend(im); shots.appendChild(d);
       d.animate([{ opacity: 0 }, { opacity: 1 }], { duration: first ? 500 : 1400, delay: wait, fill: 'both', easing: 'ease-in-out' });
       if (!calm) im.animate([{ transform: 'scale(1.09) translate3d(1.2%, 0, 0)' }, { transform: 'scale(1.02) translate3d(-0.6%, 0, 0)' }], { duration: 16000, delay: wait, fill: 'both', easing: 'ease-out' });
-      timer = setTimeout(() => show(), wait + HOLD - 2500);
+      if (!cur) timer = setTimeout(() => show(), wait + HOLD - 2500);
     });
     im.src = 'img/loading/' + s[0] + (small ? '-s' : '') + '.webp?v=1';
   }
   show(true);
 
   // ---------- the stages
-  const took = {}; let cur = 0, t0 = performance.now(); const began = t0;
+  const took = {}; let t0 = performance.now(); const began = t0;
   function enter(name) {
     const i = STAGES.findIndex((s) => s[0] === name), t = performance.now(); if (i <= cur) return;
-    took[STAGES[cur][0]] = t - t0; cur = i; t0 = t; fly(ends[i] - 0.4, ms[i] * 2, EVEN);
+    took[STAGES[cur][0]] = t - t0; cur = i; t0 = t; if (old[name]) fly(ends[i] - 0.4, ms[i] * 2, EVEN); else fly(ends[i] - 0.4, ms[i] * 6, SLOW); // the first start here: no telling how long it takes
   }
   // the download: a file counts half when it has arrived and half when it has run. The big ones by their size on the way (kilobytes)
   const KB = { 'peopledata.js': 1900, 'crewdata.js': 540, 'levantdata.js': 340, 'towndata.js': 340, 'airportdata.js': 340, 'f16jodata.js': 300, 'three.min.js': 170, 'game.js': 0 }, weight = (u) => { const n = u.split('?')[0].split('/').pop(); return n in KB ? KB[n] : 14; };
@@ -78,8 +79,8 @@
   window.Loading = {
     over: new Promise((ok) => { open = ok; }), // kept once the game has started: work that can wait waits for this
     // js/game.js freezes the page while it starts the graphics, so it is run only once the screen is ready for that
-    game(src) { enter('engine'); drawn().then(() => { const s = document.createElement('script'); s.src = src; document.body.appendChild(s); }); },
-    stage: enter, // the game says which stage begins
+    // Nothing can be fetched and shown during the freeze either: the photographs it will need are asked for now, and each knows when to appear
+    game(src) { enter('build'); clearTimeout(timer); for (let n = Math.min(3, Math.ceil(ms[1] / HOLD)); n > 0; n--) show(); drawn().then(() => { const s = document.createElement('script'); s.src = src; document.body.appendChild(s); }); },
     // the game is ready: reach 100, fly off, and leave. The menu can be used at once
     done() {
       if (over) return; const t = performance.now(); took[STAGES[cur][0]] = t - t0; over = true; removeEventListener('resize', sized); clearTimeout(timer); if (eyes) eyes.disconnect(); document.removeEventListener('load', ran, true);
