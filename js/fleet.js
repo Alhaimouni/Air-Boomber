@@ -248,7 +248,7 @@
       nozzle(m, 0.45, 0.35, 0.95, 0.47, 0, 7.6, true, 'typhoon'); both(m, skin([[3.6, 0.03, 0.03, -0.03], [4.2, 0.12, 0.12, -0.12], [6.2, 0.12, 0.12, -0.12], [6.7, 0.05, 0.05, -0.05]], b2, { x: 5.5, n: 2, seg: 14 })); m.children[m.children.length - 1].position.y = m.children[m.children.length - 2].position.y = -0.18;
       insignia(m, 'raf', { p: W, t: 0.32, pl, s: 3.4, z: 3.3, d: 0.85 }, null); mark(m, 0, Fp, 0.23, fl, 1.95, 5.6, 0.36, 1.3, decal('text', 'ZK 341', '#2b3036'), 1); mark(m, 0, Fp, 0.23, fl, 1.95, 5.6, 0.36, 1.3, decal('text', 'ZK 341', '#2b3036'), -1); markBody(m, hull, -6.1, 0, 0.5, 40, decal('raf'));
       m.userData.engines = [[0.47, 0, 8.05], [-0.47, 0, 8.05]]; K.flames(m, m.userData.engines, 0.34, 5.6);
-      return { m, gear: { nz: -3.2, mz: 1.7, tr: 1.6, r: 0.38, main: 'in' }, pylons: [[2.2, 2], [3.1, 1], [4.0, 0]] };
+      return { m, gear: { nose: 'aft', nz: -3.2, mz: 1.7, tr: 1.6, r: 0.38, main: 'in' }, pylons: [[2.2, 2], [3.1, 1], [4.0, 0]] };
     },
     j20(s) {
       const { m, core } = begin(), b = paint(0x4d545c, 0.42), b2 = paint(0x414850, 0.42), rad = K.radome(0x3a4047, 0.45);
