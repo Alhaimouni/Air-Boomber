@@ -1,14 +1,15 @@
 """What the Blender step needs to know about each type.
 k: radius of the fillets in metres; ks: other radii for single parts (by their number in plain.json); style: how the skin is panelled; tex: size of the picture"""
+# sheet: thin covers that already run into their neighbours; no fillets on them or against them
 TYPES = {
     'f16': dict(k=.30, style='std', tex=(4096, 2048), pitch=.62),
     'f22': dict(k=.35, style='stealth', tex=(4096, 2048), pitch=1.15),
     'f35': dict(k=.30, style='stealth', tex=(4096, 2048), pitch=1.0),
     'f14': dict(k=.30, style='std', tex=(4096, 2048), pitch=.8),
     'x29': dict(k=.24, style='std', tex=(4096, 2048), pitch=.6),
-    'su27': dict(k=.45, style='std', tex=(4096, 2048), pitch=.85),
-    'mig29': dict(k=.38, style='std', tex=(4096, 2048), pitch=.7),
-    'su57': dict(k=.45, style='stealth', tex=(4096, 2048), pitch=1.2),
+    'su27': dict(sheet=[9, 10], k=.45, style='std', tex=(4096, 2048), pitch=.85),
+    'mig29': dict(sheet=[9, 10], k=.38, style='std', tex=(4096, 2048), pitch=.7),
+    'su57': dict(sheet=[8, 9], k=.45, style='stealth', tex=(4096, 2048), pitch=1.2),
     'su47': dict(k=.45, style='std', tex=(4096, 2048), pitch=.95),
     'rafale': dict(k=.32, style='std', tex=(4096, 2048), pitch=.68),
     'typhoon': dict(k=.28, style='std', tex=(4096, 2048), pitch=.68),

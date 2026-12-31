@@ -82,7 +82,7 @@ class Solid:
             if de > 1e-18: y = (ww*ru-uw*rw)/de; z = (uu*rw-uw*ru)/de; m = s.nv[a]*(1-y-z)+s.nv[b]*y+s.nv[c]*z; g0 = g/max(1e-12, np.linalg.norm(g)); g = m if m @ g0 > .3 else g0
         elif d > .02: return (-d if ins else d), g/np.linalg.norm(g), True
         return (-d if ins else d), g/max(1e-12, np.linalg.norm(g)), False
-SOL = [Solid(p, M) for p in P for M in p.M if not p.fixed and len(p.f) > 12]
+SOL = [Solid(p, M) for p in P for M in p.M if not p.fixed and len(p.f) > 12 and p.i not in S.get('sheet', ())]
 kof = lambda p: S.get('ks', {}).get(p.i, S['k'])
 # places where the skin has to stay as it is: hinge lines, open rims (cockpit, intakes, nozzles)
 keep = []
@@ -180,8 +180,8 @@ def strip(p, U, c, loop, k0):
         if g is None: ok[i] = False; continue
         nA[i], gB[i] = na, g; z = near(Vector(c[i]), U, 9.); K[i] = min(k0, kof(z[3].part))
     if not ok.all(): return
-    w = k0*.35/st; nA, gB = unit(soft(nA, w, loop)), unit(soft(gB, w, loop)); d = (nA*gB).sum(1); K *= sst(.06, .5, 1-d)*sst(-.99, -.7, d)*np.minimum(1, np.maximum(0, KT.query(c)[0]-.02)/(k0*1.25)); K = np.minimum(K, soft(K, w, loop)) if not loop else soft(K, w, loop); K = np.minimum(K, np.maximum(0, KT.query(c)[0]-.012))
-    REST = [s for s in others(p) if s not in U]; bur = np.array([any(s.hides(q) for s in REST) for q in c+dirs(nA, gB)*.03]); K = np.where(bur, 0, K); K = np.minimum(K, soft(K, w, loop))
+    w = k0*.35/st; nA, gB = unit(soft(nA, w, loop)), unit(soft(gB, w, loop)); d = (nA*gB).sum(1); K *= sst(.06, .5, 1-d)*sst(-.99, -.7, d)*np.minimum(1, np.maximum(0, KT.query(c)[0]-.02)/(k0*1.25)); w2 = k0*.9/st; K = np.minimum(K, soft(K, w2, loop)); K = soft(K, w, loop); K = np.minimum(K, np.maximum(0, KT.query(c)[0]-.012))
+    REST = [s for s in others(p) if s not in U]; bur = np.array([any(s.hides(q) for s in REST) for q in c+dirs(nA, gB)*.03]); K = np.where(bur, 0, K); K = np.minimum(K, soft(K, w2, loop))
     if not loop: K *= sst(0, k0, np.minimum(t, t[-1]-t))
     if K.max() < .012: return
     dA, dB = unit(gB-nA*d[:, None]), unit(nA-gB*d[:, None]); pA, pB, mA, mB = (np.zeros((m, 3)) for _ in range(4)); uA, uC = np.zeros((m, 2)), np.zeros((m, 2)); E_ = np.zeros((m, 3))
@@ -206,7 +206,7 @@ def strip(p, U, c, loop, k0):
     V, N, UV, ED, F = np.array(V), np.array(N), np.array(UV), np.array(ED), np.array(F); return V, N, UV, ED, F
 for p in P:
     p.strips = []
-    if p.fixed or len(p.f) <= 12: continue
+    if p.fixed or len(p.f) <= 12 or p.i in S.get('sheet', ()): continue
     k0 = kof(p); L = others(p); U = [s for s in L if s.part is not p and not (p.h['foil'] >= 0 and s.part.h['foil'] >= 0) and RANK[s.part.i] > RANK[p.i]]
     if U and k0: p.strips = [s for s in (strip(p, U, c, loop, k0) for c, loop in seams(p, U)) if s]
 for p in P:
@@ -250,7 +250,7 @@ def shade(v, n):
     q, first, inv = np.unique(np.concatenate([np.round(v*1e3), np.round(n*4)], 1).astype(int), axis=0, return_index=True, return_inverse=True); r = np.zeros(len(q)); cast = SKY.ray_cast
     ph = np.arange(NR)*gold; rr = np.sqrt((np.arange(NR)+.5)/NR); loc = np.column_stack([rr*np.cos(ph), rr*np.sin(ph), np.sqrt(1-rr*rr)])
     for k, i in enumerate(first):
-        nn = n[i]; t = np.cross(nn, (0, 1, 0) if abs(nn[1]) < .8 else (1, 0, 0)); t /= np.linalg.norm(t); b = np.cross(nn, t); o = Vector(v[i]+nn*OFF); s_ = 0
+        nn = n[i]; nn = nn if nn @ nn > .5 else np.array([0, 1., 0]); t = np.cross(nn, (0, 1, 0) if abs(nn[1]) < .8 else (1, 0, 0)); t /= np.linalg.norm(t); b = np.cross(nn, t); o = Vector(v[i]+nn*OFF); s_ = 0
         for d in loc[:, :1]*t+loc[:, 1:2]*b+loc[:, 2:]*nn:
             h = cast(o, Vector(d), FAR)[3]; s_ += 1 if h is None else (h/FAR)**.7*.8
         r[k] = s_/NR
@@ -275,7 +275,7 @@ for p, o in zip(P, O):
             for i, j in ((e[:, 0], e[:, 1]), (e[:, 1], e[:, 0])): g = ~dark[j]; np.add.at(a, i[g], q[j[g]]); np.add.at(c, i[g], 1)
             g = dark & (c > 0); q[g] = a[g]/c[g]*.9; dark[g] = False
         fl_ = sunk | dark
-        for _ in range(3): # evens out what was filled in
+        for _ in range(12): # evens out what was filled in
             a, c = q.copy(), np.ones(len(vw)); np.add.at(a, e[:, 0], q[e[:, 1]]); np.add.at(c, e[:, 0], 1); np.add.at(a, e[:, 1], q[e[:, 0]]); np.add.at(c, e[:, 1], 1); q = np.where(fl_, a/c, q)
         s = np.where((s < .16) | sunk[inv], q[inv], s)
     R = np.linalg.inv(p.M[0]); v = p.v @ R[:3, :3].T+R[:3, 3]; n = p.n @ p.M[0][:3, :3]; n /= np.maximum(1e-9, np.linalg.norm(n, axis=1))[:, None]

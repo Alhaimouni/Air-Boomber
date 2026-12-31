@@ -3,8 +3,8 @@
 // hatches and rivets of that type. One model is about 1 MB and is fetched when it is first needed; until then the plain shape is shown.
 (function () {
   'use strict';
-  const T = THREE, K = G.AF, VER = 1, all = {};
-  const IDS = 'f16 f22 f35 f14 x29'.split(' ');
+  const T = THREE, K = G.AF, VER = 2, all = {};
+  const IDS = 'f16 f22 f35 f14 x29 su27 mig29 su57 su47'.split(' ');
   const B = G.Blend = {
     has: (id) => IDS.indexOf(id) >= 0, ready: (id) => !!(all[id] && all[id].data), settled: (id) => !B.has(id) || !!(all[id] && (all[id].data || all[id].failed)),
     // fetches the model of a type; the promise ends with true once it can be used
