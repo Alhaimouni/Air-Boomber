@@ -215,6 +215,7 @@
   let hShown = '', hMaks = false;
   const maksOn = () => !!save.maks && save.mode === 'free'; // the spaceplane rides along in free flight only
   function toHangar() {
+    G.Flex.rest();
     G.Walk.reset(); g.state = 'hangar'; save.weather = 'random'; /* a chosen weather lasts for one flight and its restarts */ G.Story.clear(); g.weather.off_(); G.Sky.indoor(); persist(); if (document.pointerLockElement) document.exitPointerLock();
     ['pause', 'summary', 'help'].forEach((id) => $(id).classList.add('hidden'));
     $('hangar').classList.remove('hidden'); $('flightUI').classList.add('hidden'); g.hctx.clearRect(0, 0, g.W, g.H);
@@ -936,10 +937,11 @@
     const A = G.poseAircraft(m, pose, g.state === 'fly' ? dt : 0);
     m.position.copy(f.pos); m.quaternion.copy(f.q);
     if (ud.legs) { m.position.y += A.dy; if (A.dip) { _q.setFromAxisAngle(X, -A.dip); m.quaternion.multiply(_q); } } // strut travel and brake dive
+    if (g.state === 'fly') G.Flex.sync(m, f, dt, pose.bump, g.buffet); else { G.Flex.rest(); if (ud.wingCloud) ud.wingCloud.o.visible = false; }
     if (ud.stores && g.ammo && g.ammo.length) { const a = g.ammo[0], left = Math.ceil(a.count / a.max * ud.stores.length); ud.stores.forEach((b, i) => { b.visible = i < left; }); }
     (ud.flames || []).forEach((fl) => { fl.visible = f.ab > 0.03; const k = f.ab * (1 + 0.025 * Math.sin(g.time * 23)); fl.scale.set(1, 1, Math.max(0.05, k)); });
     if (g.spec.rocket) G.Space.sync(dt); G.Maks.sync(dt); fx.cone.visible = false; if (g.state !== 'fly') return;
-    const eng = ud.engines, world = (p, zoff) => _a.set(p[0], p[1], p[2] + (zoff || 0)).applyQuaternion(f.q).add(f.pos);
+    const eng = ud.engines, world = (p, zoff) => _a.set(p[0], p[1] + G.Flex.at(p[0], p[2]), p[2] + (zoff || 0)).applyQuaternion(f.q).add(f.pos);
     if (!g.spec.rocket) {
       const kias = f.ias * G.KTS, gearMove = f.gear > 0.001 && f.gear < 0.999;
       // gear: lock clunks and status calls
@@ -972,6 +974,7 @@
     const along = (p, step, put) => { const n = clamp(Math.ceil(f.V * dt / step), 1, 12), x = p.x, y = p.y, z = p.z; for (let i = 0; i < n; i++) { const t = i / n * dt; put(x - f.vel.x * t, y - f.vel.y * t, z - f.vel.z * t); } };
     if (f.nz > 5.5) ud.tips.forEach((tp) => along(world(tp), 0.7, (x, y, z) => fx.trail(x, y, z, 0.45, 0.07, 0.7)));
     if (!cockpit) fx.vapour(m, g.spec, clamp((g.audioTransonic - 0.3) / 0.7, 0, 1)); // condensation cone; it stands behind the pilot, out of sight from the cockpit
+    G.Vapour.frame(m, f, g.spec, dt, pose.sweep, g.weather); // mist on the wings in a hard turn
     if (f.health < 60) { // a damaged engine trails a thin line of dark smoke, narrow enough that the aircraft stays in sight
       along(world(eng[0], 1), 1.6, (x, y, z) => fx.smoke.spawn(x, y, z, 0, 1, 0, 1.8, 0.8, 5, 0.2, 0.19, 0.18, 0.4, 0.2, -0.5));
       if (f.health < 35) { const p = world(eng[0], 0.5); fx.flame(p.x, p.y, p.z, 1.6, f.vel.x * 0.9, f.vel.y * 0.9, f.vel.z * 0.9); }
@@ -1224,9 +1227,9 @@
   // overlay opacities are only written when they actually change, so an idle overlay costs no style work
   const elObj = $('objective'), elVig = $('vig'), elFlash = $('flash'), setOp = (el, v) => { v = Math.round(v * 200) / 200; if (el._op !== v) { el._op = v; el.style.opacity = v; } };
   function renderWorld() {
-    const cp = g.model && g.model.userData.cockpit; if (!(g.spec && g.spec.rocket && G.Moon.away)) g.world.view(camera, scene.fog.density); if (g.state === 'cine' && cp) cp.visible = false;
+    const cp = g.model && g.model.userData.cockpit; if (g.model && g.state === 'fly') G.Vapour.view(g.model, camera); if (!(g.spec && g.spec.rocket && G.Moon.away)) g.world.view(camera, scene.fog.density); if (g.state === 'cine' && cp) cp.visible = false;
     if (cp && cp.visible && g.view === 1) { const P = g.model.userData.cp, S = P.stick.rotation; P.light.move = S.x + S.z * 1.37 + P.thr.position.z * 3 + (P.co ? P.co.S.e * 0.4 : 0); g.cabin.update(cp, P.light, camera, eff().shadows); }
-    if (g.post && eff().post) { g.post.render(camera, cp && cp.visible && g.view === 1 ? cp : null, G.fx.shocks); return; }
+    if (g.post && eff().post) { g.post.render(camera, cp && cp.visible && g.view === 1 ? cp : null, G.fx.shocks, g.state === 'fly' && g.view !== 1 && eff().fx >= 1 ? G.haze(g.model, g.flight, g.spec, camera, dtS, renderer.getDrawingBufferSize(_v2).y) : null); return; } // hot air only at high detail
     renderer.setRenderTarget(null); renderer.render(scene, camera);
     if (cp && cp.visible && g.view === 1) {
       renderer.autoClear = false; renderer.shadowMap.autoUpdate = false; renderer.clearDepth(); camera.layers.set(1);

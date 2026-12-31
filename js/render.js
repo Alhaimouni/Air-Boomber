@@ -177,19 +177,25 @@
         void main(){ vec3 c = texture2D(t, vUv).rgb * 4.0; c += (texture2D(t, vUv + vec2(px.x, 0.0)).rgb + texture2D(t, vUv - vec2(px.x, 0.0)).rgb + texture2D(t, vUv + vec2(0.0, px.y)).rgb + texture2D(t, vUv - vec2(0.0, px.y)).rgb) * 2.0;
           c += texture2D(t, vUv + px).rgb + texture2D(t, vUv - px).rgb + texture2D(t, vUv + vec2(px.x, -px.y)).rgb + texture2D(t, vUv + vec2(-px.x, px.y)).rgb; gl_FragColor = vec4(c / 16.0, 1.0); }`, { t: { value: null }, px: { value: new T.Vector2() } }, true);
       this.fin = qmat(`uniform sampler2D t; uniform sampler2D b; uniform vec4 shock[2]; uniform vec4 shockK[2]; uniform vec3 upV; uniform vec2 tanF; uniform float seed; varying vec2 vUv;
+        uniform int hzN; uniform vec4 hz[24]; uniform vec4 hzB; uniform vec4 hzO; uniform vec2 hzF; uniform sampler2D tNz;
         ${VALID}
         void main(){ vec2 uv = vUv;
           // a shock front is a shell of dense air. It bends light only where the line of sight grazes it, so each pixel looks for the place where its ray passes the centre most closely; below the ground there is no such place
           vec3 ray = normalize(vec3((vUv * 2.0 - 1.0) * tanF, -1.0)); float lens = 0.0;
           for (int i = 0; i < 2; i++) if (shockK[i].x > 0.0) { vec3 C = shock[i].xyz; float r = shock[i].w, b = dot(C, ray); if (b <= 0.0 || dot(C, C) < r * r) continue; vec3 n = ray * b - C; float l = length(n), w = shockK[i].y, k = (l - r) / w; if (abs(k) > 1.0) continue;
             float g = 1.0 - abs(k), f = g * g * shockK[i].x * smoothstep(0.0, r * 0.05, dot(upV, ray * b) - shockK[i].z); vec2 o = n.xy / max(l, 1e-3); uv -= o * sin(k * 3.1416) * f * 0.0085 / vec2(tanF.x / tanF.y, 1.0); lens += (k < 0.0 ? 1.0 : -0.6) * f * shockK[i].w; }
+          if (hzN > 0) { vec2 p = (vUv - 0.5) * vec2(tanF.x / tanF.y, 1.0); if (p.x > hzB.x && p.y > hzB.y && p.x < hzB.z && p.y < hzB.w) { // hot air behind the engines (js/vapour.js)
+            float s = 0.0; for (int i = 0; i < 24; i++) { if (i >= hzN) break; vec2 d = (p - hz[i].xy) * hz[i].z; s += hz[i].w * exp(-dot(d, d) * 1.7); }
+            if (s > 0.01) { vec2 q = (p - hzO.xy) * hzF.x, n = textureLod(tNz, q - hzO.zw, 3.0).rg + textureLod(tNz, q * 2.0 + vec2(hzO.w, -hzO.z) + 0.37, 3.0).ba * 0.5 - 0.75; vec3 g = valid(texture2D(t, vUv).rgb);
+              uv += n * min(s, 1.0) * hzF.y * (1.0 - 0.85 * smoothstep(1.2, 3.0, max(g.r, max(g.g, g.b)))) / vec2(tanF.x / tanF.y, 1.0); } } } // the flame itself keeps its shape
           vec3 c = valid(texture2D(t, uv).rgb) + texture2D(b, uv).rgb * 0.3; c *= 1.0 + lens;
           vec2 q = vUv - 0.5; c *= 1.0 - dot(q, q) * 0.34;
           gl_FragColor = vec4(c, 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
           vec3 o = gl_FragColor.rgb; o = mix(o, o * o * (3.0 - 2.0 * o), 0.16);
-          o += (fract(sin(dot(gl_FragCoord.xy + seed, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.012; gl_FragColor = vec4(o, 1.0); }`, { t: { value: this.rt.texture }, b: { value: this.mips[0].texture }, shock: { value: [new T.Vector4(), new T.Vector4()] }, shockK: { value: [new T.Vector4(), new T.Vector4()] }, upV: { value: new T.Vector3() }, tanF: { value: new T.Vector2() }, seed: { value: 0 } });
+          o += (fract(sin(dot(gl_FragCoord.xy + seed, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.012; gl_FragColor = vec4(o, 1.0); }`, { t: { value: this.rt.texture }, b: { value: this.mips[0].texture }, shock: { value: [new T.Vector4(), new T.Vector4()] }, shockK: { value: [new T.Vector4(), new T.Vector4()] }, upV: { value: new T.Vector3() }, tanF: { value: new T.Vector2() }, seed: { value: 0 }, hzN: { value: 0 }, hz: { value: Array.from({ length: 24 }, () => new T.Vector4()) }, hzB: { value: new T.Vector4() }, hzO: { value: new T.Vector4() }, hzF: { value: new T.Vector2() }, tNz: { value: G.AF.noise() } });
+
       this.fin.toneMapped = true;
       // what the outside view leaves out: the places the cockpit will cover, drawn first as nothing but depth
       this.mask = new T.Scene(); this.mask.matrixWorldAutoUpdate = false; this.mask.overrideMaterial = new T.MeshBasicMaterial({ colorWrite: false }); this.clr = new T.Color();
@@ -200,7 +206,7 @@
       this.rt.setSize(s.x, s.y); let w = s.x, h = s.y; this.mips.forEach((m) => { w = Math.max(2, w >> 1); h = Math.max(2, h >> 1); m.setSize(w, h); });
     }
     pass(mat, src, dst) { const R = this.r; mat.uniforms.t.value = src.texture; if (mat.uniforms.px) mat.uniforms.px.value.set(1 / src.width, 1 / src.height); this.quad.material = mat; R.setRenderTarget(dst); R.render(this.qs, this.qc); }
-    render(camera, cockpit, shocks) {
+    render(camera, cockpit, shocks, haze) { // haze: from G.haze, or nothing
       const R = this.r, M = this.mips, S = this.scene; this.size();
       const au = R.shadowMap.autoUpdate, ac = R.autoClear, D = G.depth; R.setRenderTarget(this.rt);
       if (cockpit) { // laid down first as bare depth, so that nothing outside is worked out behind it; then the world; then the cockpit itself, with the depth started afresh
@@ -217,6 +223,7 @@
       const U = this.fin.uniforms; { const e = camera.matrixWorld.elements, y = Math.tan(camera.fov * 0.008727) / (camera.zoom || 1); U.upV.value.set(e[1], e[5], e[9]); U.tanF.value.set(y * camera.aspect, y); } U.seed.value = (U.seed.value + 7.3) % 97;
       // shock: centre as the camera sees it, radius. shockK: strength, thickness, ground level against the eye, how much the front shows as a pale line (weaker from the cockpit: this pass cannot tell the instrument panel from the view)
       for (let i = 0; i < 2; i++) { const s = shocks && shocks[i], u = U.shock.value[i], k = U.shockK.value[i]; k.x = 0; if (!s) continue; const v = this.v.copy(s.p).applyMatrix4(camera.matrixWorldInverse), d = v.length(); u.set(v.x, v.y, v.z, s.r); k.set(s.k * (cockpit ? 0.4 : 1), s.r * (s.gy === undefined ? 0.16 : 0.05) + d * 0.012, (s.gy === undefined ? -1e6 : s.gy) - camera.position.y, s.gy === undefined || cockpit ? 0 : 0.02); }
+      U.hzN.value = haze ? haze.n : 0; if (haze) { U.hz.value = haze.d; U.hzB.value = haze.box; U.hzO.value = haze.o; U.hzF.value = haze.f; }
       this.pass(this.fin, this.rt, null); R.autoClear = ac; R.shadowMap.autoUpdate = au;
     }
   }

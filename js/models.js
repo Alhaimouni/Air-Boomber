@@ -288,7 +288,7 @@
     K.dress(m, m, spec.id + (K.full ? '|1' : '|0'));
     m.traverse((o) => { if (o.isMesh) { o.castShadow = o.material.blending !== T.AdditiveBlending && !o.userData.noCast && nav.indexOf(o.material) < 0; o.receiveShadow = !!o.material.isMeshStandardMaterial && (!o.material.transparent || !!o.material.userData.decal); } });
     if (!opt.noCockpit && !spec.rocket) { K.addCockpit(m, spec); K.dress(m, ud.fp); }
-    if (K.full) { if (info.swing) swingWings(m, info.swing); G.poseAircraft(m, REST, 0); if (!opt.parked) G.Lights.mount(m, spec); bake(m); }
+    if (K.full) { if (info.swing) swingWings(m, info.swing); G.poseAircraft(m, REST, 0); if (!opt.parked) G.Lights.mount(m, spec); bake(m); if (!opt.parked && !opt.noCockpit) { G.Vapour.mount(m, spec); G.Flex.mount(m, spec); } }
     return m;
   };
 
