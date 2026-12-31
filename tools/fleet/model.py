@@ -280,7 +280,7 @@ for p, o in zip(P, O):
             a, c = q.copy(), np.ones(len(vw)); np.add.at(a, e[:, 0], q[e[:, 1]]); np.add.at(c, e[:, 0], 1); np.add.at(a, e[:, 1], q[e[:, 0]]); np.add.at(c, e[:, 1], 1); q = np.where(fl_, a/c, q)
         s = np.where((s < .16) | sunk[inv], q[inv], s)
     R = np.linalg.inv(p.M[0]); v = p.v @ R[:3, :3].T+R[:3, 3]; n = p.n @ p.M[0][:3, :3]; n /= np.maximum(1e-9, np.linalg.norm(n, axis=1))[:, None]
-    for k, a in dict(v=v, w=p.v, n=n, uv=p.uv, f=p.g, ao=s).items(): out['%d_%s' % (p.i, k)] = a
+    for k, a in dict(v=v, w=p.v, n=n, uv=p.uv, f=p.g[:, ::-1] if np.linalg.det(p.M[0][:3, :3]) < 0 else p.g, ao=s).items(): out['%d_%s' % (p.i, k)] = a
     if p.edg is not None: out['%d_edg' % p.i] = p.edg
 for j, (e, o) in enumerate(zip(EX, O[len(P):])): out['x%d_v' % j] = e['v']; out['x%d_f' % j] = e['f']; out['x%d_ao' % j] = shade(e['v'], np.array([tuple(q.normal) for q in o.data.vertices])); meta.append({k: q for k, q in e.items() if k not in ('v', 'f')})
 np.savez(D+'/model.npz', **out); json.dump(meta, open(D+'/fit.json', 'w')); say('triangles', sum(len(p.f)*len(p.M) for p in P), 'fittings', sum(len(e['f'])*(2 if e.get('twin') else 1) for e in EX))
