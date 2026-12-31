@@ -5,7 +5,7 @@ const { chromium } = require('playwright'), fs = require('fs'), path = require('
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), pg = await b.newPage({ viewport: { width: 640, height: 360 } });
   await pg.goto(process.argv[2], { waitUntil: 'commit' }); await pg.waitForFunction(() => window.G && G.game && G.game.state === 'hangar', null, { timeout: 240000 });
-  await pg.evaluate(() => { window.requestAnimationFrame = () => 0; });
+  await pg.evaluate(() => { window.requestAnimationFrame = () => 0; return Promise.all(['std', 'stealth', 'liner'].map((k) => G.AF.tile(k).ready)).then(() => 1); });
   for (const id of await pg.evaluate(() => G.AIRCRAFT.map((s) => s.id))) {
     const url = await pg.evaluate((id) => {
       const T = THREE, R = G.game.renderer, s = G.aircraftById(id), W = 480, H = 264, sc = new T.Scene(), k = new T.DirectionalLight(0xfff3e0, 3), h = new T.HemisphereLight(0xffffff, 0xa0a4a8, 1.6), m = G.buildAircraft(s, { noCockpit: true, detail: true });
