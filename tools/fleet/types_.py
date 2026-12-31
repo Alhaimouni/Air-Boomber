@@ -21,7 +21,7 @@ TYPES = {
     'xb70': dict(dirt=.3, k=.6, style='liner', tex=(4096, 4096), pitch=1.9, big=True),
     'b2': dict(k=.8, style='stealth', tex=(4096, 4096), pitch=2.2, big=True),
     'f117': dict(k=0, style='stealth', tex=(4096, 2048), pitch=1.3),
-    'sr71': dict(k=.35, style='std', tex=(4096, 2048), pitch=1.0),
+    'sr71': dict(k=.2, style='std', tex=(4096, 2048), pitch=1.0),
     'a320': dict(k=.7, style='liner', tex=(4096, 4096), pitch=2.6, big=True),
     'a380': dict(k=1.2, style='liner', tex=(4096, 4096), pitch=3.4, big=True),
     'b747': dict(k=1.1, style='liner', tex=(4096, 4096), pitch=3.2, big=True),
