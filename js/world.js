@@ -479,6 +479,7 @@
     G.lampLit(m); const lamp = m.onBeforeCompile;
     m.onBeforeCompile = (sh) => { lamp(sh); sh.uniforms.uNow = HU.uNow; Object.assign(sh.uniforms, G.Photo.U, G.Scars.U);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSt;' + (attr ? ' attribute vec3 lay;' : '')).replace('#include <begin_vertex>', '#include <begin_vertex>\nvSt = ' + (attr ? 'lay' : 'vec3(position.xz, 0.0)') + ';');
+      if (attr === 'field') sh.vertexShader = sh.vertexShader.replace('#include <logdepthbuf_vertex>', '#include <logdepthbuf_vertex>\n#ifdef REV_DEPTH\ngl_Position.z *= 1.0 + 0.004 * position.y;\n#endif'); // airport ground lies a few centimetres over the land: a hair nearer still, or the land shows through from afar
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vSt; uniform float uNow; vec3 gGlow = vec3(0.0), gPool = vec3(-1.0);\n' + G.Photo.PARS + NOISE + CARS + G.Scars.PARS + 'bool gScar = false;\n' + pars)
         .replace('#include <color_fragment>', '#include <color_fragment>\n{ vec2 p = vSt.xy; vec2 fw2 = fwidth(p); float w = max(fw2.x, fw2.y), dist = length(vLp - cameraPosition); vec3 c = diffuseColor.rgb;\n' + body + '\ndiffuseColor.rgb = c; }')
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += gGlow;').replace('lampPool(vLp.xz)', '(gPool.x < 0.0 ? lampPool(vLp.xz) : gPool)'); };
@@ -516,52 +517,14 @@
   G.highwayMaterial = (tex) => paintGround(new T.MeshStandardMaterial({ map: tex, roughness: 0.9, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), 'highway', LIGHTS + ASPHALT + G.STREET.HASH, `
       vec2 rd = vec2((0.5 - vMapUv.x) * 26.0, vMapUv.y * 40.0), rw = fwidth(rd); w = max(rw.x, rw.y); float a = rd.x, aa = abs(a), r = rd.y; c *= 0.85 + 0.3 * fnoise(rd * vec2(0.5, 0.04)); c = asphalt(c, rd, w);
       if (aa < 12.0 && w < 3.0) { ${G.STREET.HIGHWAY} float up = smoothstep(${(G.STREET.NEAR * 0.8).toFixed(1)}, ${(G.STREET.NEAR * 0.98).toFixed(1)}, dist); if (runs && !(uScarN > 0 && scarred(vLp.xz))) { carLights(qm, w, uWx[${G.WX.S0}].y, up); vec4 k = carTop(qm, hm, w); c = mix(c * (1.0 - 0.4 * up * aab(qm.x, -1.2, 1.2, 0.6) * aab(qm.y, -2.6, 2.6, 0.6)), k.rgb, k.a * up); } }`);
-  // airport stands and taxiways: poured concrete in slabs, joints, tyre and oil stains, yellow guide lines. lay = metres from the middle, z = half width
-  G.apronMaterial = () => paintGround(new T.MeshStandardMaterial({ color: 0x6b6b67, roughness: 0.93 }), 'apron', '', `
-      float hw = vSt.z, n1 = fnoise(p * 0.03 + hw), n2 = fnoise(p * 0.55), tone = fhash(floor(p / 7.5) + hw); bool taxi = hw < 16.0;
-      c *= (taxi ? 0.62 : hw > 90.0 ? 1.2 : 0.86) * (0.86 + 0.2 * n1 + (0.12 * (tone - 0.5) + 0.12 * (n2 - 0.5)) * clamp(1.3 - w, 0.0, 1.0));
-      vec2 j = abs(fract(p / 7.5) - 0.5) * 7.5; c *= 1.0 - 0.42 * clamp(aab(3.75 - j.x, -0.1, 0.07, w) + aab(3.75 - j.y, -0.1, 0.07, w), 0.0, 1.0);
-      float oil = smoothstep(0.66, 0.9, fnoise(p * 0.12 + 9.0) * 0.7 + n2 * 0.3); c *= 1.0 - 0.4 * oil;
-      vec3 yel = vec3(0.62, 0.4, 0.03);
-      if (taxi) { float a = abs(p.x); c *= 1.0 - 0.2 * aab(a, 1.5, 4.0, 1.2); c = mix(c, yel, aab(a, -0.18, 0.18, w) * 0.9); c = mix(c, yel, (aab(a, hw - 1.3, hw - 1.1, w) + aab(a, hw - 0.8, hw - 0.6, w)) * 0.8); }
-      else if (hw > 90.0) { float q = mod(p.y + 40.0, 80.0) - 40.0; c = mix(c, yel, aab(abs(q), -0.17, 0.17, w) * step(-hw * 0.72, p.x) * 0.85); c = mix(c, yel, aab(abs(p.x + hw * 0.72), -0.17, 0.17, w) * 0.85); c = mix(c, vec3(0.55), aab(abs(abs(q) - 34.0), -0.12, 0.12, w) * step(0.0, p.x) * 0.6);
-        float nl = uWx[${G.WX.S0}].y; if (nl > 0.0) { vec2 m = vec2(p.x - hw - 2.0, mod(p.y, 80.0) - 40.0); gPool = vec3(1.0, 0.9, 0.72) * nl * (1.5 * exp(-dot(m, m) / 2600.0) * smoothstep(300.0, 230.0, abs(p.y)) + 0.05); } }`, true); /* the floodlights on their masts, js/airports.js */
+  G.paintGround = paintGround;
   // the roads of an airport, 14 or 15 m wide: a broken line in the middle, a line along each edge
   G.accessMaterial = () => paintGround(new T.MeshStandardMaterial({ color: 0x2f3134, roughness: 0.95 }), 'access', ASPHALT, `
       float a = abs(p.x), nl = uWx[${G.WX.S0}].y; c = asphalt(c * (0.9 + 0.25 * fnoise(p * 0.07)), p, w); c *= 1.0 - 0.12 * aab(abs(a - 3.2), 0.6, 1.3, 0.8);
-      c = mix(c, vec3(0.52), (aab(a, -0.1, 0.1, w) * aab(fract(p.y / 9.0), 0.0, 0.4, w / 9.0) + aab(a, vSt.z - 0.75, vSt.z - 0.6, w)) * 0.75); if (nl > 0.0) gPool = vec3(1.0, 0.8, 0.55) * 0.14 * nl;`, true);
+      c = mix(c, vec3(0.52), (aab(a, -0.1, 0.1, w) * aab(fract(p.y / 9.0), 0.0, 0.4, w / 9.0) + aab(a, vSt.z - 0.75, vSt.z - 0.6, w)) * 0.75); if (nl > 0.0) gPool = vec3(1.0, 0.8, 0.55) * 0.14 * nl;`, 'field');
   function makeCityMaterial(env) {
     const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0.0, side: T.DoubleSide });
     m.onBeforeCompile = cityPatch; G.sunShadow(m); if (env) { m.envMap = env; m.envMapIntensity = 1; } return m;
-  }
-
-  function runwayTexture() {
-    const W = 256, H = 4096, c = document.createElement('canvas'); c.width = W; c.height = H;
-    const x = c.getContext('2d'), r = G.rng(3);
-    const ppm = H / 3600, pxm = W / 60;
-    x.fillStyle = '#2b2d30'; x.fillRect(0, 0, W, H);
-    for (let i = 0; i < 30000; i++) { const v = 30 + Math.floor(r() * 30); x.fillStyle = `rgba(${v},${v},${v + 2},0.5)`; x.fillRect(r() * W, r() * H, 2, 2 + r() * 6); }
-    x.fillStyle = '#e8e8e4';
-    x.fillRect(1.2 * pxm, 0, 0.9 * pxm, H); x.fillRect(W - 2.1 * pxm, 0, 0.9 * pxm, H);
-    for (let m = 120; m < 3480; m += 60) x.fillRect(W / 2 - 0.45 * pxm, m * ppm, 0.9 * pxm, 30 * ppm);
-    const end = (flip) => {
-      x.save(); if (flip) { x.translate(W, H); x.rotate(Math.PI); }
-      // threshold bars (at top of canvas in this frame)
-      for (let i = 0; i < 12; i++) { if (i === 5 || i === 6) continue; x.fillRect((4 + i * 4.4) * pxm, 8 * ppm, 2.2 * pxm, 30 * ppm); }
-      x.font = 'bold ' + Math.round(13 * pxm) + 'px Arial'; x.textAlign = 'center';
-      x.save(); x.translate(W / 2, 62 * ppm); x.scale(1, ppm / pxm * 2.2); x.rotate(Math.PI); x.fillText(flip ? '36' : '18', 0, 0); x.restore();
-      [150, 300, 450, 600, 750].forEach((m, i) => {
-        const wdt = i === 1 ? 6 : 1.8, n = i === 1 ? 1 : (i < 3 ? 3 : 2);
-        for (let k = 0; k < n; k++) { x.fillRect((14 - wdt - k * 3) * pxm, m * ppm, wdt * pxm, 22 * ppm); x.fillRect((46 + k * 3) * pxm, m * ppm, wdt * pxm, 22 * ppm); }
-      });
-      x.fillStyle = 'rgba(8,8,8,0.35)';
-      for (let i = 0; i < 70; i++) x.fillRect(W / 2 + (r() - 0.5) * 22 * pxm, (250 + r() * 500) * ppm, 0.7 * pxm, (40 + r() * 160) * ppm);
-      x.fillStyle = '#e8e8e4';
-      x.restore();
-    };
-    end(false); end(true);
-    const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 16;
-    return t;
   }
 
   // ---------- World
@@ -872,30 +835,18 @@
 
     _airport(ap, idx) {
       const sc = this.scene, ox = ap.x, oz = ap.z, main = idx === 0;
-      if (!this.rwMat) {
-        this.rwMat = new T.MeshStandardMaterial({ map: runwayTexture(), roughness: 0.9 }); G.sunShadow(this.rwMat);
-        this.apMat = G.apronMaterial();
-        this.shoulderMat = new T.MeshStandardMaterial({ color: 0x55585a, roughness: 0.95 });
-        this.roadMat = G.accessMaterial(); this.lotMat = G.lampLit(new T.MeshStandardMaterial({ color: 0x3a3c3e, roughness: 0.95 }));
-      }
-      const rw = new T.Mesh(new T.PlaneGeometry(60, 3600), this.rwMat);
-      rw.rotation.x = -Math.PI / 2; rw.position.set(ox, 0.08, oz); rw.receiveShadow = true; sc.add(rw);
-      const slab = (x0, x1, z0, z1, mat, y) => {
-        const pg = new T.PlaneGeometry(x1 - x0, z1 - z0), wx = x1 - x0, wz = z1 - z0, m = new T.Mesh(pg, mat || this.apMat);
-        if (!mat || mat === this.roadMat) { const u = pg.attributes.uv, la = new Float32Array(12); for (let i = 0; i < 4; i++) { const a = (u.getX(i) - 0.5) * wx, b = (u.getY(i) - 0.5) * wz; la.set(wx > wz && wz < 40 ? [b, a, wz / 2] : [a, b, wx / 2], i * 3); } pg.setAttribute('lay', new T.BufferAttribute(la, 3)); }
-        m.rotation.x = -Math.PI / 2; m.position.set((x0 + x1) / 2 + ox, y || 0.05, (z0 + z1) / 2 + oz); m.receiveShadow = true; sc.add(m);
-        this.paved.push([x0 + ox, x1 + ox, z0 + oz, z1 + oz]);
-      };
-      this.paved.push([ox - 30, ox + 30, oz - 1800, oz + 1800]);
-      slab(-42, 42, -1860, 1860, this.shoulderMat, 0.03);
-      slab(130, 160, -1750, 1750);
-      [-1700, -600, 600, 1700].forEach((z) => slab(30, 130, z - 15, z + 15));
-      const E = G.APRON_END, A = G.buildAirport(this, ap, idx); slab(160, E, -480, 480); // aircraft stand on this one; behind it the buildings, the road past them and the car park
-      slab(E, 646, -480, -410, this.shoulderMat); slab(E, 646, -395, 500, this.shoulderMat); slab(646, 660, -395, 500, this.roadMat); slab(660, A.lot[1], A.lot[2], A.lot[3], this.lotMat);
-      if (main) { slab(-390, 660, -1950, -1935, this.roadMat); slab(646, 660, -1935, -410, this.roadMat); }
-      if (main) { slab(E, 660, -410, -395, this.roadMat); slab(-410, -390, -4200, 1200, this.roadMat); slab(-390, 130, 1185, 1200, this.roadMat); }
-      else if (!ap.noLink) { const t = CITIES.find((c) => c.name === ap.city), tx = t.x - ox, reach = (z, s) => { let x = tx - s * t.r; for (let i = 0; i < 40 && !G.cityPaved(t, x + ox, z + oz); i++) x += s * 25; return x; }; if (tx > 0) slab(E, reach(-402, 1), -410, -395, this.roadMat); else { slab(reach(-202, -1), -95, -210, -195, this.roadMat); slab(-110, -95, -1935, -210, this.roadMat); slab(-110, 660, -1950, -1935, this.roadMat); slab(646, 660, -1935, -410, this.roadMat); slab(E, 660, -410, -395, this.roadMat); } } // west of the runway the road goes round its end
-      else slab(E, 660, -410, -395, this.roadMat);
+      const fld = new G.Airfield.Slabs(), rds = new G.Airfield.Slabs(); if (!this.fieldMat) { this.fieldMat = G.Airfield.material(); this.roadMat = G.accessMaterial(); }
+      const pave = (x0, x1, z0, z1) => this.paved.push([x0 + ox, x1 + ox, z0 + oz, z1 + oz]);
+      const lay = (x0, x1, z0, z1, k, y, u, v, turn) => { fld.add(x0, x1, z0, z1, y, k, u || 0, v || 0, turn); pave(x0, x1, z0, z1); };
+      const road = (x0, x1, z0, z1) => { const wide = x1 - x0 > z1 - z0; if (x1 < x0 || z1 < z0) return; rds.add(x0, x1, z0, z1, 0.05, (wide ? z1 - z0 : x1 - x0) / 2, (x0 + x1) / 2, (z0 + z1) / 2, wide); pave(x0, x1, z0, z1); };
+      lay(-30, 30, -1800, 1800, 0, 0.08); [[-42, -29, -1860, 1860], [29, 42, -1860, 1860], [-29, 29, -1860, -1799], [-29, 29, 1799, 1860]].forEach((t) => lay(t[0], t[1], t[2], t[3], 1, 0.03));
+      G.Airfield.LINKS.forEach((z) => lay(29, 130, z - 15, z + 15, 4, 0.05, 80, z, true));
+      const E = G.APRON_END, A = G.buildAirport(this, ap, idx); lay(160, E, -480, 480, 5, 0.05, (160 + E) / 2, 0); // aircraft stand on this one; behind it the buildings, the road past them and the car park
+      lay(E, 646, -480, -410, 7, 0.05); lay(E, 646, -395, 500, 7, 0.05); road(646, 660, -395, 500); lay(660, A.lot[1], A.lot[2], A.lot[3], 8, 0.03);
+      if (main) { road(-390, 660, -1950, -1935); road(646, 660, -1935, -410); }
+      if (main) { road(E, 660, -410, -395); road(-410, -390, -4200, 1200); road(-390, 130, 1185, 1200); }
+      else if (!ap.noLink) { const t = CITIES.find((c) => c.name === ap.city), tx = t.x - ox, reach = (z, s) => { let x = tx - s * t.r; for (let i = 0; i < 40 && !G.cityPaved(t, x + ox, z + oz); i++) x += s * 25; return x; }; if (tx > 0) road(E, reach(-402, 1), -410, -395); else { road(reach(-202, -1), -95, -210, -195); road(-110, -95, -1935, -210); road(-110, 660, -1950, -1935); road(646, 660, -1935, -410); road(E, 660, -410, -395); } } // west of the runway the road goes round its end
+      else road(E, 660, -410, -395);
       // lights
       const L = (x, z, r, g, b) => { this.lamps.push([x + ox, 0.6, z + oz, r, g, b, 1.5, 0.45]); };
       for (let z = -1800; z <= 1800; z += 60) { L(-31, z, 1, 0.95, 0.8); L(31, z, 1, 0.95, 0.8); }
@@ -903,7 +854,10 @@
       for (let i = 1; i <= 14; i++) for (let k = -1; k <= 1; k++) L(k * 3, 1800 + i * 30, 1, 1, 1);
       for (let z = -1740; z <= 1740; z += 90) L(145, z, 0.2, 0.4, 1);
       // the flight line beside the take-off end, noses towards the taxiway: any of these can be taken on foot (js/walk.js)
-      const line = G.flightLine(idx); slab(160, 305, line.z0, 1700); line.forEach((p) => G.parkAircraft(this, p.id, ox + p.x, 0, oz + p.z, Math.PI / 2, 0));
+      const line = G.flightLine(idx); lay(160, 305, line.z0, 1700, 6, 0.05, 232.5, (line.z0 + 1700) / 2);
+      [[-1750, -480, 2], [-480, 480, 3], [480, line.z0, 2], [line.z0, 1700, 3], [1700, 1750, 2]].forEach((t) => lay(130, 160, t[0], t[1], t[2], 0.05, 145, 0));
+      [[fld, this.fieldMat], [rds, this.roadMat]].forEach((q) => { const m = q[0].mesh(q[1]); m.position.set(ox, 0, oz); m.matrixAutoUpdate = false; m.updateMatrix(); sc.add(m); });
+      line.forEach((p) => G.parkAircraft(this, p.id, ox + p.x, 0, oz + p.z, Math.PI / 2, 0));
     }
 
     _carrier() {
