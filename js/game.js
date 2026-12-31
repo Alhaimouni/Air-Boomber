@@ -1297,6 +1297,7 @@
   }
 
   // ---------- boot
+  Loading.stage('build'); // the loading screen gets its last movement now, before the page freezes. Don't pause in between to redraw it: that made the first picture seconds later
   setTimeout(async () => {
     await G.Terrain.loadRelief();
     G.fx = new G.FX(scene);
@@ -1324,8 +1325,7 @@
     G.Space.init(g, { msg, earn, fade, restart }); G.Maks.init(g, { msg, earn, fade, restart }); G.X15.init(g, { msg, earn });
     G.Jobs.init(g, { msg, earn, box: (l) => { if (l) setObjective(l); else $('objective').classList.add('hidden'); } });
     G.Story.init(g, { msg, earn, startFlight, setWeather, setObjective, endRound, launchMissile, diffFor, ensureSites, modeUI, owned: (id) => save.owned.indexOf(id) >= 0, own: (id) => { save.owned.push(id); persist(); } });
-    $('loading').classList.add('hidden');
     toHangar();
-    requestAnimationFrame(frame);
+    requestAnimationFrame(frame); requestAnimationFrame(() => requestAnimationFrame(Loading.done)); setTimeout(Loading.done, 5000); // the first picture of the hangar takes long: the loading screen leaves once it is there
   }, 60);
 })();

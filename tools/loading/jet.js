@@ -1,0 +1,10 @@
+// Runs inside the game's page: the F-16 of the progress line, seen from the side on a clear background. Used by make.js.
+(async()=>{ const T=THREE,R=G.game.renderer,s=G.aircraftById('f16jo'),W=1600,H=560,sc=new T.Scene(),k=new T.DirectionalLight(0xffe2b8,3.4),h=new T.HemisphereLight(0xdfe9f5,0x8a7f78,1.5),m=G.buildAircraft(s,{noCockpit:true,detail:true});
+ await new Promise(r=>setTimeout(r,1500));
+ if(m.userData.gear&&m.userData.gear.isObject3D)m.userData.gear.visible=false;(m.userData.flames||[]).forEach(f=>{f.visible=false});m.traverse(o=>{if(o.material&&o.material.blending===T.AdditiveBlending)o.visible=false});
+ G.poseAircraft(m,{gear:0,flaps:0,brake:0,pitch:0,roll:0,yaw:0,alpha:0,onGround:false,V:200,rpm:0.9,ab:0,throttle:0.8,steer:0,decel:0,bump:0,brakeTemp:15,gearTarget:0,flapsTarget:0,nz:1,sweep:0},0); k.position.set(1.2,1.6,-0.7); sc.add(k,h,m); sc.environment=G.game.hangar.scene.environment;
+ const bx=new T.Box3(new T.Vector3(-5,-2.2,-7.9),new T.Vector3(5,3.6,7.9)),mid=new T.Vector3(0,0.55,0),c=new T.PerspectiveCamera(8,W/H,1,3000),a=1.5,p=0.10,d=new T.Vector3(Math.sin(a)*Math.cos(p),Math.sin(p),-Math.cos(a)*Math.cos(p));
+ const dist=(17/2)/(Math.tan(4*Math.PI/180)*c.aspect); c.position.copy(mid).addScaledVector(d,dist); c.lookAt(mid); m.updateMatrixWorld(true);
+ const rt=new T.WebGLRenderTarget(W,H,{type:T.FloatType,samples:4}),px=new Float32Array(W*H*4); R.setClearColor(0,0);R.setRenderTarget(rt);R.clear();R.render(sc,c);R.readRenderTargetPixels(rt,0,0,W,H,px);R.setRenderTarget(null);
+ const cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d'),im=x.createImageData(W,H),f=q=>{q*=0.8;q=q*(2.51*q+0.03)/(q*(2.43*q+0.59)+0.14);q=Math.min(1,Math.max(0,q));return 255*(q<0.0031?q*12.92:1.055*Math.pow(q,1/2.4)-0.055)};
+ for(let j=0;j<H;j++)for(let i=0;i<W;i++){const o=((H-1-j)*W+i)*4,q=(j*W+i)*4,al=Math.min(1,px[o+3]);for(let n=0;n<3;n++)im.data[q+n]=al>0.004?f(px[o+n]/al):0;im.data[q+3]=al*255} x.putImageData(im,0,0); return cv.toDataURL('image/png'); })()
