@@ -1,5 +1,5 @@
 /* The loading screen (js/loading.js). The title stands where the main menu has it, so it stays put when the menu appears. */
-#loading { --jet: clamp(150px, 17vw, 300px); --side: 6vw; --way: calc(100vw - var(--jet) - 2 * var(--side)); position: fixed; inset: 0; z-index: 20; overflow: hidden; background: #0b0d10; }
+#loading { --jet: clamp(130px, 14.5vw, 255px); --side: 6vw; --way: calc(100vw - var(--jet) - 2 * var(--side)); position: fixed; inset: 0; z-index: 20; overflow: hidden; background: #0b0d10; }
 #loading.done { pointer-events: none; }
 #loading .shots { position: absolute; inset: 0; background-size: cover; }
 #loading .shot { position: absolute; inset: 0; will-change: opacity; }
@@ -19,7 +19,7 @@
   -webkit-mask: linear-gradient(#000, #000) left / calc(100% - var(--jet) * 1.2 + 1px) 100% no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 90' preserveAspectRatio='none'%3E%3Cdefs%3E%3Cfilter id='b' x='-10%25' y='-20%25' width='120%25' height='140%25'%3E%3CfeGaussianBlur stdDeviation='0 3'/%3E%3C/filter%3E%3C/defs%3E%3Cpath filter='url(%23b)' d='M-20 -10 0 -10C120 12 190 38 300 44V46C190 52 120 78 0 100H-20Z'/%3E%3C/svg%3E") right / calc(var(--jet) * 1.2) 100% no-repeat;
   mask: linear-gradient(#000, #000) left / calc(100% - var(--jet) * 1.2 + 1px) 100% no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 90' preserveAspectRatio='none'%3E%3Cdefs%3E%3Cfilter id='b' x='-10%25' y='-20%25' width='120%25' height='140%25'%3E%3CfeGaussianBlur stdDeviation='0 3'/%3E%3C/filter%3E%3C/defs%3E%3Cpath filter='url(%23b)' d='M-20 -10 0 -10C120 12 190 38 300 44V46C190 52 120 78 0 100H-20Z'/%3E%3C/svg%3E") right / calc(var(--jet) * 1.2) 100% no-repeat; }
 #loading .smoke { position: absolute; right: calc(-1 * var(--way)); top: 0; width: calc(100vw + var(--way)); height: 100%; background: url(../img/loading/smoke.webp?v=1) right / auto 100% repeat-x; will-change: transform; }
-#loading .num { position: absolute; left: 0; right: 0; top: 112%; height: 1.2em; overflow: hidden; text-align: center; font-size: clamp(26px, 2.7vw, 44px); line-height: 1.2; font-weight: 300; font-variant-numeric: tabular-nums; text-shadow: 0 1px 5px rgba(0, 0, 0, 0.7); }
+#loading .num { position: absolute; left: 0; right: 0; top: 112%; height: 1.2em; overflow: hidden; text-align: center; font-size: clamp(16px, 1.5vw, 25px); line-height: 1.2; font-weight: 300; font-variant-numeric: tabular-nums; text-shadow: 0 1px 5px rgba(0, 0, 0, 0.7); }
 #loading .num i, #loading .num b { display: block; font-style: normal; font-weight: inherit; } #loading .num i { will-change: transform; }
 @media (max-height: 700px) { #loading header { top: 8vh; } #loading .shot span { top: calc(8vh + 1.2vw); } #loading .run { bottom: 14vh; } }
 @media (max-width: 760px) { #loading .shot span { top: auto; right: auto; left: 6vw; bottom: calc(11vh + 150px); } }
