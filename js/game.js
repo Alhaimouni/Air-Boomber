@@ -1224,7 +1224,7 @@
   function renderWorld() {
     const cp = g.model && g.model.userData.cockpit; if (!(g.spec && g.spec.rocket && G.Moon.away)) g.world.view(camera, scene.fog.density); if (g.state === 'cine' && cp) cp.visible = false;
     if (cp && cp.visible && g.view === 1) { const P = g.model.userData.cp, S = P.stick.rotation; P.light.move = S.x + S.z * 1.37 + P.thr.position.z * 3 + (P.co ? P.co.S.e * 0.4 : 0); g.cabin.update(cp, P.light, camera, eff().shadows); }
-    if (g.post && eff().post) { g.post.render(camera, cp && cp.visible && g.view === 1 ? cp : null, G.fx.shocks.map((k) => ({ p: k.p, r: k.r, k: k.k }))); return; }
+    if (g.post && eff().post) { g.post.render(camera, cp && cp.visible && g.view === 1 ? cp : null, G.fx.shocks); return; }
     renderer.setRenderTarget(null); renderer.render(scene, camera);
     if (cp && cp.visible && g.view === 1) {
       renderer.autoClear = false; renderer.shadowMap.autoUpdate = false; renderer.clearDepth(); camera.layers.set(1);
@@ -1305,7 +1305,7 @@
     if (isAuto()) auto.lvl = autoStart();
     applyGfx();
     if (g.post && eff().post) renderer.setRenderTarget(g.post.rt); // shaders differ between the HDR frame and the screen
-    g.world.street = new G.Street(g.world); g.world.fittings = new G.Fittings(g.world); g.world.rocks = new G.Rocks(g.world); g.world.scars = new G.Scars(g.world); g.world.crowd = new G.Crowd(g.world); G.fx.warm(); { const b = G.buildBomb(G.WEAPONS.tsar), h = g.world._heapMesh(1), q = new T.Mesh(h.geometry, h.material); q.receiveShadow = true; b.visible = h.visible = q.visible = false; scene.add(b, q); } // these used to be made at the first city and the first big blast, which froze the picture there
+    g.world.street = new G.Street(g.world); g.world.fittings = new G.Fittings(g.world); g.world.rocks = new G.Rocks(g.world); g.world.scars = new G.Scars(g.world); g.world.crowd = new G.Crowd(g.world); G.fx.nukes.warm(renderer); { const b = G.buildBomb(G.WEAPONS.tsar), h = g.world._heapMesh(1), q = new T.Mesh(h.geometry, h.material); q.receiveShadow = true; b.visible = h.visible = q.visible = false; scene.add(b, q); } // these used to be made at the first city and the first big blast, which froze the picture there
     renderer.compile(scene, camera); renderer.setRenderTarget(null); // build every shader now, so none is compiled mid-flight (that is what causes first-look stutter)
     { // the shadow passes use small shaders of their own, one for plain and one for repeated shapes
       const b = new T.BoxGeometry(1, 1, 1), depth = (side) => new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, side });

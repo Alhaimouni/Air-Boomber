@@ -26,8 +26,9 @@
   const _tv = new T.Vector3(); let FLOOR = 0; // surface level under the action: 0 on land, lower over the sea
   const VS = `#include <common>
     #include <logdepthbuf_pars_vertex>
-    attribute vec4 iP; attribute vec4 iC; attribute vec4 iM; attribute vec4 iR; uniform float ground; uniform vec3 sunW; uniform vec3 drift; varying vec3 vSun; varying vec3 vUp;
-    varying vec2 vQ; varying vec2 vT; varying vec4 vC; varying vec3 vM; varying vec2 vRot; varying float vY; varying float vD; varying vec3 vWx; varying float vSh; varying vec3 vFc; uniform float cloud; uniform vec3 fogC;
+    attribute vec4 iP; attribute vec4 iC; attribute vec4 iM; attribute vec4 iR; uniform float ground; uniform vec3 sunW; uniform vec3 drift; uniform vec2 cut; varying vec3 vSun; varying vec3 vUp;
+    varying vec2 vQ; varying vec2 vT; varying vec4 vC; varying vec3 vM; varying vec2 vRot; varying float vY; varying float vD; varying vec3 vWx; varying float vSh; varying vec3 vFc; varying float vTh; uniform float cloud; uniform vec3 fogC; uniform float fogD;
+    ${G.thinHaze}
     void main(){ // iM: spin, seed, heat, wear
       float a = iM.x, ca = cos(a), sa = sin(a); vQ = position.xy; vRot = vec2(ca, sa); float c = floor(iM.y * 4.0);
       vT = vec2(position.x * 0.48 + 0.5 + mod(c, 2.0), position.y * 0.48 + 0.5 + floor(c * 0.5)) * 0.5;
@@ -37,17 +38,18 @@
       vec3 P = iP.xyz + drift * iR.w, eye = P - cameraPosition; vD = max(length(eye), 0.01); vec3 F = eye / vD, U = iR.xyz; U -= F * dot(U, F); float ul = length(U); U = ul > 0.02 ? U / ul : normalize(vec3(1.0, 0.0, 0.0) - F * F.x); vec3 Rt = cross(F, U);
       vSun = vec3(dot(sunW, Rt), dot(sunW, U), -dot(sunW, F)); vUp = vec3(Rt.y, U.y, -F.y);
       vec3 q3 = Rt * o.x + U * o.y; vec4 mv = viewMatrix * vec4(P + q3, 1.0); vY = P.y + q3.y - ground; gl_Position = projectionMatrix * mv;
-      vFc = hazeAt(fogC, eye); vWx = vec3(0.0); vSh = 1.0; if (uWx[0].x > 0.5) { if (cloud < 0.5) vSh = 0.15 + 0.85 * wxShade(P); /* smoke under a storm cloud is out of the sun */ vec3 wd = eye; vWx = wxPath(cameraPosition, wd, cloud > 0.5 ? uWx[0].y : 1.0); }
+      vFc = hazeAt(fogC, eye); vTh = cloud > 0.5 ? 1.0 : thin(eye, fogD); vWx = vec3(0.0); vSh = 1.0; if (uWx[0].x > 0.5) { if (cloud < 0.5) vSh = 0.15 + 0.85 * wxShade(P); /* smoke under a storm cloud is out of the sun */ vec3 wd = eye; vWx = wxPath(cameraPosition, wd, cloud > 0.5 ? uWx[0].y : 1.0); }
       if (cloud > 0.5) vC.a *= 1.0 - uWx[0].y * smoothstep(0.9, 0.985, vWx.y); // from inside thick weather a cloud beyond it is gone, not a pale outline
       if (cloud > 0.5) { float q = length(eye) * uWx[${G.WX.S0 + 3}].w; vC.a *= exp(-min(q * q, 30.0)); if (vC.a < 0.004) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); } // from within a cloud the others are out of sight
       if (cloud > 0.5 && iP.w > 1500.0) { vC.a *= smoothstep(0.3, 0.8, vD / iP.w); if (vC.a < 0.01 || vWx.y > 0.975) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); // storm clouds thin out as you enter them: the haze takes over
         for (int i = 0; i < 6; i++) { if (float(i) >= uWx[0].x) break; vec4 A = uWx[1 + i * 3]; float fl = uWx[3 + i * 3].w; if (fl > 0.0) { vec2 q = (P.xz - A.xy) / A.z; vC.rgb += vec3(0.3, 0.34, 0.44) * fl * max(0.0, 1.0 - dot(q, q) * 0.8); } } }
+      if (vD < cut.x || vD >= cut.y) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); // while a mushroom cloud stands: only what is behind it, or before it
       #include <logdepthbuf_vertex>
     }`;
   const FS = `#include <common>
     #include <logdepthbuf_pars_fragment>
     uniform sampler2D map; varying vec3 vSun; varying vec3 vUp; uniform float fogD; uniform float cloud;
-    varying vec2 vQ; varying vec2 vT; varying vec4 vC; varying vec3 vM; varying vec2 vRot; varying float vY; varying float vD; varying vec3 vWx; varying float vSh; varying vec3 vFc;
+    varying vec2 vQ; varying vec2 vT; varying vec4 vC; varying vec3 vM; varying vec2 vRot; varying float vY; varying float vD; varying vec3 vWx; varying float vSh; varying vec3 vFc; varying float vTh;
     vec3 ramp(float t){ // colour of burning gas by temperature: dull red, orange, yellow, white
       return vec3(3.4, 0.55, 0.06) * smoothstep(0.1, 0.5, t) + vec3(3.4, 1.9, 0.32) * smoothstep(0.42, 0.85, t) + vec3(5.0, 4.4, 3.0) * smoothstep(0.95, 1.75, t); }
     void main(){
@@ -62,12 +64,13 @@
       lit += sl * vec3(1.0, 0.9, 0.7) * pow(max(-vSun.z, 0.0), 3.0) * (1.0 - dens) * 0.6;   // thin edges light up against the sun
       lit *= vSh;
       if (heat < -0.1 && heat > -0.5) lit = max(lit, vFc * vSh); // vapour scatters the light around it, so it is never darker than the haze
-      vec3 c = vC.rgb * lit * mix(1.0, 0.72 + 0.4 * t.a, 1.0 - cloud); float ff = 1.0 - exp(-vD * vD * fogD * fogD); c = mix(c, vFc, ff); if (vWx.y > 0.0) c = wxMix(c, vFc, vWx, 1.0); c *= a;
+      vec3 c = vC.rgb * lit * mix(1.0, 0.72 + 0.4 * t.a, 1.0 - cloud); float ff = 1.0 - exp(-vD * vD * fogD * fogD * vTh * vTh); c = mix(c, vFc, ff); if (vWx.y > 0.0) c = wxMix(c, vFc, vWx, 1.0); c *= a;
       if (heat > 0.02) { float q = heat * (0.3 + 1.05 * t.a) * (0.55 + 0.6 * t.r); c = c * (1.0 - smoothstep(0.1, 0.6, q) * 0.8) + ramp(q) * a * (1.0 - vWx.y); }
       else if (heat < -0.5) { float core = max(0.0, 1.0 - length(vQ)); c = vC.rgb * vC.a * (1.0 - vWx.y) * (core * core * 9.0 + core * 0.5); a = 0.0; }
-      gl_FragColor = vec4(c, a);
+      float av = a > 0.0 ? a : 1.0; gl_FragColor = vec4(c / av, 1.0); // the curve of the screen belongs to the colour itself, not to the colour times its cover: on the low setting that made every edge glow
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
+      gl_FragColor = vec4(gl_FragColor.rgb * av, a);
     }`;
 
   const lin = (v) => (v > 0 ? Math.pow(v, 2.2) : 0);
@@ -114,7 +117,7 @@
   class Sprites {
     constructor(scene, tex, pools, order) {
       this.pools = pools; this.n = pools.reduce((a, p) => a + p.n, 0); this.geo = quadGeo(this.n); this.key = new Uint16Array(this.n); this.ref = new Uint32Array(this.n);
-      this.mat = G.spriteMat(tex, 0); this.mesh = new T.Mesh(this.geo, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = order; this.mesh.visible = false; scene.add(this.mesh);
+      this.mat = G.spriteMat(tex, 0); this.mesh = new T.Mesh(this.geo, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = order; this.mesh.visible = false; scene.add(this.mesh); this.far = behind(this.mesh, tex, 0, 4.2); this.mid = behind(this.mesh, tex, 0, 4.7);
     }
     draw(cam) {
       let m = 0; cnt.fill(0); const K = this.key, Rf = this.ref, A = this.geo.attributes, P = A.iP.array, C = A.iC.array, M = A.iM.array, R = A.iR.array;
@@ -132,7 +135,11 @@
     }
   }
   const SG = { value: 0 }, SU = { sunW: { value: new T.Vector3(0, 1, 0) }, drift: { value: new T.Vector3() }, fogC: { value: new T.Color(0xa9c3dc) }, fogD: { value: 0 }, uWx: G.WX.u };
-  G.spriteMat = (tex, cloud) => new T.ShaderMaterial({ uniforms: Object.assign({ map: { value: tex }, cloud: { value: cloud }, ground: cloud ? { value: -1e6 } : SG }, SU), vertexShader: VS, fragmentShader: FS, transparent: true, depthWrite: false, premultipliedAlpha: true, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor });
+  G.spriteMat = (tex, cloud) => new T.ShaderMaterial({ uniforms: Object.assign({ map: { value: tex }, cloud: { value: cloud }, cut: { value: new T.Vector2(0, 1e9) }, ground: cloud ? { value: -1e6 } : SG }, SU), vertexShader: VS, fragmentShader: FS, transparent: true, depthWrite: false, premultipliedAlpha: true, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor });
+
+  // the same puffs once more, for the ones that stand behind a mushroom cloud and are drawn before it
+  const behind = (mesh, tex, cloud, order) => { const m = new T.Mesh(mesh.geometry, G.spriteMat(tex, cloud)); m.frustumCulled = false; m.renderOrder = order; m.visible = false; mesh.parent.add(m); return m; };
+  const cutAt = (m, a, b) => m.material.uniforms.cut.value.set(a, b);
 
   function chunkGeo() { // a broken lump rather than a neat cube
     const g = new T.BoxGeometry(1, 1, 1, 2, 2, 2).toNonIndexed(), p = g.attributes.position, h = (x, y, z) => { const v = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return v - Math.floor(v); };
@@ -201,11 +208,9 @@
     constructor(scene) {
       this.scene = scene;
       const tex = puffAtlas();
-      this.smoke = new Particles(6000, 0); this.fire = new Particles(3000, 1); this.mush = new Particles(3500, 2);
-      this.sprites = new Sprites(scene, tex, [this.smoke, this.fire, this.mush], 5);
-      this.emitters = []; this.rings = []; this.balls = []; this.decals = []; this.streaks = []; this.shocks = []; this.shake = 0; this.flash = 0;
-      this.ballGeo = new T.SphereGeometry(1, 24, 16);
-      this.ringGeo = new T.RingGeometry(0.9, 1, 64); this.ringGeo.rotateX(-Math.PI / 2);
+      this.smoke = new Particles(6000, 0); this.fire = new Particles(3000, 1); this.mush = new Particles(3500, 2); this.wave = new Particles(2000, 0); // wave: dust on the front of a nuclear blast, moved by js/nuke.js
+      this.sprites = new Sprites(scene, tex, [this.smoke, this.fire, this.mush, this.wave], 5);
+      this.emitters = []; this.decals = []; this.streaks = []; this.shocks = []; this.shake = 0; this.flash = 0;
       this.decalGeo = new T.PlaneGeometry(2, 2); this.decalGeo.rotateX(-Math.PI / 2);
       { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), im = x.createImageData(128, 128);
         for (let j = 0; j < 128; j++) for (let i = 0; i < 128; i++) { const u = i / 64 - 1, v = j / 64 - 1, an = Math.atan2(v, u), r = Math.hypot(u, v) * (0.8 + 0.55 * G.fbm(Math.cos(an) * 3 + 9, Math.sin(an) * 3 + 9, 4)) + (G.fbm(u * 6 + 20, v * 6 + 20, 3) - 0.5) * 0.35, k = (j * 128 + i) * 4; im.data[k] = 14; im.data[k + 1] = 12; im.data[k + 2] = 10; im.data[k + 3] = 235 * (1 - G.smoothstep(0.25, 0.92, r)); }
@@ -215,7 +220,7 @@
       for (let i = 0; i < 2; i++) { const l = new T.PointLight(0xff9a48, 0, 0, 1.6); scene.add(l); this.lights.push(l); }
       this.chunks = new Debris(scene, 900); this.glass = new G.Glass(scene, 14000); this.wreck = new G.Wreck(scene); this.camPos = new T.Vector3(); this.px = 0.001;
       this._clouds(tex); this.cone = coneMesh(); scene.add(this.cone);
-      this.wind = new T.Vector3(5, 0, 2);
+      this.wind = new T.Vector3(5, 0, 2); this.nukes = new G.Nukes(scene, this, SU);
     }
 
     // cumulus: flat-based heaps of puffs, lit by the sun
@@ -231,7 +236,7 @@
           D.push([cx + x0 * ct - z0 * st, cy + sz * 0.30 + y * top * sp, cz + x0 * st + z0 * ct, sz, sh, sh, sh * (1.03 - 0.03 * y), (big ? 0.72 : 0.5) + 0.22 * (1 - q), low ? 0 : r() * 6.283, r() * 0.999, 0, 0.12 + 0.3 * q]);
         }
       }
-      this.cl0 = D; this.cl = D.slice(); const g = quadGeo(D.length + G.WX.MAX * G.WX.PUFFS); this.cloudMat = G.spriteMat(tex, 1); const m = this.cloudMesh = new T.Mesh(g, this.cloudMat); g.instanceCount = D.length; m.frustumCulled = false; m.renderOrder = 4; this.scene.add(m); this.clT = 0; this._sortClouds(new T.Vector3());
+      this.cl0 = D; this.cl = D.slice(); const g = quadGeo(D.length + G.WX.MAX * G.WX.PUFFS); this.cloudMat = G.spriteMat(tex, 1); const m = this.cloudMesh = new T.Mesh(g, this.cloudMat); g.instanceCount = D.length; m.frustumCulled = false; m.renderOrder = 4.8; this.scene.add(m); this.cloudFar = behind(m, tex, 1, 4); this.clT = 0; this._sortClouds(new T.Vector3());
     }
     _sortClouds(cam) {
       const W = G.game.weather, D = this.cl; // storm clouds join the same batch and move with their storm
@@ -253,14 +258,17 @@
       FLOOR = SG.value = floor;
       this.px = 2 * Math.tan(cam.fov * Math.PI / 360) / h; SU.sunW.value.copy(G.SUN); const W = G.game.weather; if (W) SU.drift.value.copy(W.amb).multiplyScalar(1.5 * (W.now - (this.clN || 0))); // storm puffs ride with their storm between two sorts
       SU.fogC.value.copy(G.Sky.U.uFogA.value); SU.fogD.value = fog.density;
-      this.sprites.draw(cam.position);
+      this.sprites.draw(cam.position); const d = this.nukes.draw(cam), on = d > 0, S = this.sprites, C = this.cloudMesh;
+      // with a mushroom cloud standing, from back to front: clouds and smoke behind it, itself, the dust before it, the clouds before it, and the smoke near the eye
+      S.far.visible = S.mid.visible = on && S.mesh.visible; this.cloudFar.visible = on && C.visible; const near = on ? Math.max(300, d - this.nukes.reach) : 1e9; cutAt(S.mesh, 0, near); if (!on) { cutAt(C, 0, 1e9); return; }
+      const e = Math.max(d, near); cutAt(S.mid, near, e); cutAt(S.far, e, 1e9); cutAt(C, 0, d); cutAt(this.cloudFar, d, 1e9);
     }
 
     // burning gas that cools into smoke: heat 1.5 = white-hot, 1 = yellow-orange, 0.5 = red; cool = how fast it goes out
     boil(x, y, z, vx, vy, vz, life, s0, s1, heat, cool, g, a, drag, grav) { this.smoke.spawn(x, y, z, vx, vy, vz, life, s0, s1, g, g * 0.95, g * 0.9, a, drag, grav, heat, cool); }
     // something burning thrown out on a ballistic arc, drawing a line of smoke behind it
     streak(p, v, size, life, heat, g) { if (this.streaks.length < 70) this.streaks.push({ x: p.x, y: p.y, z: p.z, vx: v[0], vy: v[1], vz: v[2], s: size, t: 0, life, h: heat, g: g || 0.12, a: 0 }); }
-    shock(p, maxR, k) { this.shocks.push({ p: new T.Vector3(p.x, p.y, p.z), r: 2, max: maxR, k0: k, k }); if (this.shocks.length > 2) this.shocks.shift(); }
+    shock(p, maxR, k, speed) { this.shocks.push({ v: speed || 340, p: new T.Vector3(p.x, p.y, p.z), r: 2, max: maxR, k0: k, k }); if (this.shocks.length > 2) this.shocks.shift(); }
     trail(x, y, z, size, alpha, life, vx, vy, vz) { this.smoke.spawn(x, y, z, vx || 0, vy || 0, vz || 0, life, size, size * 4, 1, 1, 1, alpha, 0.3, 0, -0.3); } // heat -0.3 marks white vapour
     // the veil of vapour round an aircraft close to the speed of sound: one smooth cone fixed to the airframe. k: 0 (none) to 1
     vapour(model, spec, k) {
@@ -272,30 +280,21 @@
     flame(x, y, z, size, vx, vy, vz) { this.fire.spawn(x, y, z, vx || 0, vy || 0, vz || 0, 0.5, size, size * 2, 1, 0.6, 0.2, 0.9, 1, 0); }
 
     addEmitter(e) {
-      if (!e.mush && G.devGuard(e.x, e.z)) return; // nothing keeps burning at the devhouse
+      if (G.devGuard(e.x, e.z)) return; // nothing keeps burning at the devhouse
       e.t = 0; e.acc = 0; this.emitters.push(e);
-      if (this.emitters.length > 80) { const i = this.emitters.findIndex((x) => !x.mush); if (i >= 0) this.emitters.splice(i, 1); }
+      if (this.emitters.length > 80) this.emitters.shift();
     }
 
-    ring(p, maxR, speed, color, opacity) {
-      const m = new T.Mesh(this.ringGeo, this._ringMat(color || 0xffffff, opacity || 0.5));
-      m.position.set(p.x, Math.max(p.y, 1), p.z); this.scene.add(m); this.rings.push({ m, r: 2, maxR, speed, o: opacity || 0.5 });
-    }
     decal(p, r, deep) {
       if (G.devGuard(p.x, p.z, r * 0.8)) return; // nor is its garden scorched
       const w = G.game.world; if (deep && w && w.scars) { w.scars.mark(p, r); return; }
       const m = new T.Mesh(this.decalGeo, this.decalMat); m.position.set(p.x, (G.game.world ? G.game.world.groundHeight(p.x, p.z) : 0) + 0.45, p.z); m.rotation.y = Math.random() * 6.28; m.scale.set(r, 1, r); m.matrixAutoUpdate = false; m.updateMatrix(); this.scene.add(m);
       this.decals.push(m); if (this.decals.length > 160) this.scene.remove(this.decals.shift());
     }
-    light(p, intensity, dur) {
+    light(p, intensity, dur, up) {
       const l = this.lights[0].userData.t > this.lights[1].userData.t ? this.lights[1] : this.lights[0];
-      l.position.set(p.x, p.y + 20, p.z); l.intensity = intensity; l.userData.t = dur; l.userData.d = dur; l.userData.i = intensity;
+      l.position.set(p.x, p.y + (up || 20), p.z); l.intensity = intensity; l.userData.t = dur; l.userData.d = dur; l.userData.i = intensity;
     }
-
-    // hidden stand-ins that keep the shaders of things seen only now and then (a fireball, a ring) built from the start
-    warm() { [this._ballMat(), this._ringMat(0xffffff, 0.5)].forEach((m) => { const o = new T.Mesh(this.ballGeo, m); o.visible = false; this.scene.add(o); }); }
-    _ballMat() { return new T.MeshBasicMaterial({ color: 0xfff1c9, transparent: true, opacity: 1, fog: false, depthWrite: false }); }
-    _ringMat(color, opacity) { return new T.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: T.DoubleSide }); }
 
     // conventional blast; R = damage radius. o.n: outward normal of the wall it went off against; o.air: nothing around it
     explosion(p, R, camPos, o) {
@@ -354,25 +353,14 @@
       for (let i = 0; i < n; i++) { const a = rnd() * 6.283, sp = (9 + rnd() * 9) * Math.sqrt(s); this.smoke.spawn(p.x, y + 0.5, p.z, Math.cos(a) * sp + vx, 3 + rnd() * 5, Math.sin(a) * sp + vz, 3 + rnd() * 4, 1.6 * s, 9 * s, 0.9, 0.95, 0.98, 0.6, 1.3, 1.5); }
     }
 
+    // a nuclear blast. The fireball, its cloud, the front and the dust are in js/nuke.js; here are the light and the shaking
     megaBlast(p, R, camPos) {
-      const y = Math.max(p.y, 30), f = this.fire, mu = this.mush, rnd = Math.random, s = R / 1500, v = Math.pow(s, 0.7); // s: size against the B61
-      const ball = new T.Mesh(this.ballGeo, this._ballMat());
-      ball.position.set(p.x, y, p.z); this.scene.add(ball); this.balls.push({ m: ball, t: 0, R: R * 0.24, dur: s > 1 ? 9 * Math.sqrt(s) : 0, rise: 28 * v, grow: 1.5 * Math.sqrt(s) });
-      this.ring(p, R * 4, 450, 0xffffff, 0.5); this.ring({ x: p.x, y: 3, z: p.z }, R * 1.8, 160 * v, 0xcbb89a, 0.6);
-      for (let i = 0; i < 150; i++) { // base surge: dust rolling outward along the ground, stays for minutes
-        const a = rnd() * 6.283, sp = (40 + rnd() * 230) * s, g = 0.5 + rnd() * 0.14;
-        mu.spawn(p.x, (8 + rnd() * 30) * s, p.z, Math.cos(a) * sp, (2 + rnd() * 8) * v, Math.sin(a) * sp, 70 + rnd() * 60, 120 * s, 480 * s, g, g * 0.93, g * 0.84, 0.6, 0.3, 0);
-      }
-      for (let i = 0; i < 90; i++) {
-        const a = rnd() * 6.283, e = rnd() * 1.5, sp = (60 + rnd() * 120) * s;
-        f.spawn(p.x, y, p.z, Math.cos(a) * Math.cos(e) * sp, Math.sin(e) * sp, Math.sin(a) * Math.cos(e) * sp, (3 + rnd() * 4) * Math.sqrt(s), 120 * s, 420 * s, 1, 0.75, 0.4, 0.9, 0.7, -6);
-      }
-      this.addEmitter({ x: p.x, y: 10, z: p.z, size: 150, life: 300, mush: 1, R, y0: p.y > 300 ? p.y : 0 });
-      this.decal(p, Math.min(R * 0.5, 1300), p.y < R * 0.3);
-      this.light(p, 4e7 * s * s, 6 * Math.sqrt(s));
-      const d = camPos ? camPos.distanceTo(p) : 5000;
-      this.flash = Math.max(this.flash, clamp(4000 * s / (d + 500), 0.25, 1) * 1.4);
-      this.pendingShake = { t: d / 450, a: clamp(9000 * s / (d + 500), 0.3, 2.5) };
+      const s = R / 1500, gy = G.game.world ? G.game.world.groundHeight(p.x, p.z) : 0, d = camPos ? camPos.distanceTo(p) : 5000; this.nukes.add(p, R);
+      this.shock(p, R * 5, 2.2, G.Nukes.SPEED); this.shocks[this.shocks.length - 1].gy = gy;
+      this.decal(p, Math.min(R * 0.5, 1300), p.y - gy < R * 0.3);
+      this.light(p, 9e6 * s * s, 5 * Math.sqrt(s), R * 0.35);
+      const a = clamp(4000 * s / (d + 500), 0.25, 1) * 1.4; this.flash = Math.max(this.flash, a); this.pulse = { t: 0.16 * Math.sqrt(s), a: a * 0.9 }; // two flashes: the front of the fireball turns opaque for a moment and hides it
+      this.pendingShake = { t: d / G.Nukes.SPEED, a: clamp(9000 * s / (d + 500), 0.3, 2.5) };
     }
 
     // An aircraft flying into a building. Unlike a bomb this is a fuel fire with momentum: the fireball bursts back out
@@ -465,26 +453,6 @@
         const e = this.emitters[i]; e.t += dt;
         if (e.t > e.life) { this.emitters.splice(i, 1); continue; }
         const fade = 1 - e.t / e.life;
-        if (e.mush) { // mushroom cloud: stem, rolling cap and collar, sustained for minutes
-          const mu = this.mush, s = e.R / 1500, v = Math.pow(s, 0.65), big = s > 1.2, wide = big ? 1.55 : 1, topY = e.R * (big ? 1.75 : 2.1), up = big && e.t < topY / (70 * v) ? 62 * v : 0, capY = Math.min((e.y0 || 0) + e.t * 70 * v, topY), grown = capY / topY, late = e.t > e.life - 60 ? Math.max(0, (e.life - e.t) / 60) : 1;
-          e.acc += dt * (e.t < 45 ? 26 : 13) * late;
-          while (e.acc > 1) {
-            e.acc--;
-            const a = Math.random() * 6.283, g = 0.3 + Math.random() * 0.16, pick = Math.random();
-            if (pick < 0.34) { // stem
-              const rr = (60 + Math.random() * 90) * s, yy = Math.random() * capY;
-              mu.spawn(e.x + Math.cos(a) * rr, yy, e.z + Math.sin(a) * rr, Math.cos(a) * 3 + w.x * 0.15, (16 + Math.random() * 10) * v, Math.sin(a) * 3 + w.z * 0.15, 34 + Math.random() * 14, 170 * s, 330 * s, g, g * 0.93, g * 0.86, 0.85, 0.12, 0);
-            } else if (pick < 0.86) { // cap
-              const rr = Math.sqrt(Math.random()) * e.R * (0.18 + 0.3 * grown) * wide, lift = (1 - rr / (e.R * 0.5 * wide)) * 220 * s * grown, br = g + 0.3;
-              mu.spawn(e.x + Math.cos(a) * rr, capY + lift + (Math.random() - 0.5) * 140 * s, e.z + Math.sin(a) * rr, Math.cos(a) * 16 * v + w.x * 0.15, (5 + Math.random() * 6) * v + up, Math.sin(a) * 16 * v + w.z * 0.15, 42 + Math.random() * 18, 300 * s, 640 * s, br, br * 0.95, br * 0.88, 0.9, 0.14, 0);
-            } else { // collar under the cap
-              const rr = e.R * (0.22 + 0.12 * Math.random()) * grown * wide;
-              mu.spawn(e.x + Math.cos(a) * rr, capY * 0.72 + (Math.random() - 0.5) * 80 * s, e.z + Math.sin(a) * rr, Math.cos(a) * 10 * v, -3, Math.sin(a) * 10 * v, 30 + Math.random() * 12, 200 * s, 420 * s, g + 0.18, g + 0.14, g + 0.08, 0.7, 0.15, 0);
-            }
-            if (e.t < 14 && Math.random() < 0.5) this.fire.spawn(e.x + Math.cos(a) * 70 * s, capY * (0.5 + Math.random() * 0.5), e.z + Math.sin(a) * 70 * s, 0, 55 * v, 0, 2.8, 170 * s, 340 * s, 1, 0.55, 0.2, 0.7 * (1 - e.t / 14), 0.3, 0);
-          }
-          continue;
-        }
         const far = camPos ? Math.hypot(camPos.x - e.x, camPos.z - e.z) > 9000 : false, burning = e.t < e.fire, R = Math.random, s = e.size, ox = e.vx || 0, oz = e.vz || 0;
         e.acc += dt * (far ? 1.4 : 6) * budget;
         while (e.acc > 1) { // one puff in three carries the smoke; the others are flame that cools into it
@@ -499,22 +467,12 @@
         for (let j = 0; j < n; j++) { const u = j / n * dt; this.boil(k.x + k.vx * u, k.y + k.vy * u, k.z + k.vz * u, k.vx * 0.06, k.vy * 0.06 + 0.6, k.vz * 0.06, 1.1 + Math.random() * 1.5, k.s * (0.5 + 0.5 * f), k.s * (1.6 + 1.6 * f), k.h * f, 3, k.g, 0.8 * (0.35 + 0.65 * f), 0.8, 0); }
         k.x += k.vx * dt; k.y += k.vy * dt; k.z += k.vz * dt;
       }
-      for (let i = this.shocks.length - 1; i >= 0; i--) { const k = this.shocks[i]; k.r += 340 * dt; k.k = k.k0 * (1 - k.r / k.max); if (k.r >= k.max) this.shocks.splice(i, 1); }
-      for (let i = this.rings.length - 1; i >= 0; i--) {
-        const r = this.rings[i]; r.r += r.speed * dt; r.m.scale.set(r.r, 1, r.r); r.m.material.opacity = r.o * (1 - r.r / r.maxR);
-        if (r.r >= r.maxR) { this.scene.remove(r.m); r.m.material.dispose(); this.rings.splice(i, 1); }
-      }
-      for (let i = this.balls.length - 1; i >= 0; i--) {
-        const b = this.balls[i]; b.t += dt;
-        const k = b.t / (b.dur || 9), s = b.R * (0.25 + 0.75 * Math.min(1, Math.sqrt(b.t / (b.grow || 1.5))));
-        b.m.scale.setScalar(s); b.m.position.y += dt * (b.rise || 28) * Math.min(1, b.t / (b.dur ? 0.3 : 2));
-        b.m.material.opacity = clamp(1.2 - k * 1.2, 0, 1); b.m.material.color.setRGB(1, 0.95 - k * 0.55, 0.8 - k * 0.7);
-        if (k >= 1) { this.scene.remove(b.m); b.m.material.dispose(); this.balls.splice(i, 1); }
-      }
+      for (let i = this.shocks.length - 1; i >= 0; i--) { const k = this.shocks[i]; k.r += k.v * dt; k.k = k.k0 * (1 - k.r / k.max); if (k.r >= k.max) this.shocks.splice(i, 1); }
       this.lights.forEach((l) => { if (l.userData.t > 0) { l.userData.t -= dt; l.intensity = l.userData.i * Math.max(0, l.userData.t / l.userData.d); } else l.intensity = 0; });
       if (this.pendingShake) { this.pendingShake.t -= dt; if (this.pendingShake.t <= 0) { this.shake = Math.max(this.shake, this.pendingShake.a); this.pendingShake = null; } }
       this.shake *= Math.exp(-2.2 * dt); this.flash *= Math.exp(-1.7 * dt);
-      this.smoke.update(dt); this.mush.update(dt); this.fire.update(dt); this.chunks.update(dt); this.glass.update(dt, this.px); if (G.game.world) this.wreck.update(dt, G.game.world, this);
+      if (this.pulse) { this.flash *= Math.exp(-9 * dt); if ((this.pulse.t -= dt) <= 0) { this.flash = Math.max(this.flash, this.pulse.a); this.pulse = null; } }
+      this.nukes.update(dt); this.smoke.update(dt); this.mush.update(dt); this.fire.update(dt); this.chunks.update(dt); this.glass.update(dt, this.px); if (G.game.world) this.wreck.update(dt, G.game.world, this);
       if ((this.clT -= dt) <= 0) { this.clT = 1.5; this._sortClouds(this.camPos); }
     }
   }
