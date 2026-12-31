@@ -1246,7 +1246,7 @@
       // so every cut-off below sits where the object has shrunk to well under a pixel, whatever the resolution or zoom
       const lod = clamp(this.lodK || 1, 0.75, 4), full = this.cullDist || 46000;
       if (cam && this.towns) for (let i = 0; i < this.towns.length; i++) this.towns[i].view(cam, lod); TR.U.uCloudT.value = this.now; if (cam) this.trees.update(cam); if (cam) G.cullParked(this, cam, lod);
-      if (cam && this.treeChunks) { const td = full * 0.55 + 9000, y2 = cam.y * cam.y; for (let i = 0; i < this.treeChunks.length; i++) { const t = this.treeChunks[i], dx = cam.x - t.x, dz = cam.z - t.z; if (t.low) t.im.geometry = dx * dx + dz * dz + y2 > t.swap * t.swap ? t.low : t.full;
+      if (cam && this.treeChunks) { const td = full * 0.55 + 9000, y2 = cam.y * cam.y; for (let i = 0; i < this.treeChunks.length; i++) { const t = this.treeChunks[i], dx = cam.x - t.x, dz = cam.z - t.z; if (t.low) { const f = dx * dx + dz * dz + y2 > t.swap * t.swap; if (f !== t.is) { t.is = f; t.im.geometry = f ? t.low : t.full; t.im.material = f ? this.cheapMat : this.countryMat; } }
         if (t.far) { const lim = Math.min(t.far * lod, full) + t.pad; t.im.visible = dx * dx + dz * dz + y2 < lim * lim; } else t.im.visible = Math.abs(dx) < td && Math.abs(dz) < td && cam.y < 60000; } }
       if (cam && this.fineBatches) { for (let i = 0; i < this.fineBatches.length; i++) { const t = this.fineBatches[i], dx = cam.x - t.x, dy = cam.y - t.y, dz = cam.z - t.z, lim = t.far * lod + t.r; t.m.visible = dx * dx + dy * dy + dz * dz < lim * lim; } }
       if (this.spinners) for (let i = 0; i < this.spinners.length; i++) this.spinners[i].m.rotation.y += this.spinners[i].sp * dt;
@@ -1424,12 +1424,12 @@
         farms.push([x, z, ry]); if (farms.length % 3) this.lamps.push([x + 6, this.rawHeight(x, z) + 4, z + 6, 1, 0.72, 0.4, 0.7, 0]);
       }
       // in squares of country, so that only the farms in view and not too far off are sent
-      const fmat = this.countryMat = K.material('far'), ymat = K.material('yard'), cols = [0x8a3a2c, 0xd8d2c0, 0x6e5a48, 0xa8a49a, 0x7a3428], squares = new Map();
+      const fmat = this.countryMat = K.material('far'), cheap = this.cheapMat = K.cheap(), ymat = K.material('yard'), cols = [0x8a3a2c, 0xd8d2c0, 0x6e5a48, 0xa8a49a, 0x7a3428], squares = new Map();
       farms.forEach((p) => { const k = Math.floor(p[0] / 6000) + ',' + Math.floor(p[1] / 6000); let a = squares.get(k); if (!a) squares.set(k, a = []); a.push(p); });
       squares.forEach((list) => {
         const pair = [barn, rest, yard].map((g) => new T.InstancedMesh(g, g === yard ? ymat : fmat, list.length)); let sx = 0, sz = 0;
         list.forEach((p, i) => { d.position.set(p[0], this.rawHeight(p[0], p[1]), p[1]); d.scale.setScalar(r.range(0.9, 1.5)); d.rotation.y = p[2] + (r() < 0.5 ? 0 : Math.PI) + r.range(-0.06, 0.06); d.updateMatrix(); pair.forEach((m) => m.setMatrixAt(i, d.matrix)); pair[0].setColorAt(i, c.set(cols[(r() * cols.length) | 0])); nearBarns.push([p[0], d.position.y, p[1], d.scale.x, d.scale.x, d.scale.x, d.rotation.y, 0xffffff]); sx += p[0]; sz += p[1]; });
-        pair.forEach((m) => { m.computeBoundingSphere(); m.matrixAutoUpdate = false; m.receiveShadow = true; if (m.material === fmat) m.layers.enable(2); this.scene.add(m); this.treeChunks.push({ im: m, x: sx / list.length, z: sz / list.length, far: m.material === fmat ? 17000 : 6500, pad: 4500, low: m.geometry === rest ? restLow : null, full: m.geometry, swap: 5500 }); });
+        pair.forEach((m) => { m.computeBoundingSphere(); m.matrixAutoUpdate = false; m.receiveShadow = true; if (m.material === fmat) m.layers.enable(2); this.scene.add(m); this.treeChunks.push({ im: m, x: sx / list.length, z: sz / list.length, far: m.material === fmat ? 17000 : 6500, pad: 4500, low: m.geometry === rest ? restLow : m.geometry === barn ? barn : null, full: m.geometry, swap: 5500 }); });
       });
       this.close.add(K.barnNear, nearBarns, K.NEAR, 40);
     }
@@ -1440,7 +1440,7 @@
     _scenery() {
       const r = G.rng(4242), d = new T.Object3D(), col = new T.Color(), v = new T.Vector3(), self = this;
       const K = G.Country, merge = K.merge; // parts: [geometry, x, y, z, sx, sy, sz, colour, ry, what it is made of]
-      const mat = this.countryMat, flatMat = new T.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+      const mat = this.countryMat, flatMat = K.crop(false), ringMat = K.crop(true);
       const lists = new Map();
       // item: [x, y, z, sx, sy, sz, ry, colour]
       const put = (key, x, y, z, sx, sy, sz, ry, hex) => { let a = lists.get(key); if (!a) lists.set(key, a = []); a.push([x, y, z, sx, sy, sz, ry, hex]); };
@@ -1455,8 +1455,6 @@
       // out in the fields a house stands by the nearest lane or hedge, square to it, never in the middle of the crop
       const byLane = (x, z) => { if (farmF(x, z, forestF(x, z)) < 0.4) return null; const f = G.Fields.at(x, z), off = Math.sign(f.s || 1) * 17 - f.s, X = x + (f.ax ? 0 : off), Z = z + (f.ax ? off : 0); return Math.abs(off) > 190 ? null : [X, Z, f.ax ? 0 : Math.PI / 2]; };
       const B = new T.BoxGeometry(1, 1, 1), CY = new T.CylinderGeometry(1, 1, 1, 14), CN4 = new T.ConeGeometry(1, 1, 4, 1), CN = new T.ConeGeometry(1, 1, 14, 1), ICO = new T.IcosahedronGeometry(1, 0), SPH = new T.SphereGeometry(1, 20, 12);
-      const HC = new T.CylinderGeometry(1, 1, 1, 10, 1, false, Math.PI / 2, Math.PI); HC.rotateX(Math.PI / 2);
-      const TRK = new T.CylinderGeometry(1, 1, 1, 5, 1, true); // trunks: five open sides
       const DISC = new T.CircleGeometry(1, 48); DISC.rotateX(-Math.PI / 2); const SEC_A = new T.CircleGeometry(1, 20, 0, Math.PI * 0.8); SEC_A.rotateX(-Math.PI / 2); const SEC_B = new T.CircleGeometry(1, 28, Math.PI * 0.8, Math.PI * 1.2); SEC_B.rotateX(-Math.PI / 2);
       const FY = 0.35; // every flat piece lies at one height: they never overlap, so nothing can flicker
       const PLN = new T.PlaneGeometry(1, 1); PLN.rotateX(-Math.PI / 2);
@@ -1467,10 +1465,7 @@
         waterTower: merge([[CY, 0, 9, 0, 0.9, 18, 0.9, 0xb8b8b4], [CY, 0, 20, 0, 4.2, 5, 4.2, 0xe8e8e4], [CN, 0, 23.6, 0, 4.4, 2.2, 4.4, 0xcfcfc8]]),
         pylon: merge([[CN4, 0, 17, 0, 3.4, 34, 3.4, 0x9aa0a6, Math.PI / 4], [B, 0, 27, 0, 16, 0.5, 0.5, 0x9aa0a6], [B, 0, 22, 0, 12, 0.5, 0.5, 0x9aa0a6], [B, 0, 32, 0, 9, 0.5, 0.5, 0x9aa0a6]]),
         rock: K.stone('rock'), rock2: K.stone('rock2'), boulder: K.stone('boulder'), mesa: K.mesa(5), mesa2: K.mesa(23),
-        olive: merge([[ICO, 0, 2.8, 0, 3, 2.3, 3, 0xffffff], [TRK, 0, 0.8, 0, 0.3, 1.6, 0.3, 0x6a5238]]),
-        palm: merge([[TRK, 0, 4.5, 0, 0.32, 9, 0.32, 0x8a7250], [ICO, 0, 9.4, 0, 3.4, 1.3, 3.4, 0x3f6a2c], [ICO, 0, 8.6, 0, 2.2, 1.6, 2.2, 0x4f7a34]]),
-        greenhouse: merge([[HC, 0, 0, 0, 4, 3, 44, 0xffffff]]),
-        tent: merge([[CN4, 0, 1.7, 0, 9, 3.4, 5, 0xffffff, Math.PI / 4], [B, 0, 0.5, 4.5, 8, 1, 0.2, 0xd8d0c0]]),
+        olive: G.Grove.olive(), palm: G.Grove.palm(), greenhouse: K.green(), tent: K.tent(),
         solar: merge([[B, 0, 1.6, 0, 110, 0.15, 3.6, 0x1c2d52], [B, -40, 0.7, 0, 0.3, 1.4, 0.3, 0x8a8c8e], [B, 0, 0.7, 0, 0.3, 1.4, 0.3, 0x8a8c8e], [B, 40, 0.7, 0, 0.3, 1.4, 0.3, 0x8a8c8e]]),
         mast: merge([[CY, 0, 30, 0, 0.6, 20, 0.6, 0xc8102e], [CY, 0, 10, 0, 0.7, 20, 0.7, 0xf2f2f2], [CY, 0, 50, 0, 0.5, 20, 0.5, 0xf2f2f2], [B, 0, 1.5, 3, 4, 3, 4, 0xb8b8b4]]),
         turbine: merge([[CY, 0, 40, 0, 1.6, 80, 1.6, 0xf0f0ee], [B, 0, 81, 0.5, 3, 3, 8, 0xf0f0ee]]),
@@ -1596,24 +1591,26 @@
         const rm = new T.Mesh(rotorG, rotMat); rm.position.set(x, h + 81, z + 5); rm.rotation.z = k * 0.7; this.scene.add(rm); this.rotors.push({ m: rm, sp: 1.1 + (k % 3) * 0.15, x, z });
       }
       // build the instanced meshes, split into chunks; small things get small chunks and a short draw distance (see update)
-      const FAR = { rock: 6500, rock2: 6500, tent: 7000, olive: 9000, palm: 9000, pylon: 12000, greenhouse: 15000, flatHouse: 17000, flatHouse2: 17000, gableHouse: 17000, solar: 17000, waterTower: 20000, minaret: 22000, steeple: 22000 };
-      const lows = { flatHouse: K.flat(true), flatHouse2: K.flat2(true), gableHouse: K.house(true), mesa: K.mesa(5, true), mesa2: K.mesa(23, true) }; // for whole chunks far away
+      const FAR = { rock: 6500, rock2: 6500, tent: 6000, olive: 6500, palm: 7000, pylon: 12000, greenhouse: 15000, flatHouse: 17000, flatHouse2: 17000, gableHouse: 17000, solar: 17000, waterTower: 20000, minaret: 22000, steeple: 22000 };
+      const leafMat = K.cheap(true), simple = { pylon: 1, solar: 1, mast: 1, turbine: 1, waterTower: 1 };
+      const lows = { rock: geos.rock, rock2: geos.rock2, boulder: geos.boulder, greenhouse: K.green(true), tent: K.tent(true), flatHouse: K.flat(true), flatHouse2: K.flat2(true), gableHouse: K.house(true), mesa: K.mesa(5, true), mesa2: K.mesa(23, true) }; // for whole chunks far away
       lists.forEach((list, key) => {
         const buckets = new Map(), far = FAR[key] || 0, mesa = /^mesa/.test(key), CH = mesa || (far && far < 10000) ? 3000 : far ? 6000 : 8000, low = lows[key] || null;
         list.forEach((it) => { const k = Math.floor(it[0] / CH) + ',' + Math.floor(it[2] / CH); let a = buckets.get(k); if (!a) buckets.set(k, a = []); a.push(it); });
         buckets.forEach((items) => {
-          const im = new T.InstancedMesh(geos[key], flatKeys[key] ? flatMat : mat, items.length); let sx = 0, sz = 0;
+          const im = new T.InstancedMesh(geos[key], flatKeys[key] ? (key === 'field' ? flatMat : ringMat) : key === 'olive' || key === 'palm' ? leafMat : simple[key] ? this.cheapMat : mat, items.length); let sx = 0, sz = 0;
           items.forEach((it, i) => { d.position.set(it[0], it[1], it[2]); d.scale.set(it[3], it[4], it[5]); d.rotation.set(0, it[6], 0); d.updateMatrix(); im.setMatrixAt(i, d.matrix); im.setColorAt(i, col.set(it[7])); sx += it[0]; sz += it[2]; });
           im.computeBoundingSphere(); im.matrixAutoUpdate = false; if (!flatKeys[key]) im.castShadow = false; im.receiveShadow = !!flatKeys[key] || /House|rock|boulder|mesa/.test(key); if (/House|rock|boulder|mesa|minaret|steeple|waterTower|tent|greenhouse/.test(key)) im.layers.enable(2); // these throw shadows on the land
-          this.scene.add(im); this.treeChunks.push({ im, x: sx / items.length, z: sz / items.length, far, pad: CH * 0.75, low, full: geos[key], swap: mesa ? 3200 : 5500 });
+          this.scene.add(im); this.treeChunks.push({ im, x: sx / items.length, z: sz / items.length, far, pad: CH * 0.75, low, full: geos[key], swap: /^(mesa|rock|boulder|tent)/.test(key) ? 3200 : 5500 });
         });
       });
-      [['gableHouse', K.houseNear], ['flatHouse', K.flatNear], ['flatHouse2', K.flat2Near]].forEach((q) => this.close.add(q[1], lists.get(q[0]), K.NEAR, 60)); ['rock', 'rock2', 'boulder'].forEach((k) => this.close.add(() => K.stone(k, true), lists.get(k), K.STONE, 90, true));
+      [['gableHouse', K.houseNear], ['flatHouse', K.flatNear], ['flatHouse2', K.flat2Near], ['tent', K.tentNear], ['greenhouse', K.greenNear]].forEach((q) => this.close.add(q[1], lists.get(q[0]), q[0] === 'greenhouse' ? 200 : K.NEAR, q[0] === 'greenhouse' ? 24 : 60)); ['rock', 'rock2', 'boulder'].forEach((k) => this.close.add(() => K.stone(k, true), lists.get(k), K.STONE, 90, true));
+      this.grove = new G.Grove.Near(this.scene); ['olive', 'palm'].forEach((k) => this.grove.add(k, lists.get(k)));
       this.sceneryCount = 0; lists.forEach((l) => { this.sceneryCount += l.length; });
     }
 
     // last thing before a frame is drawn: choose the ground patches this camera needs
-    view(camera, dens) { const y = Math.max(camera.position.y, 1), far = 3.3 / dens / G.airK(y, 0); this.land.update(camera, far); this.abroad.update(camera, far); this.trees.view(camera); (this.street || (this.street = new G.Street(this))).view(camera); (this.fittings || (this.fittings = new G.Fittings(this))).view(camera.position); (this.rocks || (this.rocks = new G.Rocks(this))).view(camera.position); (this.crowd || (this.crowd = new G.Crowd(this))).view(camera); G.Flora.view(this, camera); this.close.view(camera.position); }
+    view(camera, dens) { const y = Math.max(camera.position.y, 1), far = 3.3 / dens / G.airK(y, 0); this.land.update(camera, far); this.abroad.update(camera, far); this.trees.view(camera); (this.street || (this.street = new G.Street(this))).view(camera); (this.fittings || (this.fittings = new G.Fittings(this))).view(camera.position); (this.rocks || (this.rocks = new G.Rocks(this))).view(camera.position); (this.crowd || (this.crowd = new G.Crowd(this))).view(camera); G.Flora.view(this, camera); this.close.view(camera.position); this.grove.view(camera.position); }
     desertAt(x, z) { return desertF(x, z); }
     // how far the finest ground and the trees reach, from the graphics settings
     setDetail(viewKm, fx) { G.Flora.fine = clamp(fx, 0, 1); this.abroad.range = clamp(viewKm / 46, 0.6, 1.4) * 8000; this.land.range = this.abroad.range / 2; this.trees.far.value = clamp(2200 + 2400 * fx, 2800, 4700); }

@@ -21,6 +21,7 @@
     return { quad, limb, geo: () => { const g = new T.InstancedBufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); g.setAttribute('pic', new T.Float32BufferAttribute(C, 4)); g.setIndex(I); return g; } };
   }
   const cell = (k, u, v) => [(k % 4 + 0.006 + u * 0.988) / 4, ((k >> 2) + 0.006 + v * 0.988) / 2];
+  F.shape = shape; F.cell = cell;
   // a fir: whorls of boughs, each folded along its stem so that it is seen from the side as well as from above
   function fir(seed, fine) {
     const r = G.rng(seed), B = shape(), tiers = fine ? 20 : 13; B.limb(V(0, -0.02, 0), V(0, 0.5, 0), 0.013, 0.008, 1, fine ? 7 : 4); B.limb(V(0, 0.5, 0), V(0, 0.97, 0), 0.008, 0.002, 1, 4);
