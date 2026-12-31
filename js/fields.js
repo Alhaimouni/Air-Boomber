@@ -14,15 +14,15 @@
       for (int i = 0; i < ${N}; i++) { vec2 s = hi - lo; uint h = fmix(n); if (i > 1 && f8(h, 0u) < 0.22) break; bool v = s.x * (0.75 + 0.5 * f8(h, 8u)) > s.y; float t = 0.34 + 0.32 * f8(h, 16u), k = f8(h, 24u); /* one number gives all four choices */ if (i > 0) k = max(k, 0.17);
         float line = v ? lo.x + s.x * t : lo.y + s.y * t, d = (v ? f.q.x : f.q.y) - line; if (abs(d) < abs(f.s)) { f.s = d; f.ax = v ? 0.0 : 1.0; f.k = k; } bool up = d > 0.0; if (v) { if (up) lo.x = line; else hi.x = line; } else { if (up) lo.y = line; else hi.y = line; } n = h + (up ? 11u : 5u); }
       f.id = fmix(n + 3u); f.r = f.q - lo; f.sz = hi - lo; return f; }\n`;
-  const O = { s: 0, ax: 0, k: 0, along: 0 };
-  // the same for one place: the nearest edge only
+  const O = { s: 0, ax: 0, k: 0, along: 0, id: 0 };
+  // the same for one place: the nearest edge and the field's number
   F.at = function (x, z) {
     const qx = x + HV[2] * Math.sin(z * HV[0]) + HV[5] * Math.sin(z * HV[3] + HV[4]) + HV[8] * Math.sin(z * HV[6]), qz = z + HV[2] * Math.sin(x * HV[1]) + HV[5] * Math.sin(x * HV[3] + HV[4]) + HV[8] * Math.sin(x * HV[7]);
     const cx = Math.floor(qx / BX), cz = Math.floor(qz / BZ); let x0 = cx * BX, z0 = cz * BZ, x1 = x0 + BX, z1 = z0 + BZ, n = mix(Math.imul(cx, 1597334677) ^ Math.imul(cz, 3812015801 | 0)), s, ax, k = 0.05; const ax0 = qx - x0, bx = x1 - qx, az = qz - z0, bz = z1 - qz;
     if (Math.min(ax0, bx) < Math.min(az, bz)) { s = ax0 < bx ? ax0 : -bx; ax = 0; } else { s = az < bz ? az : -bz; ax = 1; }
     for (let i = 0; i < N; i++) { const w = x1 - x0, d0 = z1 - z0, h = mix(n); if (i > 1 && f8(h, 0) < 0.22) break; const v = w * (0.75 + 0.5 * f8(h, 8)) > d0, t = 0.34 + 0.32 * f8(h, 16); let kk = f8(h, 24); if (i > 0) kk = Math.max(kk, 0.17);
       const line = v ? x0 + w * t : z0 + d0 * t, d = (v ? qx : qz) - line; if (Math.abs(d) < Math.abs(s)) { s = d; ax = v ? 0 : 1; k = kk; } const up = d > 0; if (v) { if (up) x0 = line; else x1 = line; } else if (up) z0 = line; else z1 = line; n = (h + (up ? 11 : 5)) >>> 0; }
-    O.s = s; O.ax = ax; O.k = k; O.along = ax ? qx : qz; return O;
+    O.s = s; O.ax = ax; O.k = k; O.along = ax ? qx : qz; O.id = mix(n + 3); return O;
   };
   // how thickly an edge is grown: 0 a bare line between two crops, 1 a row of trees
   F.grown = (k) => (k < 0.16 ? 0.75 : k < 0.45 ? 0 : (k - 0.45) / 0.55);

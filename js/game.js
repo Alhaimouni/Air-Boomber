@@ -88,7 +88,7 @@
   const beam = G.Sky.makeBeam(); scene.add(beam);
   const sun = new T.DirectionalLight(0xfff1dc, 3.2), sunBase = sun.color.clone(); sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048); const sc = sun.shadow.camera; sc.left = -90; sc.right = 90; sc.top = 90; sc.bottom = -90; sc.near = 10; sc.far = 1200; sun.shadow.bias = -0.00012; sun.shadow.normalBias = 0.09; // tight, so that wings and tails throw their shadow on the fuselage
-  scene.add(sun, sun.target);
+  scene.add(sun, sun.target); g.sun = sun; g.hemi = hemi;
 
   // hangar scene
   const hangar = g.hangar = new G.Hangar(renderer, pm), hcam = hangar.cam, wing = g.wingTest = new G.WingTest(hangar);
