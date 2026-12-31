@@ -1,13 +1,14 @@
 // Draws the small aircraft pictures of the hangar menu (img/planes/<id>.webp) from the game's own models.
 // Run it after changing how an aircraft looks, or after adding one:
-//   node tools/thumbs/make.js http://localhost:8000/        (the game, served from this folder; needs Playwright)
+//   node tools/thumbs/make.js http://localhost:8000/        (the game, served from this folder; needs Playwright); add f16,f22 to draw only those
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), pg = await b.newPage({ viewport: { width: 640, height: 360 } });
   await pg.goto(process.argv[2], { waitUntil: 'commit' }); await pg.waitForFunction(() => window.G && G.game && G.game.state === 'hangar', null, { timeout: 240000 });
   await pg.evaluate(() => { window.requestAnimationFrame = () => 0; return Promise.all(['std', 'stealth', 'liner'].map((k) => G.AF.tile(k).ready)).then(() => 1); });
-  for (const id of await pg.evaluate(() => G.AIRCRAFT.map((s) => s.id))) {
-    const url = await pg.evaluate((id) => {
+  for (const id of process.argv[3] ? process.argv[3].split(',') : await pg.evaluate(() => G.AIRCRAFT.map((s) => s.id))) {
+    const url = await pg.evaluate(async (id) => {
+      await G.Blend.need(id);
       const T = THREE, R = G.game.renderer, s = G.aircraftById(id), W = 480, H = 264, sc = new T.Scene(), k = new T.DirectionalLight(0xfff3e0, 3), h = new T.HemisphereLight(0xffffff, 0xa0a4a8, 1.6), m = G.buildAircraft(s, { noCockpit: true, detail: true });
       if (m.userData.gear && m.userData.gear.isObject3D) m.userData.gear.visible = false; (m.userData.flames || []).forEach((f) => { f.visible = false; }); m.traverse((o) => { if (o.material && o.material.blending === T.AdditiveBlending) o.visible = false; }); // a glow on a clear background comes out as a black ball
       k.position.set(-1, 2.2, -1); sc.add(k, h, m); sc.environment = G.game.hangar.scene.environment;

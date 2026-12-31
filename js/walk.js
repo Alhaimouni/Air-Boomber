@@ -43,7 +43,7 @@
     if (!g) return; const walk = g.state === 'walk'; let best = null, bd = 1e9;
     for (let i = 0; i < L.length; i++) { const e = L[i]; if (e.out) continue; const d = Math.hypot(cam.x - e.x, cam.y - e.y, cam.z - e.z) - e.spec.span * 0.5, on = walk && d < (e.fine && e.fine.visible ? 70 : 55);
       if (e.fine) { if (e.fine.visible !== on) { e.fine.visible = on; e.rough.visible = !on; } } else if (on && d < bd) { bd = d; best = e; } }
-    if (!best || performance.now() < rest) return; best.fine = pieces(bake(best.spec.id, best.livery, true)); best.fine.visible = false; best.model.add(best.fine); rest = performance.now() + 700;
+    if (!best || performance.now() < rest) return; if (!G.Blend.settled(best.spec.id)) { G.Blend.need(best.spec.id); return; } best.fine = pieces(bake(best.spec.id, best.livery, true)); best.fine.visible = false; best.model.add(best.fine); rest = performance.now() + 700;
   }
   G.cullParked = function (world, cam, lod) {
     G.Car.cull(cam, lod);

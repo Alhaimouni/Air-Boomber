@@ -115,14 +115,14 @@
     ud.baseColor = paint && paint.cols ? paint.cols[0].clone() : sch ? new T.Color(sch.under) : prim.clone(); // the colour of the gear doors
     m.traverse((o) => {
       if (!o.isMesh) return; const bm = o.material; if (!bm.isMeshStandardMaterial || bm.transparent || bm === ud.brakeMat || bm === ud.abMat) return;
-      const metric = o.geometry.userData.k === 'm', key = bm.uuid + metric; let mat = local.get(key);
+      const metric = o.geometry.userData.k === 'm', own = o.geometry.userData.skin, key = bm.uuid + metric + (own || ''); let mat = local.get(key);
       if (!mat) {
         mat = bm.clone(); const skin = !bm.map && !bm.userData.noPaint; mat.userData = { noPaint: true };
         if (skin && !spec.rocket) {
-          const r = clamp(lum(bm.color) / Lp, 0.5, 1.3), own = sch && !bm.userData.own;
-          if (own) mat.color.setScalar(r > 0.99 ? 1 : 0.5 + r * 0.5);
+          const r = clamp(lum(bm.color) / Lp, 0.5, 1.3), fac = sch && !bm.userData.own;
+          if (fac) mat.color.setScalar(r > 0.99 ? 1 : 0.5 + r * 0.5);
           if (paint && paint.cols) { if (paint.pat === 'solid' || !metric) mat.color.copy(paint.cols[0]).multiplyScalar(r); else { mat.color.setScalar(Math.min(1, r)); mat.map = paintTex(paint, big ? 18 : 10); } }
-          K.coat(mat, { kind: 'paint', metric, sch: own ? sch : null, dirt, ex: jets, tile2: look, edge });
+          K.coat(mat, { kind: 'paint', metric, sch: fac ? sch : null, dirt, ex: jets, tile2: look, edge, skin: own && G.Blend.skin(own) });
         } else if (spec.rocket) { K.coat(mat, { kind: 'trim' }); }
         else if (bm.userData.coat) K.coat(mat, Object.assign({ ex: jets, nz: ud.nz }, bm.userData.coat));
         else K.coat(mat, bm === M.nozzle ? { kind: 'heat', ex: jets, flat: spec.id === 'f22' || spec.id === 'b2' } : { kind: 'trim' });
@@ -253,7 +253,7 @@
   // info.swing: { x, z: the pivot, out: parts that reach further out than this belong to the wing, min, max, zero: leading-edge sweep in degrees (zero = as modelled) }
   function swingWings(m, w) {
     const ud = m.userData, bb = new T.Box3(); m.updateMatrixWorld(true); ud.swing = w;
-    const parts = m.children.filter((c) => c !== ud.core && c !== ud.gear).map((c) => { bb.setFromObject(c); return [c, bb.max.x > w.out && bb.min.x > 0 ? 1 : bb.min.x < -w.out && bb.max.x < 0 ? -1 : 0]; });
+    const parts = m.children.filter((c) => c !== ud.core && c !== ud.gear).map((c) => { bb.setFromObject(c); if (c.userData.onWing) { const x = (bb.min.x + bb.max.x) / 2; return [c, Math.abs(x) > w.x ? Math.sign(x) : 0]; } return [c, bb.max.x > w.out && bb.min.x > 0 ? 1 : bb.min.x < -w.out && bb.max.x < 0 ? -1 : 0]; });
     [1, -1].forEach((side) => {
       const pv = new T.Group(); pv.position.set(side * w.x, 0, w.z); m.add(pv);
       parts.forEach((q) => { if (q[1] === side) { q[0].position.sub(pv.position); pv.add(q[0]); } });
@@ -279,7 +279,7 @@
     K.full = !opt.noCockpit || !!opt.detail;
     K.glass = glassMat(defGlass(spec));
     if (spec.id === 'a320' && pt.livery != null && opt.livery == null) opt = Object.assign({}, opt, { livery: pt.livery });
-    K.id = spec.id; K.pit = false; K.wicks = STEALTH.indexOf(spec.id) >= 0 || spec.id === 'sr71' || spec.rocket ? 0 : clamp(spec.span / 11, 1, 3); const info = builders[spec.id](spec, opt), m = info.m, nav = Object.values(G.navMats), ud = m.userData;
+    K.id = spec.id; K.pit = false; K.wicks = STEALTH.indexOf(spec.id) >= 0 || spec.id === 'sr71' || spec.rocket ? 0 : clamp(spec.span / 11, 1, 3); const info = builders[spec.id](spec, opt), m = info.m; if (K.full && G.Blend && !opt.plain) m.userData.plain = !G.Blend.dress(m, spec) && G.Blend.has(spec.id); const nav = Object.values(G.navMats), ud = m.userData;
     if (info.gear) K.gear(m, spec, info.gear); if (ud.gear) m.remove(ud.gear);
     if (ud.tipAft) ud.tips = [1, -1].map((sd) => [ud.tipAft.x * sd, ud.tipAft.y, ud.tipAft.z]); else ud.tips = [];
     decorate(m, spec, opt, info);

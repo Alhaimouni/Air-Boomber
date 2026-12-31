@@ -53,9 +53,9 @@
   const S3 = (h) => new T.Color(h);
   // o: { kind: 'paint' | 'trim' | 'heat' | 'petal' | 'liner' | 'band' (exhaust.js), nz: how the nozzle stands, metric: uv runs in metres along the skin, sch, dirt, ex: exhausts [|x|, y, z, r] }
   K.coat = function (mat, o) {
-    const u = { tNz: { value: noise() }, uSc: { value: [S3(0), S3(0), S3(0), S3(0)] }, uSp: { value: new T.Vector4(0.05, 0.03, 0.5, -0.3) }, uEx: { value: [new T.Vector4(0, 0, 1e4, 1), new T.Vector4(0, 0, 1e4, 1)] }, uDt: { value: o.dirt == null ? 1 : o.dirt }, uNz: o.nz || { value: new T.Vector4(0, 1, 0, 0) } }, s = o.sch, paint = o.kind === 'paint', tl = paint && o.metric && o.tile2;
+    const u = { tNz: { value: noise() }, uSc: { value: [S3(0), S3(0), S3(0), S3(0)] }, uSp: { value: new T.Vector4(0.05, 0.03, 0.5, -0.3) }, uEx: { value: [new T.Vector4(0, 0, 1e4, 1), new T.Vector4(0, 0, 1e4, 1)] }, uDt: { value: o.dirt == null ? 1 : o.dirt }, uNz: o.nz || { value: new T.Vector4(0, 1, 0, 0) } }, s = o.sch, paint = o.kind === 'paint', tl = paint && o.metric && !o.skin && o.tile2, own = paint && o.skin;
     // uTl: tiles per metre, strength of relief, tone, grime. uEg: width of the bare metal nose of a wing, how worn that edge is, width of the gaps at hinges
-    if (tl) { const q = K.tile(tl.kind); u.tTl = q.t; u.uTl = { value: new T.Vector4(1 / (q.size * tl.k), tl.relief, tl.tone, tl.grime) }; } if (paint || o.kind === 'duct') u.uEg = { value: new T.Vector3(o.edge ? o.edge[0] : 0, o.edge ? o.edge[1] : 0, o.edge ? o.edge[2] : 0.01) };
+    if (tl) { const q = K.tile(tl.kind); u.tTl = q.t; u.uTl = { value: new T.Vector4(1 / (q.size * tl.k), tl.relief, tl.tone, tl.grime) }; } if (own) { u.tAt = { value: o.skin }; u.uAt = { value: o.tile2 ? 0.8 + 0.2 * o.tile2.relief : 1 }; } if (paint || o.kind === 'duct') u.uEg = { value: new T.Vector3(o.edge ? o.edge[0] : 0, o.edge ? o.edge[1] : 0, o.edge ? o.edge[2] : 0.01) };
     if (s) { s.c.forEach((h, i) => u.uSc.value[i].set(h)); u.uSc.value[3].set(s.under); u.uSp.value.set(s.k || 0.05, s.soft || 0.03, s.at || 0.5, s.line); } (o.ex || []).forEach((e, i) => { if (i < 2) u.uEx.value[i].set(e[0], e[1], e[2], e[3]); });
     const soot = paint && o.ex && o.ex.length ? o.ex.length > 1 ? 2 : 1 : 0, cloud = (q) => `texture2D(tNz, ${q}).r`;
     const pat = !s ? '' : `vec2 sp = vSkn.xz * uSp.x + vec2(vSkn.y * uSp.x * 0.8, 0.37); vec3 sc;
@@ -79,18 +79,19 @@
       float dn = 1.0 - smoothstep(uSp.w - 0.07, uSp.w + 0.07, vSup + (nA.g - 0.5) * 0.16); diffuseColor.rgb *= mix(sc, uSc[3], dn);`;
     mat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, u);
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 skn; attribute float sup; varying vec4 vSkn; varying float vSup;${paint || o.kind === 'duct' ? ' attribute vec3 edg; varying vec3 vEdg;' : ''}${o.metric ? ' varying vec2 vSk;' : ''}`).replace('#include <uv_vertex>', `#include <uv_vertex>\nvSkn = skn; vSup = sup;${paint || o.kind === 'duct' ? ' vEdg = edg;' : ''}${o.metric ? ' vSk = uv;' : ''}`)
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 skn; attribute float sup; varying vec4 vSkn; varying float vSup;${paint || o.kind === 'duct' ? ' attribute vec3 edg; varying vec3 vEdg;' : ''}${o.metric ? ' varying vec2 vSk;' : ''}${own ? ' attribute vec2 uvs; varying vec2 vAt;' : ''}`).replace('#include <uv_vertex>', `#include <uv_vertex>\nvSkn = skn; vSup = sup;${paint || o.kind === 'duct' ? ' vEdg = edg;' : ''}${o.metric ? ' vSk = uv;' : ''}${own ? ' vAt = uvs;' : ''}`)
       // the petals swing on their hinges: every ring of the nozzle moves in or out from the engine's own axis
       if (o.kind === 'petal' && o.n || o.kind === 'liner' && o.n) sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform vec4 uNz; uniform vec4 uEx[2];').replace('#include <begin_vertex>', `#include <begin_vertex>
         { float sx = skn.x < 0.0 ? -1.0 : 1.0; vec2 d0 = vec2(skn.x - sx * uEx[0].x, skn.y - uEx[0].y), d1 = vec2(skn.x - sx * uEx[1].x, skn.y - uEx[1].y); if (uEx[1].z < 9e3 && dot(d1, d1) < dot(d0, d0)) d0 = d1;
           transformed.xy += d0 * uNz.z * clamp((skn.z - uNz.x) / (uNz.y - uNz.x), 0.0, 1.2); }`);
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec4 vSkn; varying float vSup; uniform sampler2D tNz; uniform vec3 uSc[4]; uniform vec4 uSp; uniform vec4 uEx[2]; uniform float uDt; uniform vec4 uNz; float kRough = 0.0; float kMetal = 0.0; vec2 kSlope = vec2(0.0); vec3 gGlow = vec3(0.0);${paint || o.kind === 'duct' ? ' varying vec3 vEdg; uniform vec3 uEg;' : ''}${tl ? ' uniform sampler2D tTl; uniform vec4 uTl;' : ''}${o.metric ? ' varying vec2 vSk;' : ''}`)
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec4 vSkn; varying float vSup; uniform sampler2D tNz; uniform vec3 uSc[4]; uniform vec4 uSp; uniform vec4 uEx[2]; uniform float uDt; uniform vec4 uNz; float kRough = 0.0; float kMetal = 0.0; vec2 kSlope = vec2(0.0); vec3 gGlow = vec3(0.0);${paint || o.kind === 'duct' ? ' varying vec3 vEdg; uniform vec3 uEg;' : ''}${tl ? ' uniform sampler2D tTl; uniform vec4 uTl;' : ''}${o.metric ? ' varying vec2 vSk;' : ''}${own ? ' varying vec2 vAt; uniform sampler2D tAt; uniform float uAt; const vec3 kY = vec3(0.299, 0.587, 0.114); float kH = 0.0;' : ''}`)
         .replace('#include <map_fragment>', '#include <map_fragment>\n' + (paint ? `
           vec4 nA = texture2D(tNz, vSkn.zx * 0.061 + vSkn.y * 0.047); ${pat}
           vec4 nB = texture2D(tNz, ${o.metric ? 'vec2(vSk.x * 0.83, vSk.y * 0.052)' : 'vec2((vSkn.x + vSkn.y) * 0.83, vSkn.z * 0.052)'}); // drawn out along the airflow
           diffuseColor.rgb *= 1.0 + (nA.b - 0.5) * 0.17 * uDt; float dn2 = smoothstep(0.2, -0.6, vSup);
           float grime = smoothstep(0.5, 0.92, nB.a) * (0.14 + 0.4 * dn2) * uDt; kRough = (nA.a - 0.5) * 0.2;
           ${tl ? `vec4 tq = texture2D(tTl, vSk * uTl.x); kSlope = tq.xy * 2.0 - 1.004; kSlope *= abs(kSlope) * 0.5 * uTl.y; diffuseColor.rgb *= 1.0 + (tq.z - 0.502) * uTl.z; grime += tq.w * 1.1 * uTl.w * (0.55 + 0.75 * nA.b + 0.35 * dn2);` : ''}
+          ${own ? 'vec3 tq = texture2D(tAt, vAt).rgb; kH = dot(tq, kY); diffuseColor.rgb *= (1.0 + (tq.b - kH) * 0.62) * (1.0 - 0.85 * clamp(0.60 - kH, 0.0, 0.5)); grime += max(0.0, tq.r - kH) * 1.5 * uDt * (0.6 + 0.6 * nA.b + 0.3 * dn2);' : ''}
           grime = min(grime, 0.9); kRough += grime * 0.22; diffuseColor.rgb *= mix(vec3(1.0), vec3(0.50, 0.46, 0.41), grime);
           { float gp = min(vEdg.y, vEdg.z), gd = max(0.6 * (1.0 - smoothstep(uEg.z * 0.6, uEg.z * 1.5, gp)), 0.22 * exp(-max(gp, 0.0) / (uEg.z * 5.0))); diffuseColor.rgb *= 1.0 - gd; kRough += gd * 0.3; // the slot along a hinge
             float wr = uEg.y * smoothstep(0.045, 0.0, vEdg.x) * smoothstep(0.42, 0.7, nB.g * 0.6 + nA.a * 0.5); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30, 0.31, 0.31), wr * 0.7); kMetal = wr * 0.5; // sand and rain wear the paint off the leading edge
@@ -120,7 +121,8 @@
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += gGlow;')
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + kRough, 0.05, 1.0);')
         .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = max(metalnessFactor, kMetal);')
-        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + (tl ? `
+        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + (own ? `
+          { vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition), r1 = cross(q1, normal), r2 = cross(normal, q0); float dt = dot(q0, r1) * faceDirection; vec2 dh = vec2(dot(texture2D(tAt, vAt + dFdx(vAt)).rgb, kY) - kH, dot(texture2D(tAt, vAt + dFdy(vAt)).rgb, kY) - kH) * 0.016 * uAt; vec3 gr = sign(dt) * (dh.x * r1 + dh.y * r2); normal = normalize(abs(dt) * normal - gr); }` : tl ? `
           { vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition); vec2 s0 = dFdx(vSk), s1 = dFdy(vSk); vec3 a = cross(q1, normal), b = cross(normal, q0), tT = a * s0.x + b * s1.x, tB = a * s0.y + b * s1.y; float dt = max(dot(tT, tT), dot(tB, tB));
             if (dt > 0.0) { float sc = inversesqrt(dt) * faceDirection; normal = normalize(normal - tT * sc * kSlope.x - tB * sc * kSlope.y); } }` : ''))
         // the picture of the sky is dark below the horizon; what is really down there is sunlit land. Bellies and leaning fins get the light it throws back
@@ -136,7 +138,7 @@
             reflectedLight.indirectDiffuse *= kA; reflectedLight.indirectSpecular *= kA * kA;
             reflectedLight.directSpecular *= smoothstep(0.0, 0.45, kA); }`);
     };
-    const key = ['coat', o.kind, o.metric ? 1 : 0, o.flat ? 1 : 0, s ? s.how : '', soot, tl ? 1 : 0, o.n || 0, o.heat || 0, o.tile || 0, o.holes || 0].join('|'); mat.customProgramCacheKey = () => key; return mat;
+    const key = ['coat', o.kind, o.metric ? 1 : 0, o.flat ? 1 : 0, s ? s.how : '', soot, tl ? 1 : 0, own ? 1 : 0, o.n || 0, o.heat || 0, o.tile || 0, o.holes || 0].join('|'); mat.customProgramCacheKey = () => key; return mat;
   };
 
   // ---------- the soft shade: the airframe is looked at from all round into small depth pictures, and each vertex counts the views that see it
@@ -174,9 +176,9 @@
       L.push({ o, P, N, I: o.geometry.index && o.geometry.index.array, late: late.has(o) });
     });
     if (!L.length) return; let S = null; if (key) { const kk = key + '|' + L.map((e) => e.P.length).join(); S = known.get(kk); if (!S) known.set(kk, S = shade(L, K.full)); }
-    L.forEach((e, q) => { const g0 = e.o.geometry, g = new T.BufferGeometry(), n = e.P.length / 3, a = new Float32Array(n * 4), b = new Float32Array(n), s = S && S[q], ed = g0.attributes.edg ? null : new Float32Array(n * 3).fill(9);
-      for (let i = 0; i < n; i++) { a[i * 4] = e.P[i * 3]; a[i * 4 + 1] = e.P[i * 3 + 1]; a[i * 4 + 2] = e.P[i * 3 + 2]; a[i * 4 + 3] = s ? s[i * 2] : 0; b[i] = s ? s[i * 2 + 1] : e.N[i * 3 + 1]; }
-      Object.keys(g0.attributes).forEach((k) => g.setAttribute(k, g0.attributes[k])); g.setIndex(g0.index); g.userData = g0.userData; g.setAttribute('skn', new T.BufferAttribute(a, 4)); g.setAttribute('sup', new T.BufferAttribute(b, 1)); if (ed) g.setAttribute('edg', new T.BufferAttribute(ed, 3)); // edg: see foil in airframe.js
+    L.forEach((e, q) => { const g0 = e.o.geometry, g = new T.BufferGeometry(), n = e.P.length / 3, a = new Float32Array(n * 4), b = new Float32Array(n), s = S && S[q], sky = g0.attributes.sky && g0.attributes.sky.array /* shade baked in Blender */, ed = g0.attributes.edg ? null : new Float32Array(n * 3).fill(9);
+      for (let i = 0; i < n; i++) { a[i * 4] = e.P[i * 3]; a[i * 4 + 1] = e.P[i * 3 + 1]; a[i * 4 + 2] = e.P[i * 3 + 2]; a[i * 4 + 3] = !s ? 0 : sky ? Math.min(1, (1 - sky[i]) * 1.05 + s[i * 2] * 0.15) : s[i * 2]; b[i] = s ? s[i * 2 + 1] : e.N[i * 3 + 1]; }
+      Object.keys(g0.attributes).forEach((k) => { if (k !== 'sky') g.setAttribute(k, g0.attributes[k]); }); g.setIndex(g0.index); g.userData = g0.userData; g.setAttribute('skn', new T.BufferAttribute(a, 4)); g.setAttribute('sup', new T.BufferAttribute(b, 1)); if (ed) g.setAttribute('edg', new T.BufferAttribute(ed, 3)); // edg: see foil in airframe.js
       e.o.geometry = g; });
   };
 })();
