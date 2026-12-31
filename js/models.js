@@ -253,7 +253,7 @@
   // info.swing: { x, z: the pivot, out: parts that reach further out than this belong to the wing, min, max, zero: leading-edge sweep in degrees (zero = as modelled) }
   function swingWings(m, w) {
     const ud = m.userData, bb = new T.Box3(); m.updateMatrixWorld(true); ud.swing = w;
-    const parts = m.children.filter((c) => c !== ud.core && c !== ud.gear).map((c) => { bb.setFromObject(c); return [c, bb.max.x > w.out && bb.min.x > 0 ? 1 : bb.min.x < -w.out && bb.max.x < 0 ? -1 : 0]; });
+    const parts = m.children.filter((c) => c !== ud.core && c !== ud.gear).map((c) => { bb.setFromObject(c); if (c.userData.onWing) { const x = (bb.min.x + bb.max.x) / 2; return [c, Math.abs(x) > w.x ? Math.sign(x) : 0]; } return [c, bb.max.x > w.out && bb.min.x > 0 ? 1 : bb.min.x < -w.out && bb.max.x < 0 ? -1 : 0]; });
     [1, -1].forEach((side) => {
       const pv = new T.Group(); pv.position.set(side * w.x, 0, w.z); m.add(pv);
       parts.forEach((q) => { if (q[1] === side) { q[0].position.sub(pv.position); pv.add(q[0]); } });
