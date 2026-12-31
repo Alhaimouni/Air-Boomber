@@ -117,7 +117,7 @@
     const strip = (a, b, d, w) => {
       const N = 6, q = []; for (let i = 0; i <= N; i++) { const h = cast(a.clone().lerp(b, i / N).addScaledVector(d, -60), d); if (!h) { console.error('light: strip misses', spec.id, a.toArray(), i); return; } q.push(h); }
       const host = q[N >> 1].host, e = H(host), al = q[N].p.clone().sub(q[0].p).normalize(), L = q.map((h) => { const u = al.clone().cross(h.n).normalize().multiplyScalar(w / 2), c = h.p.clone().addScaledVector(h.n, 0.012); return [c.clone().sub(u), c.clone().add(u)]; });
-      for (let i = 0; i < N; i++) [L[i][0], L[i][1], L[i + 1][0], L[i][1], L[i + 1][1], L[i + 1][0]].forEach((p) => tri(e, p, STRIP, [0.38, 0.42, 0.3], FORM));
+      for (let i = 0; i < N; i++) [L[i][0], L[i][1], L[i + 1][0], L[i][1], L[i + 1][1], L[i + 1][0]].forEach((p) => tri(e, p, STRIP, [0.24, 0.265, 0.19], FORM));
       for (let i = 1; i < N; i += 2) glow(host, q[i].p.clone().addScaledVector(q[i].n, 0.03), STRIP.map((c) => c * 0.35), FORM, [q[i].n.x, q[i].n.y, q[i].n.z, 0.1], a.distanceTo(b) * 0.9);
     };
 

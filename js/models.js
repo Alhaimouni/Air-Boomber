@@ -44,11 +44,6 @@
     if (!cols) return null;
     return { pat, hex: cols, cols: cols.map((q) => new T.Color(q)), key: pat + cols.join('') };
   }
-  const skinTex = {};
-  function skinMap(which, rep, kind) { // panel lines, bumps and polish: see skin.js
-    const key = which + rep + kind; if (skinTex[key]) return skinTex[key];
-    const t = new T.CanvasTexture(K.tile(kind)[which]); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(rep, rep); if (which === 'c') t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return (skinTex[key] = t);
-  }
   // tileable camouflage; asp > 1 squeezes the pattern along v so it stays round on a long fuselage
   function camo(x, paint, W, H, sc, asp) {
     let hsh = 7; for (let i = 0; i < paint.key.length; i++) hsh = (hsh * 31 + paint.key.charCodeAt(i)) >>> 0;
@@ -95,11 +90,10 @@
     x.restore();
   }
   const texCache = new Map();
-  function paintTex(paint, rep, kind) {
-    const key = paint.key + rep + kind; let t = texCache.get(key); if (t) return t;
-    const c = document.createElement('canvas'); c.width = c.height = 2048; const x = c.getContext('2d'), k = 2; // two skin tiles a side
-    camo(x, paint, 2048, 2048, 300, 1); x.globalCompositeOperation = 'multiply'; for (let i = 0; i < k; i++) for (let j = 0; j < k; j++) x.drawImage(K.tile(kind).c, i * 1024, j * 1024); x.globalCompositeOperation = 'source-over';
-    t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; t.repeat.set(rep / k, rep / k); texCache.set(key, t);
+  function paintTex(paint, m) { // m: metres the pattern covers
+    const key = paint.key + m; let t = texCache.get(key); if (t) return t;
+    const c = document.createElement('canvas'); c.width = c.height = 2048; camo(c.getContext('2d'), paint, 2048, 2048, 300, 1);
+    t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; t.repeat.set(1 / m, 1 / m); texCache.set(key, t);
     if (texCache.size > 6) { const k0 = texCache.keys().next().value; texCache.get(k0).dispose(); texCache.delete(k0); }
     return t;
   }
@@ -112,8 +106,10 @@
   const STEALTH = ['f22', 'f35', 'su57', 'j20', 'b2', 'f117'], LINERS = ['a320', 'an225', 'beluga', 'concorde', 'a380', 'b747'];
   function decorate(m, spec, opt, info) {
     const detail = !opt || opt.detail || !opt.noCockpit, lights = detail || (opt && opt.lights), big = spec.span > 22;
-    const ud = m.userData, paint = resolvePaint(spec, opt && opt.paint), local = new Map(), rep = big ? 1 / 9 : 1 / 5, smoothOnes = LINERS.indexOf(spec.id) >= 0, stealth = STEALTH.indexOf(spec.id) >= 0;
+    const ud = m.userData, paint = resolvePaint(spec, opt && opt.paint), local = new Map(), smoothOnes = LINERS.indexOf(spec.id) >= 0, stealth = STEALTH.indexOf(spec.id) >= 0;
     const kind = smoothOnes ? 'liner' : stealth ? 'stealth' : 'std', sch = !(paint && paint.cols) && K.SCHEMES[spec.id], jets = [], dirt = smoothOnes ? 0.45 : stealth ? 0.6 : 1; (ud.engines || []).forEach((e) => { if (e[0] >= 0 && !spec.rocket) jets.push([e[0], e[1], e[2], ud.soot || 0.55]); });
+    // panels: size of the pattern, relief, tone, grime; edges: bare metal nose of the wings, wear, width of the hinge gaps (metres)
+    const look = { kind, k: big && kind === 'std' ? 1.5 : 1, relief: smoothOnes ? 0.8 : stealth ? 0.8 : 1, tone: smoothOnes ? 0.8 : 1, grime: smoothOnes ? 0.5 : stealth ? 0.7 : 0.9 }, edge = [LINERS.indexOf(spec.id) >= 0 && spec.id !== 'concorde' ? clamp(spec.span * 0.0042, 0.1, 0.24) : 0, smoothOnes ? 0 : stealth ? 0.3 : 0.8, big ? 0.02 : 0.011];
     const lum = (c) => 0.3 * c.r + 0.59 * c.g + 0.11 * c.b;
     const c0 = ud.core && ud.core.children[0], prim = c0 && c0.material && c0.material.color ? c0.material.color : new T.Color(0x808080), Lp = Math.max(0.01, lum(prim));
     ud.baseColor = paint && paint.cols ? paint.cols[0].clone() : sch ? new T.Color(sch.under) : prim.clone(); // the colour of the gear doors
@@ -123,11 +119,10 @@
       if (!mat) {
         mat = bm.clone(); const skin = !bm.map && !bm.userData.noPaint; mat.userData = { noPaint: true };
         if (skin && !spec.rocket) {
-          if (metric) { mat.map = skinMap('c', rep, kind); mat.bumpMap = skinMap('h', rep, kind); mat.bumpScale = smoothOnes ? 0.003 : stealth ? 0.004 : 0.007; if (detail) { mat.roughnessMap = skinMap('r', rep, kind); mat.roughness = Math.min(1, mat.roughness * 1.8); } }
           const r = clamp(lum(bm.color) / Lp, 0.5, 1.3), own = sch && !bm.userData.own;
           if (own) mat.color.setScalar(r > 0.99 ? 1 : 0.5 + r * 0.5);
-          if (paint && paint.cols) { if (paint.pat === 'solid' || !metric) mat.color.copy(paint.cols[0]).multiplyScalar(r); else { mat.color.setScalar(Math.min(1, r)); mat.map = paintTex(paint, rep, kind); } }
-          K.coat(mat, { kind: 'paint', metric, sch: own ? sch : null, dirt, ex: jets });
+          if (paint && paint.cols) { if (paint.pat === 'solid' || !metric) mat.color.copy(paint.cols[0]).multiplyScalar(r); else { mat.color.setScalar(Math.min(1, r)); mat.map = paintTex(paint, big ? 18 : 10); } }
+          K.coat(mat, { kind: 'paint', metric, sch: own ? sch : null, dirt, ex: jets, tile2: look, edge });
         } else if (spec.rocket) { K.coat(mat, { kind: 'trim' }); }
         else if (bm.userData.coat) K.coat(mat, Object.assign({ ex: jets, nz: ud.nz }, bm.userData.coat));
         else K.coat(mat, bm === M.nozzle ? { kind: 'heat', ex: jets, flat: spec.id === 'f22' || spec.id === 'b2' } : { kind: 'trim' });
@@ -147,13 +142,11 @@
     if (!big) { // fighters: pilot and seat, blade antennas, bombs on wing pylons
       const e = spec.cam.cockpit, core = ud.core || m, hp = (o, x, y, z) => { o.userData.fpHide = true; o.position.set(e[0] + (x || 0), e[1] + (y || 0), e[2] + (z || 0)); (body ? body : core).add(o); return o; }, wrap = (o) => { const g = new T.Group(); g.add(o); return g; };
       let body = ud.driver = new T.Group(); body.userData.fpHide = true; core.add(body); // the one in the seat, kept apart so that the seat can be empty
-      const helm = std(0xc9ccd0, 0.05, 0.35), suit = std(0x4c553d, 0, 0.95), vis = new T.MeshStandardMaterial({ color: 0x14100a, metalness: 0.85, roughness: 0.08 }); vis.userData.noPaint = true;
-      const h = blob(0.13, 0.145, 0.155, helm); hp(h, 0, -0.03, 0.12); const v = new T.Mesh(new T.SphereGeometry(0.136, 20, 12, 0, 6.2832, 0.95, 0.85), vis); v.scale.set(1, 1.05, 1.16); hp(v, 0, -0.03, 0.112);
-      hp(blob(0.05, 0.06, 0.07, M.dark), 0, -0.115, 0.0); hp(wrap(limb(new V3(0, 0, 0), new V3(0.08, -0.26, 0.06), 0.018, M.dark)), 0.01, -0.14, -0.03); hp(blob(0.2, 0.26, 0.15, suit), 0, -0.42, 0.16); hp(blob(0.24, 0.09, 0.11, suit), 0, -0.27, 0.17); [-1, 1].forEach((sd) => { hp(wrap(limb(new V3(sd * 0.2, -0.27, 0.15), new V3(sd * 0.27, -0.5, -0.02), 0.055, suit))); hp(wrap(limb(new V3(sd * 0.27, -0.5, -0.02), new V3(sd * 0.2, -0.52, -0.28), 0.045, suit))); });
-      body = null; hp(box(0.4, 0.72, 0.1, M.seal), 0, -0.26, 0.37); hp(box(0.28, 0.24, 0.13, M.dark), 0, 0.05, 0.36); hp(box(0.03, 0.8, 0.05, M.strut), -0.17, -0.22, 0.44); hp(box(0.03, 0.8, 0.05, M.strut), 0.17, -0.22, 0.44); hp(blob(0.36, 0.16, 0.42, M.cabin), 0, -0.4, -0.8);
-      if (spec.id !== 'f35') { hp(box(0.14, 0.09, 0.1, M.dark), 0, -0.24, -0.66); const cg = new T.Mesh(new T.PlaneGeometry(0.17, 0.19), K.glass); hp(cg, 0, -0.12, -0.68).rotation.x = -0.4; }
+      const vis = new T.MeshStandardMaterial({ color: 0x14100a, metalness: 0.85, roughness: 0.08 }); vis.userData.noPaint = true;
+      hp(new T.Mesh(K.pilotGeo(), K.bagMat())); const v = new T.Mesh(new T.SphereGeometry(0.1425, 36, 14, Math.PI, Math.PI, 0.95, 0.92), vis); v.scale.set(0.962, 1.05, 1.17); hp(v, 0, -0.008, 0.096); // the visor
+      body = null; if (!K.pit) hp(K.seat(new K.Bag(), 0, 0, 0).mesh());
       blade(0.4, 0.21, 0.26, true); blade(-spec.length * 0.06, 0.16, 0.22, false);
-      { const hl = core.children.find((o) => o.userData.loft), z = e[2] - (spec.id === 'a10' ? 0.1 : 0.75); if (hl) { const q = K.loft.sec(hl.userData.loft.rows, z), dg = 0.2 / Math.max(0.3, q[2] - q[4]) * 57; K.markBody(core, hl, z, dg * 0.9, 0.2, dg, K.decal('eject')); K.markBody(core, hl, z + 0.62, dg * 0.7, 0.5, dg * 0.5, K.decal('text', 'RESCUE ►', '#c9a227')); } } // ejection seat and rescue markings by the cockpit
+      { const hl = core.children.find((o) => o.userData.loft), z = e[2] - (spec.id === 'a10' ? 0.1 : 0.75); if (hl) { const q = K.loft.sec(hl.userData.loft.rows, z), dg = 0.2 / Math.max(0.3, q[2] - q[4]) * 57; K.markBody(core, hl, z, dg * 0.9, 0.2, dg, K.decal('eject')); if (spec.id !== 'f16' && spec.id !== 'f35') K.markBody(core, hl, z + 0.62, dg * 0.7, 0.5, dg * 0.5, K.decal('text', 'RESCUE ►', '#8f7a35')); } } // ejection seat and rescue markings by the cockpit
       const first = spec.weapons[0], py = info && info.pylons;
       if (first && py) {
         const w = G.WEAPONS[first.type]; ud.stores = []; const list = [], HT = K.heights(m);
@@ -164,6 +157,7 @@
         list.forEach((q) => { const c = q[3], pf = K.fin([[-c * 0.5, 0.09], [-c * 0.34, -0.26], [c * 0.42, -0.26], [c * 0.5, 0.09]], 0.11, grey); pf.position.set(q[0], q[1], q[2]); m.add(pf); const b = G.buildBomb(w); b.position.set(q[0], q[1] - 0.25 - w.r, q[2]); m.add(b); ud.stores.push(b); });
       }
     } else [-0.2, 0.05, 0.25].forEach((t) => blade(spec.length * t, 0.42, 0.55, true)); // heavies: antennas along the spine
+    if (K.fitout) K.fitout(m, spec);
   }
 
   // ---------- animation: move every hinged part to match the flight state
@@ -285,11 +279,11 @@
     K.full = !opt.noCockpit || !!opt.detail;
     K.glass = glassMat(defGlass(spec));
     if (spec.id === 'a320' && pt.livery != null && opt.livery == null) opt = Object.assign({}, opt, { livery: pt.livery });
-    K.id = spec.id; K.wicks = STEALTH.indexOf(spec.id) >= 0 || spec.id === 'sr71' || spec.rocket ? 0 : clamp(spec.span / 11, 1, 3); const info = builders[spec.id](spec, opt), m = info.m, nav = Object.values(G.navMats), ud = m.userData;
+    K.id = spec.id; K.pit = false; K.wicks = STEALTH.indexOf(spec.id) >= 0 || spec.id === 'sr71' || spec.rocket ? 0 : clamp(spec.span / 11, 1, 3); const info = builders[spec.id](spec, opt), m = info.m, nav = Object.values(G.navMats), ud = m.userData;
     if (info.gear) K.gear(m, spec, info.gear); if (ud.gear) m.remove(ud.gear);
     if (ud.tipAft) ud.tips = [1, -1].map((sd) => [ud.tipAft.x * sd, ud.tipAft.y, ud.tipAft.z]); else ud.tips = [];
     decorate(m, spec, opt, info);
-    if (ud.gear) { m.add(ud.gear); const own = new Map(); ud.gear.traverse((o) => { if (!o.isMesh || !o.material.isMeshStandardMaterial || o.material === ud.brakeMat) return; let q = own.get(o.material); if (!q) { const door = !o.material.userData.noPaint; q = o.material.clone(); q.userData = { noPaint: true }; if (door && !spec.civil) q.color.copy(ud.baseColor); K.coat(q, { kind: 'trim' }); own.set(o.material, q); } o.material = q; }); }
+    if (ud.gear) { m.add(ud.gear); const own = new Map(); const hull = (ud.core || m).children.find((o) => o.userData.loft); ud.gear.traverse((o) => { if (o.userData.skin && hull && !spec.civil && spec.id !== 'x29') { o.material = hull.material; return; } if (!o.isMesh || !o.material.isMeshStandardMaterial || o.material === ud.brakeMat) return; let q = own.get(o.material); if (!q) { const door = !o.material.userData.noPaint; q = o.material.clone(); q.userData = { noPaint: true }; if (door && !spec.civil) q.color.copy(ud.baseColor); K.coat(q, { kind: 'trim' }); own.set(o.material, q); } o.material = q; }); }
     K.dress(m, m, spec.id + (K.full ? '|1' : '|0'));
     m.traverse((o) => { if (o.isMesh) { o.castShadow = o.material.blending !== T.AdditiveBlending && !o.userData.noCast && nav.indexOf(o.material) < 0; o.receiveShadow = !!o.material.isMeshStandardMaterial && (!o.material.transparent || !!o.material.userData.decal); } });
     if (!opt.noCockpit && !spec.rocket) { K.addCockpit(m, spec); K.dress(m, ud.fp); }

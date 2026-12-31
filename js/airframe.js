@@ -9,9 +9,9 @@
   const M = K.M = {
     dark: std(0x1b1d20, 0.5, 0.55), tire: std(0x202021, 0.0, 0.88), strut: std(0xb8bcc2, 0.85, 0.28), white: std(0xe9ecee, 0.15, 0.4), red: std(0xb02a25, 0.2, 0.5),
     window: new T.MeshStandardMaterial({ color: 0x0a0d11, metalness: 0.9, roughness: 0.05, side: T.DoubleSide }), strutW: std(0xd9dcdf, 0.2, 0.42), hub: std(0xc9cdd1, 0.35, 0.4), spoke: std(0x8d9196, 0.5, 0.5),
-    duct: std(0x70757a, 0.1, 0.6), hole: std(0x050607, 0, 1), nozzle: std(0x8a8580, 0.8, 0.42), burn: std(0x5a5046, 0.25, 0.8), cabin: std(0x15171a, 0.1, 0.85), lip: std(0xc6cbd0, 0.95, 0.22), bay: std(0x9fa39c, 0.1, 0.8), blade: std(0x2f3338, 0.8, 0.35), seal: std(0x3a3f45, 0.3, 0.6)
+    duct: std(0xb9bdbf, 0.05, 0.5), hole: std(0x050607, 0, 1), nozzle: std(0x8a8580, 0.8, 0.42), burn: std(0x5a5046, 0.25, 0.8), cabin: std(0x15171a, 0.1, 0.85), lip: std(0xc6cbd0, 0.95, 0.22), bay: std(0x9fa39c, 0.1, 0.8), blade: std(0x2f3338, 0.8, 0.35), seal: std(0x3a3f45, 0.3, 0.6)
   };
-  Object.keys(M).forEach((k) => { M[k].userData.noPaint = true; });
+  Object.keys(M).forEach((k) => { M[k].userData.noPaint = true; }); M.duct.userData.coat = { kind: 'duct' };
   K.std = std;
   // painted skin: mostly a dielectric coat, so it takes the colour of the light and only shines at an angle
   K.paint = (color, rough) => std(color, 0.12, rough || 0.5);
@@ -94,6 +94,10 @@
       pos.push(p[0] + Math.cos(a) * lf, p[1] + Math.sin(a) * lf, z - (o.lz || 0)); if (o.unit) uv.push(o.fu ? 1 - f : f, o.fv ? 1 - g : g); else uv.push(a * q[1], z); } }
     for (let i = 0; i < NZ; i++) for (let j = 0; j < NA; j++) { const a = i * (NA + 1) + j, b = a + 1, c = a + NA + 1, d = c + 1; idx.push(a, b, c, b, d, c); }
     return new T.Mesh(quads(pos, uv, idx, o.unit ? 'u' : 'm'), mat);
+  };
+  // a point on a lofted body at station z and angle a (degrees, as above): where it is and which way the skin faces there
+  K.onBody = function (body, z, a) {
+    const D = body.userData.loft.rows, f = (zz, d) => { const r = ((d * Math.PI / 180) % PI2 + PI2) % PI2, p = ringPt(sec(D, zz), r); return new V3(p[0], p[1], zz); }, p = f(z, a), u = f(z, a + 2).sub(f(z, a - 2)), v = f(z + 0.05, a).sub(f(z - 0.05, a)); return { p, n: u.cross(v).normalize() };
   };
   // ---------- the rear end of a jet, shaped by the engines inside it
   const smin = (a, b, k) => { const h = clamp(0.5 + 0.5 * (b - a) / k, 0, 1); return b + (a - b) * h - k * h * (1 - h); }, ease = (t) => t * t * (3 - 2 * t);
@@ -179,6 +183,7 @@
     inn.push(sh(D[0], w * 0.7, z0 + w * 0.25)); inn.push(sh(D[0], w, z0 + w));
     for (let i = 1; i <= nI; i++) { const z = z0 + w + (o.depth - w) * i / nI, q = sec(D, z), k = w + (o.taper || 0.12) * q[1] * i / nI; inn.push(sh(q, k, z)); }
     const inner = skin(inn, o.inner || M.duct, { dense: true, seg: o.seg, rake: o.rake, open: 'fa' }); g.add(inner);
+    { const P = inner.geometry.attributes.position, n = P.count, d = new Float32Array(n * 3).fill(9), sz = Math.min(D[0][1] * 2, D[0][2] - D[0][3]); for (let i = 0; i < n; i++) d[i * 3] = Math.max(0, P.getZ(i) - z0 + (o.rake ? o.rake[0] * 0 : 0)) / sz; inner.geometry.setAttribute('edg', new T.BufferAttribute(d, 3)); } // how deep inside, in widths of the mouth: the light fades with it (kind 'duct' in skin.js)
     const e = inn[inn.length - 1], face = skin([[e[0] - 0.02].concat(e.slice(1)), e], o.fan ? fanMat() : M.hole, { dense: true, unit: false, seg: o.seg }); if (!o.fan) g.add(face);
     else { const f = new T.Mesh(new T.CircleGeometry(e[1] * 1.01, 40), fanMat()); f.rotation.y = Math.PI; f.position.set(e[7], (e[2] + e[3]) / 2, e[0] - 0.02); g.add(f); const sp = fus([[-0.42, 0], [-0.3, 0.12], [0, 0.26]].map((q) => [q[0] * e[1], q[1] * e[1]]), 1, 1, M.blade, 16); sp.position.copy(f.position); g.add(sp);
       if (K.full) { const p = [], q = [], ix = [], R = e[1], N = 26; for (let i = 0; i <= N; i++) { const t = i / N, a = t * 5.6, r = (0.02 + t * 0.19) * R, z = (r < 0.12 * R ? -0.42 + r / R : -0.3 + (r / R - 0.12) * 2.14) * R - 0.012; [0, 1].forEach((k) => { const w = r + (k ? 0.035 * R * (0.4 + t) : 0); p.push(Math.cos(a) * w, Math.sin(a) * w, z + (k ? 0.03 * R * (0.4 + t) : 0) - 0.006 * R); q.push(k, t); }); if (i < N) ix.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); } const sw = new T.Mesh(quads(p, q, ix, 'u'), M.white); sw.position.copy(f.position); g.add(sw); } } // the white swirl that shows a turning engine
@@ -200,24 +205,26 @@
   // poly: the outline of this piece, full: the outline of the whole surface it was cut from (sets the thickness, so pieces stay flush)
   // zi: 1 for wings ([x, z] points), 0 for fins ([z, y] points); half: +1/-1 keeps only the upper/lower skin
   function foil(poly, full, zi, t, half, main) {
-    const si = 1 - zi, H = thick(full, si, zi, t), S = [...new Set(poly.map((p) => +p[si].toFixed(5)))].sort((a, b) => a - b), MC = K.full ? 12 : 6, pos = [], uv = [], idx = [];
-    const put = (s, y, z) => { if (zi) { pos.push(s, y, z); uv.push(s, z); } else { pos.push(-y, s, z); uv.push(s, z); } return pos.length / 3 - 1; };
+    const si = 1 - zi, H = thick(full, si, zi, t), S = [...new Set(poly.map((p) => +p[si].toFixed(5)))].sort((a, b) => a - b), MC = K.full ? 12 : 6, pos = [], uv = [], idx = [], edg = [], lo_ = Math.min(...full.map((p) => p[si])), hi_ = Math.max(...full.map((p) => p[si])), whole = (s) => span(full, si, zi, clamp(s, lo_ + 1e-4 * (hi_ - lo_), hi_ - 1e-4 * (hi_ - lo_))) || [0, 1], v0 = whole(lo_), lie = (v) => v[0] + (v[1] - v[0]) * 0.7, va = lie(v0);
+    // edg: metres behind the leading edge of the whole surface, behind this piece's own front edge, ahead of its own rear edge (9 where that edge is no hinge).
+    // Joints and rows of rivets follow the spars, not the airflow: the pattern is laid along the line at 70% of the chord
+    const put = (s, y, z, q) => { const F = whole(s); edg.push(z - F[0], q && q[0] - F[0] > 0.02 ? z - q[0] : 9, q && F[1] - q[1] > 0.02 ? q[1] - z : 9); if (zi) pos.push(s, y, z); else pos.push(-y, s, z); uv.push(s, z - lie(F) + va); return pos.length / 3 - 1; };
     const strips = []; for (let i = 0; i < S.length - 1; i++) if (S[i + 1] - S[i] > 1e-4) { const n = Math.max(1, Math.min(6, Math.ceil((S[i + 1] - S[i]) / (K.full ? 1.6 : 6)))); for (let k = 0; k < n; k++) strips.push([S[i] + (S[i + 1] - S[i]) * k / n, S[i] + (S[i + 1] - S[i]) * (k + 1) / n, S[i], S[i + 1]]); }
     let prev = null;
     strips.forEach((st, n) => {
       const e = (st[3] - st[2]) * 1e-4, qa = span(poly, si, zi, Math.max(st[0], st[2] + e)), qb = span(poly, si, zi, Math.min(st[1], st[3] - e)); if (!qa || !qb) return;
-      const col = (s, q) => { const up = [], lo = [], zs = [], F = main ? span(full, si, zi, clamp(s, S[0] + 1e-4, S[S.length - 1] - 1e-4)) : null; for (let j = 0; j <= MC; j++) { const u = j / MC, c = (1 - Math.cos(u * Math.PI)) / 2 * 0.6 + u * u * 0.4, z = F ? clamp(F[0] + (F[1] - F[0]) * c, q[0], q[1]) : q[0] + (q[1] - q[0]) * c, y = H(s, z); zs.push(z); up.push(put(s, half === -1 ? 0 : y, z)); lo.push(put(s, half === 1 ? 0 : -y, z)); } return { up, lo, s, q, zs }; };
+      const col = (s, q) => { const up = [], lo = [], zs = [], F = main ? span(full, si, zi, clamp(s, S[0] + 1e-4, S[S.length - 1] - 1e-4)) : null; for (let j = 0; j <= MC; j++) { const u = j / MC, c = (1 - Math.cos(u * Math.PI)) / 2 * 0.6 + u * u * 0.4, z = F ? clamp(F[0] + (F[1] - F[0]) * c, q[0], q[1]) : q[0] + (q[1] - q[0]) * c, y = H(s, z); zs.push(z); up.push(put(s, half === -1 ? 0 : y, z, q)); lo.push(put(s, half === 1 ? 0 : -y, z, q)); } return { up, lo, s, q, zs }; };
       const A = col(st[0], qa), B = col(st[1], qb);
       const f = zi ? 1 : -1, tri = (a, b, c) => (f > 0 ? idx.push(a, b, c) : idx.push(a, c, b));
       for (let j = 0; j < MC; j++) { tri(A.up[j], A.up[j + 1], B.up[j]); tri(A.up[j + 1], B.up[j + 1], B.up[j]); tri(A.lo[j], B.lo[j], A.lo[j + 1]); tri(A.lo[j + 1], B.lo[j], B.lo[j + 1]); }
       const wall = (z, s, q0, q1, s1) => { const a = put(s, half === -1 ? 0 : H(s, q0), q0), b = put(s, half === 1 ? 0 : -H(s, q0), q0), c = put(s1, half === -1 ? 0 : H(s1, q1), q1), d = put(s1, half === 1 ? 0 : -H(s1, q1), q1); if (z) { tri(a, b, c); tri(b, d, c); } else { tri(a, c, b); tri(b, c, d); } };
       wall(1, st[0], qa[1], qb[1], st[1]); wall(0, st[0], qa[0], qb[0], st[1]);
       const end = (E, d, O) => { // O: the neighbouring section, where the skin carries on past this station
-        const on = (j) => O && Math.min(E.zs[j], E.zs[j + 1]) >= O[0] - 1e-3 && Math.max(E.zs[j], E.zs[j + 1]) <= O[1] + 1e-3; const u = [], l = []; for (let j = 0; j <= MC; j++) { const c = E.up[j] * 3, k = E.lo[j] * 3; u.push(pos.length / 3); pos.push(pos[c], pos[c + 1], pos[c + 2]); uv.push(0, pos[c + 2]); l.push(pos.length / 3); pos.push(pos[k], pos[k + 1], pos[k + 2]); uv.push(0.1, pos[k + 2]); } for (let j = 0; j < MC; j++) { if (on(j)) continue; if (d) { tri(u[j], u[j + 1], l[j]); tri(u[j + 1], l[j + 1], l[j]); } else { tri(u[j], l[j], u[j + 1]); tri(u[j + 1], l[j], l[j + 1]); } } };
+        const on = (j) => O && Math.min(E.zs[j], E.zs[j + 1]) >= O[0] - 1e-3 && Math.max(E.zs[j], E.zs[j + 1]) <= O[1] + 1e-3; const u = [], l = []; for (let j = 0; j <= MC; j++) { const c = E.up[j] * 3, k = E.lo[j] * 3; u.push(pos.length / 3); pos.push(pos[c], pos[c + 1], pos[c + 2]); edg.push(edg[c], 9, 9); uv.push(0, pos[c + 2]); l.push(pos.length / 3); pos.push(pos[k], pos[k + 1], pos[k + 2]); edg.push(edg[k], 9, 9); uv.push(0.1, pos[k + 2]); } for (let j = 0; j < MC; j++) { if (on(j)) continue; if (d) { tri(u[j], u[j + 1], l[j]); tri(u[j + 1], l[j + 1], l[j]); } else { tri(u[j], l[j], u[j + 1]); tri(u[j + 1], l[j], l[j + 1]); } } };
       const jump = !prev || Math.abs(prev.q[0] - qa[0]) + Math.abs(prev.q[1] - qa[1]) > 0.02; if (jump) { end(A, 1, main && prev ? prev.q : null); if (prev) end(prev, 0, main ? qa : null); }
       prev = B; if (n === strips.length - 1) end(B, 0);
     });
-    return quads(pos, uv, idx, 'm');
+    const g = quads(pos, uv, idx, 'm'); g.setAttribute('edg', new T.Float32BufferAttribute(edg, 3)); return g;
   }
   K.wing = (pts, t, mat) => new T.Mesh(foil(pts, pts, 1, t), mat);
   K.fin = (pts, t, mat) => new T.Mesh(foil(pts, pts, 0, t), mat);
@@ -255,6 +262,7 @@
     o = o || {}; const H = thick(pts, 1 - zi, zi, t);
     const tip = pts.reduce((a, p) => (Math.abs(p[1 - zi]) > Math.abs(a[1 - zi]) ? p : a), pts[0]);
     if (zi && !m.userData.tipAt) { const g0 = new T.Group(); place(g0); g0.updateMatrix(); const q = span(pts, 0, 1, Math.abs(tip[0]) * 0.999); m.userData.tipAt = new V3(tip[0], 0, q ? q[0] + (q[1] - q[0]) * 0.35 : tip[1]).applyMatrix4(g0.matrix); m.userData.tipAft = new V3(tip[0], 0, q ? q[1] : tip[1]).applyMatrix4(g0.matrix); }
+    if (K.full && zi) (m.userData.wings || (m.userData.wings = [])).push({ pts, t, place, mirror }); // for the stencils
     if (K.full && K.wicks) { // static dischargers on the fixed part of the trailing edge, next to the tip
       const S = tip[1 - zi]; [0.985, 0.968].forEach((f) => { const q = span(pts, 1 - zi, zi, S * f); if (!q) return; const g = new T.Group(), a = zi ? new V3(S * f, 0, q[1] - 0.02) : new V3(0, S * f, q[1] - 0.02); g.add(limb(a, a.clone().add(new V3(0, 0, 0.16 * K.wicks)), 0.006 * K.wicks, M.dark, 0.003 * K.wicks, 5)); place(g); if (mirror) both(m, g); else m.add(g); }); }
     if (!K.full || !defs || !defs.length) { const w = new T.Mesh(foil(pts, pts, zi, t), mat); place(w); if (mirror) both(m, w); else m.add(w); return; }
@@ -293,11 +301,12 @@
   K.canopy = function (core, hull, rows, frames, mat) {
     const R = rows.map((r) => [r[0], r[1], r[2], r[3] - 0.1, r[3]]), hide = (o) => { o.userData.fpHide = true; core.add(o); return o; }, z0 = rows[0][0], z1 = rows[rows.length - 1][0];
     const gl = skin(R, K.glass, { half: true, n: 2, seg: K.full ? 44 : 20 }); gl.renderOrder = 2; hide(gl);
-    const HR = hull.userData.loft.rows, RD = dense(R, {}); // the tub: a dark lining over the part of the hull that lies under the glass
-    { const cab = []; for (let i = 0; i <= 12; i++) { const z = z0 + (z1 - z0) * (0.05 + 0.9 * i / 12), q = sec(RD, z), h = sec(HR, z), sl = q[4]; cab.push([z, q[1] * 0.985, Math.min(Math.max(h[2] + 0.02, sl + 0.02), sl + (q[2] - sl) * 0.9), sl - 0.1, sl - 0.02]); } hide(skin(cab, M.cabin, { half: true, n: 4.5, sub: 1, seg: 30 })); }
+    const HR = hull.userData.loft.rows, RD = dense(R, {}), tub = (za, zb) => { const cab = []; for (let i = 0; i <= 12; i++) { const z = za + (zb - za) * i / 12, q = sec(RD, z), h = sec(HR, z), sl = q[4]; cab.push([z, q[1] * 0.985, Math.min(Math.max(h[2] + 0.02, sl + 0.02), sl + (q[2] - sl) * 0.9), sl - 0.1, sl - 0.02]); } hide(skin(cab, M.cabin, { half: true, n: 4.5, sub: 1, seg: 30 })); }, za = z0 + (z1 - z0) * 0.05, zb = z0 + (z1 - z0) * 0.95;
+    const sp = K.full && K.interior && G.aircraftById(K.id), eye = sp && sp.cam.cockpit; // the part round the pilot is open down to the floor (fitout.js); a dark lining covers the hull in front of it and behind
+    if (!eye || sp.span > 22 || !K.interior(core, hull, RD, sec, eye, sp, (a, b) => { if (a > za + 0.05) tub(za, a); if (b < zb - 0.05) tub(b, zb); })) tub(za, zb);
     if (!K.full) return gl;
-    const F = mat || M.seal; [[0, 7], [173, 180]].forEach((a) => hide(patch(gl, z0 + 0.02, z1 - 0.02, a[0], a[1], F, { lift: 0.007, nz: 24, na: 3 })));
-    frames.forEach((f) => hide(patch(gl, f - 0.035, f + 0.035, 0, 180, F, { lift: 0.008, nz: 1, na: 24 })));
+    const F = hull.material, line = M.seal; [[0, 8, F, 0.011], [172, 180, F, 0.011], [8, 9.6, line, 0.007], [170.4, 172, line, 0.007]].forEach((a) => hide(patch(gl, z0 + 0.02, z1 - 0.02, a[0], a[1], a[2], { lift: a[3], nz: 24, na: 3 })));
+    frames.forEach((f) => { hide(patch(gl, f - 0.034, f + 0.034, 0, 180, F, { lift: 0.012, nz: 1, na: 30 })); hide(patch(gl, f - 0.05, f + 0.05, 0, 180, line, { lift: 0.005, nz: 1, na: 30 })); });
     return gl;
   };
 
@@ -329,7 +338,7 @@
       if (!K.full) return;
       // how far the skin stays level round the leg: the bay may reach only that far
       const reach = (dx, dz, max) => { let k = 0.05; for (let t = 0.05; t <= max; t += 0.05) { const u = HT.under(q.rx + dx * t, q.z + dz * t); if (u == null || Math.abs(u - q.y) > 0.05) break; k = t; } return k; }; q.bx = [reach(-1, 0, q.r * 1.6), reach(1, 0, q.r * 1.6)]; q.bz = [reach(0, -1, q.r * 1.8), reach(0, 1, q.r * 1.8)]; });
-    const U = (x, z, d) => { const y = HT.under(x, z); return y == null ? d : y; }, doorsAt = roots.map((q) => { const L = s.gearH + q.y - q.r, fold = q.nose ? (o.nose || 'fwd') : (o.main || 'fwd'), dw = q.r * (q.dbl ? 1.0 : 0.62), dl = Math.min((L + q.r) * 1.0, q.nose ? 99 : 9), zc = q.z + (fold === 'aft' ? 1 : -1) * dl * 0.42; q.fold = fold; q.L = L; q.dw = dw; q.dl = dl; q.zc = zc; return !K.full || (fold === 'in' && !q.nose) ? [] : [1, -1].map((sd) => { const x = q.rx + sd * dw, a = U(x, zc - dl / 2, null), b = U(x, zc + dl / 2, null); return { sd, a: a == null ? (b == null ? q.y : b) : a, b: b == null ? (a == null ? q.y : a) : b }; }); });
+    const U = (x, z, d) => { const y = HT.under(x, z); return y == null ? d : y; }, doorsAt = roots.map((q) => { const L = s.gearH + q.y - q.r, fold = q.nose ? (o.nose || 'fwd') : (o.main || 'fwd'), dw = q.r * (q.dbl ? 1.0 : 0.62), dl = Math.min((L + q.r) * 1.0, q.nose ? 99 : 9), zc = q.z + (fold === 'aft' ? 1 : -1) * dl * 0.42; q.fold = fold; q.L = L; q.dw = dw; q.dl = dl; q.zc = zc; return !K.full || (fold === 'in' && !q.nose) ? [] : [1, -1].map((sd) => { const x = q.rx + sd * dw, near = (z) => { const y = U(x, z, null); return y != null && Math.abs(y - q.y) > Math.max(0.35, dl * 0.2) ? null : y; }, a = near(zc - dl / 2), b = near(zc + dl / 2); return { sd, a: a == null ? (b == null ? q.y : b) : a, b: b == null ? (a == null ? q.y : a) : b }; }); });
     model.add(g); ud.gear = g;
     if (!K.full) {
       roots.forEach((q) => { g.add(limb(new V3(q.rx, q.y + 0.1, q.z), new V3(q.x, -s.gearH + q.r, q.z), q.r * 0.16, M.strut)); const wg = new T.CylinderGeometry(q.r, q.r, q.r * 0.55, 14); wg.rotateZ(Math.PI / 2); (q.dbl ? [-q.r * 0.45, q.r * 0.45] : [0]).forEach((k) => (o.bogie && !q.nose ? [-q.r * 1.1, q.r * 1.1] : [0]).forEach((bz) => g.add(at(new T.Mesh(wg, M.tire), q.x + k, -s.gearH + q.r, q.z + bz)))); });
@@ -338,7 +347,7 @@
     ud.legs = []; ud.oleoD = o.r * 0.42; ud.gearArm = Math.abs(o.nz - o.mz);
     const brakeMat = ud.brakeMat = new T.MeshStandardMaterial({ color: 0x3a3d41, metalness: 0.7, roughness: 0.45, emissive: 0xff3a05, emissiveIntensity: 0 }); brakeMat.userData.noPaint = true;
     const lampMat = ud.lampMat = new T.MeshBasicMaterial({ color: 0x30343a, fog: false, toneMapped: false }); lampMat.userData.noPaint = true; const doorMat = o.door || K.paint(0x8a9096);
-    const TIRE = new Map(), tire = (r) => { if (TIRE.has(r)) return TIRE.get(r); const p = [[0.62, -0.2], [0.8, -0.27], [0.95, -0.24], [0.995, -0.13], [0.972, -0.125], [0.972, -0.09], [1, -0.085], [1, -0.02], [0.972, -0.015], [0.972, 0.015], [1, 0.02], [1, 0.085], [0.972, 0.09], [0.972, 0.125], [0.995, 0.13], [0.95, 0.24], [0.8, 0.27], [0.62, 0.2]].map((q) => new T.Vector2(q[0] * r, q[1] * r)); const tg = new T.LatheGeometry(p, 26); tg.rotateZ(Math.PI / 2); TIRE.set(r, tg); return tg; };
+    const TIRE = new Map(), tire = (r) => { if (TIRE.has(r)) return TIRE.get(r); const p = [[0.62, -0.2], [0.8, -0.27], [0.95, -0.24], [0.995, -0.13], [0.972, -0.125], [0.972, -0.09], [1, -0.085], [1, -0.02], [0.972, -0.015], [0.972, 0.015], [1, 0.02], [1, 0.085], [0.972, 0.09], [0.972, 0.125], [0.995, 0.13], [0.95, 0.24], [0.8, 0.27], [0.62, 0.2]].map((q) => new T.Vector2(q[0] * r, q[1] * r)); const tg = new T.LatheGeometry(p, 36); tg.rotateZ(Math.PI / 2); TIRE.set(r, tg); return tg; };
     roots.forEach((q, qi) => {
       const { x, z, r, dbl, nose, L, fold } = q, off = x - q.rx, root = new T.Group(); root.position.set(q.rx, q.y, z); g.add(root);
       const piv = new T.Group(); root.add(piv); const steer = new T.Group(); piv.add(steer);
@@ -352,20 +361,21 @@
       const bogie = !nose && o.bogie, zs = bogie ? [-r * 1.12, r * 1.12] : [0], xs = dbl ? [-r * 0.46, r * 0.46] : [nose ? 0 : Math.sign(x) * r * 0.36];
       if (bogie) low.add(at(box(r * 0.26, r * 0.26, r * 2.5, M.strutW), off, -L, 0));
       if (!dbl && nose) [-1, 1].forEach((sd) => low.add(limb(new V3(off + sd * r * 0.33, -L, 0), new V3(off + sd * r * 0.3, -L * 0.72 - 0, 0), r * 0.06, M.strutW)), low.add(at(box(r * 0.75, r * 0.14, r * 0.2, M.strutW), off, Math.min(-L + r * 1.08, -L * 0.7), 0)));   // fork
+      K.legFit(steer, low, q, off);
       const wheels = [];
       zs.forEach((wz) => {
         const ax = new T.Mesh(new T.CylinderGeometry(r * 0.09, r * 0.09, dbl ? r * 1.3 : r * 0.72, 10), M.strut); ax.rotation.z = Math.PI / 2; ax.position.set(off + (dbl ? 0 : xs[0] * 0.5), -L, wz); low.add(ax);
         xs.forEach((wx) => {
           const wh = new T.Group(); wh.position.set(off + wx, -L, wz);
-          const hg = new T.CylinderGeometry(r * 0.64, r * 0.64, r * 0.3, 20); hg.rotateZ(Math.PI / 2); const cg = new T.CylinderGeometry(r * 0.2, r * 0.24, r * 0.46, 12); cg.rotateZ(Math.PI / 2);
-          wh.add(new T.Mesh(tire(r), M.tire), new T.Mesh(hg, nose ? M.hub : brakeMat), new T.Mesh(cg, M.hub)); for (let i = 0; i < 5; i++) { const a = i / 5 * 6.283; wh.add(at(box(r * 0.36, r * 0.1, r * 0.22, M.spoke), 0, Math.sin(a) * r * 0.42, Math.cos(a) * r * 0.42)); wh.children[wh.children.length - 1].rotation.x = -a; }
+          const core = new T.CylinderGeometry(r * 0.5, r * 0.5, r * 0.1, 22); core.rotateZ(Math.PI / 2); wh.add(new T.Mesh(tire(r), M.tire), K.rim(r, nose), new T.Mesh(core, nose ? M.hole : brakeMat)); // the brake glows through the holes of the rim
           low.add(wh); wheels.push(wh);
         });
       });
       const doors = [];
-      if (fold === 'in') { const dx = Math.sign(x) * r * (dbl ? 0.95 : 0.7); piv.add(at(box(0.03, L * 0.7, r * 1.6, doorMat), off + dx, -L * 0.33, 0)); [-0.12, -0.45].forEach((f) => piv.add(limb(knee(-f), new V3(off + dx, L * f, 0), r * 0.05, M.strut))); } // door carried on the leg
+      if (fold === 'in') { const dx = Math.sign(x) * r * (dbl ? 0.95 : 0.7); const dp = box(0.03, L * 0.7, r * 1.6, doorMat); dp.userData.skin = true; piv.add(at(dp, off + dx, -L * 0.33, 0)); K.legDoor(piv, off + dx - Math.sign(x) * 0.016, -L * 0.33, L * 0.7, r * 1.6, -Math.sign(x)); [-0.12, -0.45].forEach((f) => piv.add(limb(knee(-f), new V3(off + dx, L * f, 0), r * 0.05, M.strut))); } // door carried on the leg
       else doorsAt[qi].forEach((d) => { // twin bay doors hinged on the skin
-        const dg = new T.BoxGeometry(q.dw, 0.03, q.dl); dg.translate(-d.sd * q.dw / 2, 0, 0); dg.userData.k = 'm'; const h = new T.Group(); h.position.set(d.sd * q.dw, (d.a + d.b) / 2 - q.y + 0.012, q.zc - z); h.rotation.x = -Math.atan2(d.b - d.a, q.dl); const dr = new T.Mesh(dg, doorMat); h.add(dr); root.add(h); doors.push({ o: dr, sd: d.sd });
+        const w = q.dw, l = q.dl, c = Math.min(w, l) * 0.16, sp = new T.Shape(); sp.moveTo(0, -l / 2); sp.lineTo(w - c, -l / 2); sp.lineTo(w, -l / 2 + c); sp.lineTo(w, l / 2 - c); sp.lineTo(w - c, l / 2); sp.lineTo(0, l / 2); sp.closePath();
+        const dg = new T.ExtrudeGeometry(sp, { depth: 0.02, bevelEnabled: false }); dg.rotateX(Math.PI / 2); if (d.sd > 0) dg.rotateY(Math.PI); dg.translate(0, 0.01, 0); dg.userData.k = 'm'; const h = new T.Group(); h.position.set(d.sd * q.dw, (d.a + d.b) / 2 - q.y + 0.012, q.zc - z); h.rotation.x = -Math.atan2(d.b - d.a, q.dl); const dr = new T.Mesh(dg, doorMat); dr.userData.skin = true; dr.add(K.doorFrame(w, l, -d.sd)); h.add(dr); root.add(h); doors.push({ o: dr, sd: d.sd });
       });
       { const w0 = Math.min(q.bx[0], q.dw * 0.85), w1 = Math.min(q.bx[1], q.dw * 0.85), l0 = Math.min(q.bz[0], q.dl * 0.4), l1 = Math.min(q.bz[1], q.dl * 0.4); root.add(at(box(w0 + w1, q.hd, l0 + l1, M.bay), (w1 - w0) / 2, q.hd / 2 - 0.012, (l1 - l0) / 2)); }
       if (nose) [-1, 1].forEach((sd) => { const c = K.cyl(r * 0.2, r * 0.13, r * 0.18, M.strut); steer.add(at(c, sd * r * 0.32, -L * 0.34, -r * 0.2)); const lp = new T.Mesh(new T.CircleGeometry(r * 0.17, 14), lampMat); lp.rotation.y = Math.PI; steer.add(at(lp, sd * r * 0.32, -L * 0.34, -r * 0.295)); steer.add(limb(new V3(0, -L * 0.34, 0), new V3(sd * r * 0.32, -L * 0.34, -r * 0.15), r * 0.05, M.strut)); }); // landing and taxi lights
