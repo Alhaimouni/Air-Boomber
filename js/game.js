@@ -195,7 +195,7 @@
   const FACTORY = { sr71: '#1c1d20', b2: '#3b3f45', b52: '#4d534f', tu160: '#e4e5e2' }, LIVERY = ['#1d4fa8', '#c22a2a', '#e07a1c', '#2c8a4a', '#6a3fa0'];
   function paintUI() {
     const s = G.AIRCRAFT[hIdx], p = paintOf(s.id), air = s.id === 'a320';
-    const noPaint = !!(s.rocket || (s.civil && !air)); // civil types other than the airliner fly in their own colours
+    const noPaint = !!(s.rocket || s.ownPaint || (s.civil && !air)); // civil types other than the airliner fly in their own colours
     $('paintBox').classList.toggle('hidden', noPaint);
     if (noPaint) return;
     const sc = air ? null : (G.PAINTS.find((q) => q.id === p.scheme) || G.PAINTS[0]), own = G.AF.SCHEMES[s.id], hex = (c) => '#' + c.toString(16).padStart(6, '0');
@@ -1042,6 +1042,8 @@
     sky.position.copy(camera.position);
     sky.material.uniforms.space.value = space; const ch = Math.max(0, camera.position.y); sky.material.uniforms.dip.value = Math.sqrt(1 - Math.pow(6371000 / (6371000 + ch), 2)) + (g.spec.rocket && G.Moon.far > 0 ? 2 : 0); G.Lands.anchor(camera.position);
     const clear = (g.fogBase || 0.000042) * (1 - space) * (1 - space) * Math.exp(-Math.max(0, camera.position.y) / 30000); scene.fog.density = Math.max(g.fogBase || 0.000042, K.inside * K.inside * 0.011); // in the thick of a cloud you see about 150 m
+    // well clear of the ground the sun's shadow map only has to hold the aircraft: drawn that close, wings and fins throw crisp shadows without speckle
+    { const w = g.state === 'fly' && !g.spec.rocket && g.flight.agl > 150 ? clamp(Math.max(g.spec.span, g.spec.length) * 0.62, 11, 90) : 90; if (sc.right !== w) { sc.left = sc.bottom = -w; sc.right = sc.top = w; sc.updateProjectionMatrix(); sun.shadow.normalBias = Math.max(0.018, 0.001 * w); } }
     sun.position.copy(at).addScaledVector(G.SUN, 500); sun.target.position.copy(at);
     const far = g.farShadow; if (far && !((g.spec.rocket || g.spec.space) && camera.position.y > 60000)) { _a.set(0, 0, -1).applyQuaternion(camera.quaternion); if (far.update(dt, camera.position, _a, !!eff().shadows, g.world.farDirty)) g.world.farDirty = false; }
     g.weather.frame(dt, camera, 2 * Math.tan(camera.fov * 0.008727) / renderer.getDrawingBufferSize(_v2).y, clear, hdr, eff().fx);
