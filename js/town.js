@@ -4,12 +4,14 @@
 (function () {
   'use strict';
   const T = THREE, S0 = G.WX.S0, V3 = T.Vector3, CELL = 700;
+  // vehicles shrink fast and carry a lot of detail: their full models reach only part of the way
+  const REACH = { cars: 0.22, cars2: 0.22, cars3: 0.22, tugs: 0.5, fuel: 0.7, bus: 0.7, stairs: 0.7 };
   // near: how far the full models reach, in metres; most: how many of them are drawn at once, the nearest first (of these only the ones in view); look: how stained the walls are, how bright, and how rough the plaster and concrete
   const SETS = { town: { data: 'TOWNDATA', near: 170, most: 170, look: [0.42, 1, 1] }, levant: { data: 'LEVANTDATA', near: 135, most: 120, look: [0.15, 1.2, 1] }, airport: { data: 'AIRPORTDATA', near: 190, most: 110, look: [0.1, 1, 0.4] } };
   function open(id) {
     const S = SETS[id]; if (S.kits) return S; const D = G[S.data], s = atob(D.bin), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); D.bin = null; S.buf = u.buffer; S.D = D; S.kits = {};
     const blank = (r, g, b) => { const t = new T.DataTexture(new Uint8Array([r, g, b, 255]), 1, 1); t.needsUpdate = true; return t; }, U = S.U = { uLk: { value: new T.Vector3(...S.look) }, tTown: { value: blank(150, 140, 125) }, tTownM: { value: blank(0, 0, 0) } }; // the pictures for far off
-    const pic = (f, key, srgb) => new T.TextureLoader().load('img/' + id + '/' + f + '.webp?v=1', (t) => { t.flipY = false; t.colorSpace = srgb ? T.SRGBColorSpace : T.NoColorSpace; t.anisotropy = 4; t.needsUpdate = true; U[key].value = t; });
+    const pic = (f, key, srgb) => new T.TextureLoader().load('img/' + id + '/' + f + '.webp?v=' + (id === 'airport' ? 2 : 1), (t) => { t.flipY = false; t.colorSpace = srgb ? T.SRGBColorSpace : T.NoColorSpace; t.anisotropy = 4; t.needsUpdate = true; U[key].value = t; });
     pic('far', 'tTown', true); pic('mask', 'tTownM', false); return S;
   }
   function kit(S, name) {
@@ -18,7 +20,7 @@
     for (let i = 0; i < hc.length; i += 4) hc[i + 3] += hp[i + 3] * 4 + hn[i + 3] * 16; // paint, corner of the pane, surface
     const near = new T.BufferGeometry(), b = m.box;
     near.setAttribute('position', new T.BufferAttribute(metres(hp), 3)); near.setAttribute('normal', new T.BufferAttribute(hn, 4, true)); near.setAttribute('kCol', new T.BufferAttribute(hc, 4)); near.setIndex(new T.BufferAttribute(arr(m.hi[3], m.big ? Uint32Array : Uint16Array), 1));
-    return (S.kits[name] = { name, near, far: { p: metres(arr(m.lo[0], Int16Array)), n: arr(m.lo[1], Int8Array), uv: arr(m.lo[2], Uint16Array), ix: arr(m.lo[3], Uint16Array) }, x0: b[0], x1: b[1], z0: b[2], z1: b[3], h: b[4] });
+    return (S.kits[name] = { name, reach: REACH[name] || 1, near, far: { p: metres(arr(m.lo[0], Int16Array)), n: arr(m.lo[1], Int8Array), uv: arr(m.lo[2], Uint16Array), ix: arr(m.lo[3], Uint16Array) }, x0: b[0], x1: b[1], z0: b[2], z1: b[3], h: b[4] });
   }
 
   function material(S, env, near, own) {
@@ -77,7 +79,7 @@
               #endif
               gWb = a.xy * (s > 3.5 ? 0.8 : 0.6) * k * w; gWt = t; gWu = cross(n, t); if (gWu.y < 0.0) gWu = -gWu; }
             vec4 b = phW(2.0, q / vec2(17.0, 23.0) + vWall.a); b.w *= 0.4; c = phTint(c, b, (s > 3.5 ? 0.7 : uLk.x) * uPh); } // rain streaks and stains
-          if (abs(vSurf - 8.0) < 0.5) gMetal = 1.0;` : `
+          if (abs(vSurf - 8.0) < 0.5) gMetal = 1.0; else if (vSurf > 11.5) { if (vSurf < 12.5) gGlass = 1.0; /* a car's dark window */ else { gMetal = vSurf < 13.5 ? 1.45 : 1.7; if (vSurf > 13.5) gGlass = 0.35; } } /* gloss paint, lamps */` : `
           vec4 k = texture2D(tTown, vKuv), mk = texture2D(tTownM, vKuv); c = k.rgb * mix(vec3(1.0), vWall.rgb * uLk.y, mk.g) * mix(vec3(1.0), vAcc, mk.b * (1.0 - mk.r)); glass = mk.r; id = fract(mk.b / max(mk.r, 0.2) + vWall.a);
           if (uPh > 0.0) { vec3 n = vNl; vec3 t = abs(n.y) > 0.96 ? vec3(1.0, 0.0, 0.0) : normalize(vec3(n.z, 0.0, -n.x)); vec2 q = abs(n.y) > 0.96 ? vLc.xz : vec2(dot(vLc, t), vLc.y); vec4 b = phW(2.0, q / vec2(17.0, 23.0) + vWall.a); b.w *= 0.4; c = phTint(c, b, (n.y > 0.2 ? 0.7 : uLk.x) * uPh * (1.0 - glass) * smoothstep(6000.0, 2500.0, dist)); }`}
           float gone = step(0.22, max(dmg * 1.5 - id * 0.75 - 0.12, uLv > id * 0.98 ? 1.0 : 0.0));
@@ -156,7 +158,7 @@
     view(cam, lod) {
       this.cells.forEach((c) => { const n = Math.hypot(cam.x - c.x, cam.y, cam.z - c.z) - c.R > 2300 * lod ? c.body : c.all, g = c.m.geometry; if (g.drawRange.count !== n) g.setDrawRange(0, n); });
       if (!this.dirty && this.at.distanceToSquared(cam) < 225 && Math.abs(lod / this.lod - 1) < 0.08) return; this.at.copy(cam); this.lod = lod; this.dirty = false;
-      const lim = this.S.near * lod, L = []; if (cam.y < lim + 60) this.cells.forEach((c) => { if (Math.hypot(cam.x - c.x, cam.z - c.z) > lim + c.R) return; c.L.forEach((e) => { if (e.b.mesh || !e.b.alive) return; const d = Math.hypot(e.x - cam.x, Math.max(0, cam.y - e.b.top), e.z - cam.z) - e.r; if (d < lim) L.push([d, e]); }); });
+      const lim = this.S.near * lod, L = []; if (cam.y < lim + 60) this.cells.forEach((c) => { if (Math.hypot(cam.x - c.x, cam.z - c.z) > lim + c.R) return; c.L.forEach((e) => { if (e.b.mesh || !e.b.alive) return; const d = Math.hypot(e.x - cam.x, Math.max(0, cam.y - e.b.top), e.z - cam.z) - e.r; if (d < lim * e.b.K.reach) L.push([d, e]); }); });
       if (!L.length && !this.on.length) { this.sets.forEach((s) => { s.near.visible = false; }); return; }
       if (L.length > this.S.most) { L.sort((a, b) => a[0] - b[0]); L.length = this.S.most; }
       this.sets.forEach((s) => { s.N.length = 0; }); const now = new Set(); L.forEach((q) => { now.add(q[1]); this.sets.get(q[1].name).N.push(q[1]); }); this.on.forEach((e) => { if (!now.has(e)) this.hide(e, false); }); this.on = L.map((q) => q[1]); this.on.forEach((e) => this.hide(e, true));

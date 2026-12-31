@@ -7,6 +7,7 @@ import math, os
 import bpy
 import shape
 from shape import *
+import vehicles
 
 shape.MOST[0] = 4.0
 BUILD = {}
@@ -1364,132 +1365,28 @@ def fire(m):  # the fire station, with two of its engines before the doors
     m.plant(-12, 12, -5, 5, z, 3)
     m.lowbox(-w / 2, w / 2, -d / 2, d / 2, 0, z + 0.7, 1, False)
     for x in (-9.8, 1.4):
-        truck(m, x, d / 2 + 8, 90, RED, 9.5, 2.9, 3.3, True)
+        vehicles.engine(m, x, d / 2 + 8, 90)
         m.lowbox(x - 1.5, x + 1.5, -d / 2 - 12.7, -d / 2 - 3.2, 0.4, 3.3, 0.6)
-
-
-def truck(m, x, n, deg, col, L, W, H, six=False, cabcol=None, tank=False):
-    """a lorry with its nose along the frame's u"""
-    m.at(x, -n, 0, -deg)
-    c = 2.6
-    m.box(-L / 2, L / 2, -W / 2 + 0.15, W / 2 - 0.15, 0.55, 1.0, 'plain', RUBBER, 0, '')
-    m.box(L / 2 - c, L / 2, -W / 2, W / 2, 0.75, H * 0.92, 'plain', cabcol or col, 0, 'd')
-    for s in (-1, 1):
-        q = [(L / 2 - c + 0.5, s * (W / 2 + 0.02), H * 0.5), (L / 2 - 0.3, s * (W / 2 + 0.02), H * 0.5), (L / 2 - 0.3, s * (W / 2 + 0.02), H * 0.84), (L / 2 - c + 0.5, s * (W / 2 + 0.02), H * 0.84)]
-        m.glasspane(q if s > 0 else q[::-1])
-        for u in [L / 2 - 1.3, -L / 2 + 1.4] + ([-L / 2 + 2.9] if six else []):
-            m.wheel(u, s * (W / 2 + 0.03), 0.62, s)
-    m.glasspane([(L / 2 + 0.02, W / 2 - 0.15, H * 0.48), (L / 2 + 0.02, -W / 2 + 0.15, H * 0.48), (L / 2 + 0.02, -W / 2 + 0.15, H * 0.86), (L / 2 + 0.02, W / 2 - 0.15, H * 0.86)])
-    if tank:
-        k = 12
-        P = [(math.cos(i / k * math.tau) * W / 2, 2.05 + math.sin(i / k * math.tau) * 1.05) for i in range(k)]
-        a, b = -L / 2 + 0.1, L / 2 - c - 0.3
-        for i in range(k):
-            p, q = P[i], P[(i + 1) % k]
-            m.poly([(a, q[0], q[1]), (a, p[0], p[1]), (b, p[0], p[1]), (b, q[0], q[1])], 'metal', col)
-        m.poly([(b, p[0], p[1]) for p in P][::-1], 'metal', col)
-        m.poly([(a, p[0], p[1]) for p in P], 'metal', col)
-        for s in (-1, 1):
-            q = [(a + 0.3, s * (W / 2 + 0.02), 1.9), (b - 0.3, s * (W / 2 + 0.02), 1.9), (b - 0.3, s * (W / 2 + 0.02), 2.25), (a + 0.3, s * (W / 2 + 0.02), 2.25)]
-            m.poly(q if s > 0 else q[::-1], 'plain', BLUE)
-    else:
-        m.box(-L / 2, L / 2 - c - 0.15, -W / 2, W / 2, 1.0, H, 'plain', col, 0, 'd')
-        for s in (-1, 1):
-            m.box(-L / 2 + 0.3, L / 2 - c - 0.4, min(s * W / 2, s * (W / 2 + 0.04)), max(s * W / 2, s * (W / 2 + 0.04)), 1.5, 1.85, 'plain', YEL, 0, '')
-    m.box(L / 2 - 1.6, L / 2 - 1.2, -W / 2 + 0.2, W / 2 - 0.2, H * 0.92, H * 0.92 + 0.25, 'sign', hexc(0xf0a020), 0, 'd')
-    m.at()
 
 
 @model
 def fuel(m):
-    m.size = 128
-    truck(m, 0, 0, 0, hexc(0xe9ebea), 10.5, 2.5, 3.0, True, YEL, True)
-    m.lowbox(-5.2, 5.2, -1.25, 1.25, 0, 3.0)
+    vehicles.fuel(m)
 
 
 @model
-def bus(m):  # the low wide bus that takes people to the aircraft
-    m.size = 128
-    L, W, H = 13.6, 3.0, 3.0
-    m.at()
-    m.box(-L / 2, L / 2, -W / 2, W / 2, 0.3, 1.15, 'plain', WHITE, 2, 'd')
-    m.box(-L / 2, L / 2, -W / 2, W / 2, 2.6, H, 'plain', WHITE, 0, 'd')
-    for s in (-1, 1):
-        q = [(-L / 2, s * W / 2, 1.15), (L / 2, s * W / 2, 1.15), (L / 2, s * W / 2, 2.6), (-L / 2, s * W / 2, 2.6)]
-        m.glasspane(q if s > 0 else q[::-1])
-        for i in range(8):
-            u = -L / 2 + L * i / 7
-            m.box(max(-L / 2, u - 0.09), min(L / 2, u + 0.09), min(s * W / 2, s * (W / 2 + 0.03)), max(s * W / 2, s * (W / 2 + 0.03)), 1.15, 2.6, 'plain', WHITE, 0, 'td')
-        for u in (-4.6, 4.6):
-            m.wheel(u, s * (W / 2 + 0.03), 0.5, s)
-        q = [(s * L / 2, s * W / 2, 1.0), (s * L / 2, -s * W / 2, 1.0), (s * L / 2, -s * W / 2, 2.6), (s * L / 2, s * W / 2, 2.6)]
-        m.glasspane(q)
-    m.box(-2, 1, -1, 1, H, H + 0.3, 'plain', PALE, 0, 'd')
-    m.lowbox(-L / 2, L / 2, -W / 2, W / 2, 0, H)
+def bus(m):
+    vehicles.bus(m)
 
 
 @model
-def tugs(m):  # an electric tug with three carts of luggage
-    m.size = 128
-    m.at()
-    m.box(4.3, 7.2, -0.8, 0.8, 0.3, 1.0, 'plain', WHITE, 0, 'd')
-    m.box(4.3, 5.4, -0.8, 0.8, 1.0, 1.25, 'plain', DARK, 0, 'd')
-    for a, b in ((4.5, -0.7), (4.5, 0.7), (6.3, -0.7), (6.3, 0.7)):
-        m.bar((a, b, 1.0), (a, b, 2.0), 0.07, 0.07, 'metal', DARK)
-    m.box(4.3, 6.5, -0.8, 0.8, 2.0, 2.1, 'plain', WHITE, 2, '')
-    r = random.Random(4)
-    for k in range(3):
-        x = 1.0 - k * 3.4
-        m.box(x, x + 2.8, -0.75, 0.75, 0.45, 0.6, 'metal', STEEL, 0, '')
-        m.box(x, x + 2.8, -0.8, 0.8, 1.9, 1.98, 'plain', WHITE, 2, '')
-        for a in (x + 0.05, x + 2.75):
-            for b in (-0.7, 0.7):
-                m.bar((a, b, 0.6), (a, b, 1.9), 0.06, 0.06, 'metal', STEEL)
-        m.bar((x + 2.8, 0, 0.45), (x + 3.4, 0, 0.45), 0.08, 0.08, 'metal', DARK)
-        for i in range(4):
-            for j in range(2):
-                a, h = x + 0.12 + i * 0.66, 0.6 + j * 0.42
-                m.box(a, a + 0.58, -0.5 - r.random() * 0.15, 0.5 + r.random() * 0.15, h, h + 0.36 + r.random() * 0.05, 'plain', r.choice([RED, BLUE, DARK, hexc(0x5a4632), hexc(0x47604a), hexc(0x8a8d90)]), 0, 'd')
-        for s in (-1, 1):
-            for u in (x + 0.5, x + 2.3):
-                m.wheel(u, s * 0.78, 0.24, s)
-    for s in (-1, 1):
-        for u in (4.8, 6.7):
-            m.wheel(u, s * 0.83, 0.33, s)
-    m.lowbox(-5.8, 3.8, -0.8, 0.8, 0.2, 1.98)
-    m.lowbox(4.3, 7.2, -0.8, 0.8, 0.2, 1.8)
+def tugs(m):
+    vehicles.tugs(m)
 
 
 @model
-def stairs(m):  # passenger stairs on a lorry chassis
-    m.size = 128
-    m.at()
-    m.box(-4.2, 3.8, -1.1, 1.1, 0.5, 0.95, 'plain', WHITE, 0, '')
-    m.box(-4.2, -2.6, -1.1, 1.1, 0.95, 2.2, 'plain', WHITE, 2, 'd')
-    m.glasspane([(-4.22, -1.0, 1.4), (-4.22, 1.0, 1.4), (-4.22, 1.0, 2.1), (-4.22, -1.0, 2.1)])
-    n = 14
-    for i in range(n):
-        u, z = -3.6 + 6.2 * i / n, 0.95 + 2.6 * (i + 1) / n
-        m.box(u, u + 6.2 / n + 0.03, -0.8, 0.8, z - 0.08, z, 'metal', STEEL, 0, '')
-        if i % 3 == 0:
-            for s in (-0.85, 0.85):
-                m.bar((u, s, z), (u, s, z + 1.05), 0.05, 0.05, 'metal', WHITE)
-    m.box(2.6, 4.6, -0.9, 0.9, 3.45, 3.6, 'metal', STEEL, 0, '')
-    for s in (-0.88, 0.88):
-        m.bar((-3.6, s, 2.0), (2.6, s, 4.6), 0.08, 0.08, 'metal', WHITE)
-        m.bar((2.6, s, 4.6), (4.6, s, 4.6), 0.08, 0.08, 'metal', WHITE)
-        q = [(-3.6, s, 1.05), (2.6, s, 3.6), (2.6, s, 4.5), (-3.6, s, 1.9)]
-        m.poly(q if s > 0 else q[::-1], 'plain', WHITE, 2)
-        m.poly(q[::-1] if s > 0 else q, 'plain', WHITE, 2)
-        for a in (1.5, 3.4):
-            m.bar((a, s, 0.9), (a, s, 0.95 + 2.6 * (a + 3.6) / 6.2), 0.12, 0.12, 'metal', STEEL)
-        for u in (-3.2, 2.8):
-            m.wheel(u, s * 1.28, 0.45, 1 if s > 0 else -1)
-    m.lowbox(-4.2, 4.0, -1.0, 1.0, 0, 1.0)
-    for s in (-1, 1):
-        q = [(-3.6, s, 0.9), (2.6, s, 0.9), (2.6, s, 4.5), (-3.6, s, 1.9)]
-        m.lowq(q if s > 0 else q[::-1])
-    m.lowq([(4.6, 0.9, 3.6), (4.6, -0.9, 3.6), (2.6, -0.9, 3.6), (2.6, 0.9, 3.6)][::-1])
+def stairs(m):
+    vehicles.stairs(m)
 
 
 @model
@@ -1602,48 +1499,19 @@ def tanks(m):  # the fuel farm: three tanks in a basin
     m.bar((-20, 8.6, 0.6), (20, 8.6, 0.6), 0.35, 0.35, 'metal', STEEL)
 
 
-CARS = [hexc(c) for c in (0xe8e9e8, 0x24262a, 0x8c9196, 0xb9bdc0, 0x7c1f1f, 0x243a5c, 0xd9d6cc, 0x4a4d50, 0x5b6a58)]
-
-
-def car(m, x, n, flip, col):
-    m.at(x, -n, 0, 90 if flip else -90)
-    W = 0.88
-    prof = [(-2.2, 0.35), (-2.2, 0.82), (-1.95, 0.95), (1.05, 0.98), (2.15, 0.75), (2.2, 0.35)]
-    for a, b in zip(prof, prof[1:]):
-        m.poly([(a[0], W, a[1]), (a[0], -W, a[1]), (b[0], -W, b[1]), (b[0], W, b[1])][::-1], 'metal', col)
-    roof = [(-1.95, 0.95), (-1.35, 1.42), (0.05, 1.44), (0.95, 0.98)]
-    for i, (a, b) in enumerate(zip(roof, roof[1:])):
-        e = lambda p: W * (0.96 if p[1] < 1.1 else 0.78)
-        q = [(a[0], e(a), a[1]), (a[0], -e(a), a[1]), (b[0], -e(b), b[1]), (b[0], e(b), b[1])][::-1]
-        m.poly(q, 'metal', col) if i == 1 else m.glasspane(q)
-    for s in (-1, 1):
-        q = [(p[0], s * W, p[1]) for p in prof][::-1]
-        m.poly(q if s > 0 else q[::-1], 'metal', col)
-        q = [(-1.95, s * W * 0.96, 0.95), (0.95, s * W * 0.96, 0.97), (0.05, s * W * 0.78, 1.44), (-1.35, s * W * 0.78, 1.42)]
-        m.glasspane(q if s > 0 else q[::-1])
-        for u in (-1.35, 1.35):
-            m.wheel(u, s * (W + 0.01), 0.32, s)
-    m.at()
+@model
+def cars(m):
+    vehicles.cars(m, 11)
 
 
 @model
-def cars(m):  # eight places in a car park, six or seven of them taken
-    m.size = 128
-    m.at()
-    w = 8 * 2.6
-    m.poly([(-w / 2, 2.6, 0.04), (w / 2, 2.6, 0.04), (w / 2, -2.6, 0.04), (-w / 2, -2.6, 0.04)], 'concrete', hexc(0x4b4d50))
-    m.lowq([(-w / 2, 2.6, 0.04), (w / 2, 2.6, 0.04), (w / 2, -2.6, 0.04), (-w / 2, -2.6, 0.04)])
-    for i in range(9):
-        x = -w / 2 + 2.6 * i
-        m.box(max(-w / 2, x - 0.06), min(w / 2, x + 0.06), -2.6, 2.6, 0.04, 0.06, 'plain', WHITE, 0, 'dlrfb')
-    r = random.Random(11)
-    for i in range(8):
-        if i in (2, ):
-            continue
-        x = -w / 2 + 2.6 * (i + 0.5)
-        car(m, x, r.uniform(-0.2, 0.2), r.random() < 0.4, r.choice(CARS))
-        m.lowbox(x - 0.85, x + 0.85, -2.1, 2.1, 0.25, 0.95, 1)
-        m.lowbox(x - 0.72, x + 0.72, -1.2, 1.2, 0.95, 1.42, 1)
+def cars2(m):
+    vehicles.cars(m, 12)
+
+
+@model
+def cars3(m):
+    vehicles.cars(m, 23)
 
 
 @model
