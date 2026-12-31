@@ -12,6 +12,7 @@ After that raise `VER` in `js/blend.js` and draw the menu pictures again: `node 
 
 - **Run all four steps again after any change to the shape of a type** in `fleet.js` or `fleet2.js`, or the game shows the old shape.
 - A new type needs a line in `types_.py` and its id in `IDS` in `js/blend.js`.
+- `sheet` names thin covers that get no fillets; `nofil` lists points with no fillets near them (a thin tail tip, a sharp wing edge).
 - `details.py` can add fittings to a type. None are used yet.
 - Moving parts (flaps, tails, swing wings) keep their plain shape, so hinges work as before.
 - While a model is loading, or if it cannot be loaded, the plain shape is shown.

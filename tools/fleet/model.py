@@ -92,6 +92,7 @@ for p in P:
     elif p.edg is not None: rim = p.v[(p.edg[:, 1] < .01) | (p.edg[:, 2] < .01)]
     for M in p.M: X = M @ np.linalg.inv(p.M[0]); keep.append(rim @ X[:3, :3].T + X[:3, 3])
 from scipy.spatial import cKDTree
+if S.get('nofil'): keep.append(np.array(S['nofil'], float)) # points the type names: no fillets near them
 KT = cKDTree(np.vstack(keep+[np.array([[0, 99., 0]])]))
 def others(p):
     return [s for s in SOL if not (s.part is p and not s.twin) and not (p.h['foil'] >= 0 and s.part.h['foil'] == p.h['foil'] and not s.twin)]
