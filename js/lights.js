@@ -13,6 +13,7 @@
   // tail: height at which the white rear light sits, or 'fin' for the trailing edge of the fin; top/belly: z of the red beacons; tipS/finS/tailS: white strobes;
   // strips: glowing formation strips [z, y, length] on the body sides, fin: how far down the fin, tip: on the wing tips; dbl: strobes flash twice
   const TYPES = {
+    f16jo: { tail: 0.62, finS: true, intake: [-2.6, -0.55], white: [-1.2, 0.2], floods: [0.75, 0.9, 4.2] },
     f16: { tail: 0.62, finS: true, intake: [-2.6, -0.55], white: [-1.2, 0.2], floods: [0.75, 0.9, 4.2] },
     a320: { tail: 1.2, top: -3, belly: -1, tipS: true, tailS: true, dbl: true, logo: [2.6, 15.6], scan: [-0.3, -6.6], land: [[2.75, -2.4]] },
     beluga: { tail: 2.4, top: -8, belly: -4, tipS: true, tailS: true, dbl: true, logo: [3.6, 27.6], scan: [-0.6, -11.5], land: [[3.6, -5.4]] },

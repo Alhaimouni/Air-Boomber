@@ -7,7 +7,7 @@
 
   // ---------- the aircraft parked at each airport, on a flight line beside the take-off end of the runway
   // different ones every time the game loads. The home airport always has the An-225; elsewhere it turns up at about every second one
-  const JETS = ['f16', 'f22', 'f35', 'su27', 'su47', 'x29', 'f14', 'f117', 'su57', 'mig29', 'rafale', 'typhoon', 'j20', 'a10', 'sr71'], HEAVY = ['b2', 'b1', 'b52', 'tu160', 'beluga', 'a320', 'xb70', 'concorde', 'b747', 'a380'], lines = {};
+  const JETS = ['f16', 'f16jo', 'f22', 'f35', 'su27', 'su47', 'x29', 'f14', 'f117', 'su57', 'mig29', 'rafale', 'typhoon', 'j20', 'a10', 'sr71'], HEAVY = ['b2', 'b1', 'b52', 'tu160', 'beluga', 'a320', 'xb70', 'concorde', 'b747', 'a380'], lines = {};
   G.flightLine = function (i) {
     if (lines[i]) return lines[i]; const mix = (a) => { a = a.slice(); for (let k = a.length - 1; k > 0; k--) { const q = Math.floor(Math.random() * (k + 1)); [a[k], a[q]] = [a[q], a[k]]; } return a; };
     const jets = mix(JETS).slice(0, 5 + Math.floor(Math.random() * 2)), heavy = mix(HEAVY), ids = mix(jets), an = i === 0 || Math.random() < 0.5; let room = 330 - ids.reduce((a, id) => a + G.aircraftById(id).span + 9, 0); const big = [];

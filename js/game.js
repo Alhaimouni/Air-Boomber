@@ -195,7 +195,7 @@
   const FACTORY = { sr71: '#1c1d20', b2: '#3b3f45', b52: '#4d534f', tu160: '#e4e5e2' }, LIVERY = ['#1d4fa8', '#c22a2a', '#e07a1c', '#2c8a4a', '#6a3fa0'];
   function paintUI() {
     const s = G.AIRCRAFT[hIdx], p = paintOf(s.id), air = s.id === 'a320';
-    const noPaint = !!(s.rocket || (s.civil && !air)); // civil types other than the airliner fly in their own colours
+    const noPaint = !!(s.rocket || s.ownPaint || (s.civil && !air)); // civil types other than the airliner fly in their own colours
     $('paintBox').classList.toggle('hidden', noPaint);
     if (noPaint) return;
     const sc = air ? null : (G.PAINTS.find((q) => q.id === p.scheme) || G.PAINTS[0]), own = G.AF.SCHEMES[s.id], hex = (c) => '#' + c.toString(16).padStart(6, '0');

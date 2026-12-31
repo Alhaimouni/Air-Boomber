@@ -392,6 +392,19 @@ window.G = {};
       cam: { dist: 104, height: 21, cockpit: [-0.5, -0.1, -24.2] },
       sound: { whine: [210, 680, 0.075, 'sawtooth'], roar: [470, 0.52], rumble: [92, 0.62], ab: 0 },
       stats: 'Mach 0.69 · 50.5 t payload · 2,209 m³ hold · 2 × Trent 700'
+    },
+    {
+      // number 247 of the 1st Fighter Squadron with the falcon on its fin; modelled in Blender (js/f16jo.js)
+      id: 'f16jo', name: 'F-16AM Royal Jordanian Air Force', role: 'Multirole fighter', origin: 'Jordan', price: 250000, ownPaint: true,
+      mass: 11600, S: 27.87, span: 9.96, length: 15.03,
+      thrustDry: 65000, thrustAB: 106000, machThrust: 0.12,
+      CL0: 0.08, CLa: 4.0, alphaStall: 0.44, flapCL: 0.45, CD0: 0.0185, k: 0.115, CDw: 0.021,
+      maxG: 9, minG: -3, rollRate: 4.5, pitchRate: 1.0, yawRate: 0.35, tauRoll: 0.13, tauPitch: 0.21,
+      qRef: 5400, machLimit: 2.0, ceiling: 15240, wheelM: 1.57, wheelN: -2.36, gearH: 2.0, maxRot: 0.2, sinkLimit: 6, spool: 0.6,
+      weapons: [{ type: 'mk82', count: 12 }, { type: 'mk84', count: 4 }], flares: 30,
+      cam: { dist: 26, height: 5, cockpit: [0, 0.94, -3.15] },
+      sound: { whine: [1500, 5200, 0.07, 'sine'], roar: [1300, 0.3], rumble: [150, 0.3], ab: 0.9 },
+      stats: 'Mach 2.0 · 9 g · 1 × F100-PW-220E'
     }
   ];
   G.aircraftById = (id) => G.AIRCRAFT.find((a) => a.id === id);

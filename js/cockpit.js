@@ -8,6 +8,7 @@
   // ---------- which cockpit each type has. Displays: [tile, x, y, width, height, round?] in metres on the panel face.
   // tiles: 0 attitude, 1 engines and systems, 2 navigation, 3 stores/status
   const FIGHTER = {
+    f16jo: { side: 1, bubble: 1, hud: 1, face: 'us', scr: [[1, -0.215, -0.005, 0.185, 0.185], [2, 0.215, -0.005, 0.185, 0.185], [0, 0, -0.075, 0.15, 0.15]], icp: 1 },
     f16: { side: 1, bubble: 1, hud: 1, face: 'us', scr: [[1, -0.215, -0.005, 0.185, 0.185], [2, 0.215, -0.005, 0.185, 0.185], [0, 0, -0.075, 0.15, 0.15]], icp: 1 },
     f22: { side: 1, bubble: 1, hud: 1, face: 'us', scr: [[1, -0.22, 0.02, 0.16, 0.16], [0, 0, 0.0, 0.22, 0.22], [2, 0.22, 0.02, 0.16, 0.16]], icp: 0 },
     f35: { side: 1, bow: 1, face: 'black', scr: [[1, -0.24, 0.0, 0.16, 0.24], [0, -0.08, 0.0, 0.16, 0.24], [2, 0.08, 0.0, 0.16, 0.24], [3, 0.24, 0.0, 0.16, 0.24]], wide: 1 },
@@ -368,7 +369,7 @@
     (ud.core ? ud.core.children.slice() : []).forEach((ch) => {
       if (!ch.isMesh || ch.userData.fpHide) return;
       if (ch.userData.loft) [[zF, -1], [zA, 1]].forEach((q) => { const p = K.clip(ch, q[0] - ch.position.z, q[1]); if (!p) return; if (p.userData.unit) p.material = plain; p.castShadow = true; fp.add(p); });
-      else { const bb = new T.Box3().setFromObject(ch); if (bb.max.z < zF || bb.min.z > zA) fp.add(ch.clone()); }
+      else { const bb = new T.Box3().setFromObject(ch); if (bb.max.z < zF || bb.min.z > zA || ch.userData.fpKeep) fp.add(ch.clone()); }
     });
     fp.visible = false; model.add(fp); ud.fp = fp;
   };

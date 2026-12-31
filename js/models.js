@@ -35,7 +35,7 @@
     mt.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', 'diffuseColor.a = mix(diffuseColor.a, 0.97, pow(1.0 - saturate(dot(normalize(normal), normalize(vViewPosition))), 2.2));\n#include <opaque_fragment>'); };
     return (glassCache[id] = mt);
   }
-  const defGlass = (spec) => (['f16', 'f22', 'f35', 'su57', 'j20'].indexOf(spec.id) >= 0 ? 'gold' : 'smoke');
+  const defGlass = (spec) => (['f16', 'f16jo', 'f22', 'f35', 'su57', 'j20'].indexOf(spec.id) >= 0 ? 'gold' : 'smoke');
   function resolvePaint(spec, p) {
     if (!p || spec.rocket || spec.civil) return null;
     const sc = G.PAINTS.find((q) => q.id === p.scheme) || G.PAINTS[0];
@@ -270,7 +270,8 @@
     if (P) { const mv = [P.stick, P.stick2, P.thr, P.gearH, P.flapL, P.brkL].concat(P.levers || [], (P.arms || []).map((a) => a.up), (P.arms || []).map((a) => a.fore)).filter(Boolean); if (P.wheel) { F(P.turn, []); F(P.wheel, [P.turn]); F(P.wheel2, []); } mv.forEach((o) => F(o, [P.wheel, P.wheel2])); F(ud.cockpit, mv.concat(P.co ? [P.co.group] : [])); }
     if (ud.swing) ud.surf.filter((q) => q.kind === 'sweep').forEach((q) => F(q.pivot, ud.surf.filter((s) => s.inSwing).map((s) => s.pivot)));
     if (ud.fp) F(ud.fp, []); if (ud.core) { const mv = (ud.surf || []).filter((q) => q.kind === 'nose').map((q) => q.pivot).concat(ud.struts || []); if (ud.driver) F(ud.driver, []); mv.forEach((o) => F(o, [])); F(ud.core, [ud.driver].concat(mv)); }
-    F(m, [ud.core, ud.gear, ud.cockpit, ud.fp].concat(ud.flames || [], ud.nozzles || [], ud.stores || [], (ud.surf || []).map((q) => q.pivot)));
+    F(m, [ud.core, ud.gear, ud.cockpit, ud.fp].concat(ud.flames || [], ud.nozzles || [], ud.stores || [], ud.keep || [], (ud.surf || []).map((q) => q.pivot)));
+    (ud.keep || []).forEach((o) => F(o, [])); // bay doors that lie flush in the skin: they stay when the gear is hidden
   }
   G.buildAircraft = function (spec, opt) {
     opt = opt || {};
