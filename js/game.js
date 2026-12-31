@@ -1229,7 +1229,7 @@
   function renderWorld() {
     const cp = g.model && g.model.userData.cockpit; if (g.model && g.state === 'fly') G.Vapour.view(g.model, camera); if (!(g.spec && g.spec.rocket && G.Moon.away)) g.world.view(camera, scene.fog.density); if (g.state === 'cine' && cp) cp.visible = false;
     if (cp && cp.visible && g.view === 1) { const P = g.model.userData.cp, S = P.stick.rotation; P.light.move = S.x + S.z * 1.37 + P.thr.position.z * 3 + (P.co ? P.co.S.e * 0.4 : 0); g.cabin.update(cp, P.light, camera, eff().shadows); }
-    if (g.post && eff().post) { g.post.render(camera, cp && cp.visible && g.view === 1 ? cp : null, G.fx.shocks.map((k) => ({ p: k.p, r: k.r, k: k.k })), g.state === 'fly' && g.view !== 1 && eff().fx >= 1 ? G.haze(g.model, g.flight, g.spec, camera, dtS, renderer.getDrawingBufferSize(_v2).y) : null); return; } // hot air only at high detail
+    if (g.post && eff().post) { g.post.render(camera, cp && cp.visible && g.view === 1 ? cp : null, G.fx.shocks, g.state === 'fly' && g.view !== 1 && eff().fx >= 1 ? G.haze(g.model, g.flight, g.spec, camera, dtS, renderer.getDrawingBufferSize(_v2).y) : null); return; } // hot air only at high detail
     renderer.setRenderTarget(null); renderer.render(scene, camera);
     if (cp && cp.visible && g.view === 1) {
       renderer.autoClear = false; renderer.shadowMap.autoUpdate = false; renderer.clearDepth(); camera.layers.set(1);
@@ -1302,7 +1302,7 @@
     G.fx = new G.FX(scene);
     g.world = new G.World(scene, cityEnv);
     const shared = /intel|uhd|iris|mali|adreno|powervr/i.test(gpuName()) && !/arc\(tm\) a/i.test(gpuName()); // graphics built into the processor share its memory: two samples a pixel cost them a fifth of the frame less than four
-    const post = new G.Post(renderer, scene, bootGfx.aa ? (shared ? 2 : 4) : 0); g.post = post.ok ? post : null; g.farShadow = new G.FarShadow(renderer, scene); g.cabin = new G.CabinLight(renderer);
+    G.fx.nukes.light = shared; const post = new G.Post(renderer, scene, bootGfx.aa ? (shared ? 2 : 4) : 0); g.post = post.ok ? post : null; g.farShadow = new G.FarShadow(renderer, scene); g.cabin = new G.CabinLight(renderer);
     g.weather = new G.WX.Weather(scene, g.world);
     g.weather.onHit = () => { G.fx.flash = 1; G.fx.shake = Math.max(G.fx.shake, 0.8); G.audio.explosion(20, 0.5); msg('Lightning strike — the metal skin carried it round you', 'bad'); };
     spawnTraffic(); spawnNaval(); spawnBalloons();
@@ -1310,7 +1310,7 @@
     if (isAuto()) auto.lvl = autoStart();
     applyGfx();
     if (g.post && eff().post) renderer.setRenderTarget(g.post.rt); // shaders differ between the HDR frame and the screen
-    g.world.street = new G.Street(g.world); g.world.fittings = new G.Fittings(g.world); g.world.rocks = new G.Rocks(g.world); g.world.scars = new G.Scars(g.world); g.world.crowd = new G.Crowd(g.world); G.fx.warm(); { const b = G.buildBomb(G.WEAPONS.tsar), h = g.world._heapMesh(1), q = new T.Mesh(h.geometry, h.material); q.receiveShadow = true; b.visible = h.visible = q.visible = false; scene.add(b, q); } // these used to be made at the first city and the first big blast, which froze the picture there
+    g.world.street = new G.Street(g.world); g.world.fittings = new G.Fittings(g.world); g.world.rocks = new G.Rocks(g.world); g.world.scars = new G.Scars(g.world); g.world.crowd = new G.Crowd(g.world); G.fx.nukes.warm(renderer); { const b = G.buildBomb(G.WEAPONS.tsar), h = g.world._heapMesh(1), q = new T.Mesh(h.geometry, h.material); q.receiveShadow = true; b.visible = h.visible = q.visible = false; scene.add(b, q); } // these used to be made at the first city and the first big blast, which froze the picture there
     renderer.compile(scene, camera); renderer.setRenderTarget(null); // build every shader now, so none is compiled mid-flight (that is what causes first-look stutter)
     { // the shadow passes use small shaders of their own, one for plain and one for repeated shapes
       const b = new T.BoxGeometry(1, 1, 1), depth = (side) => new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, side });
