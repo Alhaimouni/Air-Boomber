@@ -390,7 +390,7 @@
               float band = aab(y, 3.25, 4.15, pw) * aab(bx, 0.2, bw - 0.2, pw), let2 = band * aab(y, 3.5, 3.9, pw) * aab(bx, 1.6, bw - 1.6, pw) * step(0.35, fhash(vec2(floor(bx * 2.6), bi + shopS))) * clamp(1.5 - pw * 5.0, 0.0, 1.0);
               vec3 sc = mix(stone, rm * (0.9 + hs) + 0.015, pane); sc = mix(sc, sign, band); sc = mix(sc, vec3(0.6), let2 * step(hs2, 0.85)); float shut = step(0.86, hs); sc = mix(sc, vec3(0.2, 0.2, 0.19) * (0.8 + 0.25 * step(0.5, fract(y * 6.0)) * clamp(1.0 - pw * 8.0, 0.0, 1.0)), shut * aab(bx, 0.45, bw - 0.45, pw) * aab(y, -1.0, 3.15, pw));
               float mid2 = 1.0 - smoothstep(4.25, 4.6, y); c = mix(c, sc, mid2 * (1.0 - open)); glassA = mix(glassA, pane * (1.0 - shut) * 0.75, mid2); if (nt > 0.0 && dmg < 0.1) shopGlow = nt * mid2 * (1.0 - shut) * (vec3(1.0, 0.78, 0.5) * pane * (0.25 + rm * 2.2) * step(0.3, hs2 + 0.15) + (sign * 1.6 + let2 * 0.7) * band * step(0.25, fract(hs * 5.0))); }
-            diffuseColor.rgb = c; gGlass = glassA;
+            diffuseColor.rgb = c * (0.70 + 0.30 * smoothstep(0.0, 7.0, vFuv.y)); gGlass = glassA; /* less sky reaches the foot of a wall */
             { // rooms with the lights on after dark: single windows in houses, whole stretches of floor in offices
               vec4 sk = uWx[${G.WX.S0}]; if (sk.z > 0.0) { float who = curtain || st > 2.5 ? fhash(floor(vec2(id.x / 5.0 + h3 * 0.7, id.y)) + vFacade.w * 2.3) * 0.75 + hsh * 0.25 : hsh; float grp = fhash(floor(id / vec2(7.0, 3.0)) + vFacade.w * 3.1), far2 = 1.0 - smoothstep(0.12, 0.3, max(fw.x / 7.0, fw.y / 3.0)); float lit = mix(sk.z * mix(0.45, 0.25 + 1.1 * grp * grp, far2), step(who, sk.z), lod); vec3 lamp = mix(vec3(1.0, 0.62, 0.30), curtain ? vec3(0.86, 0.94, 1.0) : vec3(1.0, 0.80, 0.55), curtain ? step(0.35, h2) : h2);
                 gWin = lamp * lit * glassA * (1.0 - span) * (1.0 - min(1.0, dmg * 1.6)) * step(uLv, 0.01) * mix(0.34 + inside * 2.6, vec3(0.62), near) * (curtain ? 0.5 : 0.95) * (0.65 + 0.7 * fhash(id.yx + 5.5)); } } gWin = mix(gWin, shopGlow, shopK > 0.2 && vWo.y < 4.4 && tl > 0.3 ? 1.0 : 0.0); gSpec = refl * (1.0 - 0.35 * span) ; gRough = mix(0.17, 0.07, lod) + crack * 0.2;
@@ -663,14 +663,21 @@
       const ot = LD.U.tOcean.value = new T.DataTexture(od, ON, ON, T.RedFormat, T.UnsignedByteType); ot.magFilter = ot.minFilter = T.LinearFilter; ot.needsUpdate = true; LD.build();
       const heightU = { value: null }, crown = { value: TR.crownTexture() };
       const NG = TR.NF, GUV = `(p * ${(1 / SIZE).toExponential(8)} + 0.5) * ${(NG / (NG + 1)).toFixed(8)} + ${(0.5 / (NG + 1)).toFixed(8)}`;
+      // Metres above (+) or below (-) the water, smooth between the points of the grid and a little ragged. Land and sea both end where this is 0,
+      // so a bank is a curve and not the corners of the triangles
+      const SHORE = `float waterline(vec2 p){ vec2 n = vec2(${(NG + 1).toFixed(1)}), q = (${GUV}) * n - 0.5, i = floor(q), f = q - i; vec2 f2 = f * f, f3 = f2 * f, w0 = (1.0 - 3.0 * f + 3.0 * f2 - f3) / 6.0, w1 = (4.0 - 6.0 * f2 + 3.0 * f3) / 6.0, w3 = f3 / 6.0, w2 = 1.0 - w0 - w1 - w3;
+        vec2 a = w0 + w1, b = w2 + w3, x0 = (i - 0.5 + w1 / a) / n, x1 = (i + 1.5 + w3 / b) / n; float h = (textureLod(tGeo, x0, 0.0).a * a.x + textureLod(tGeo, vec2(x1.x, x0.y), 0.0).a * b.x) * a.y + (textureLod(tGeo, vec2(x0.x, x1.y), 0.0).a * a.x + textureLod(tGeo, x1, 0.0).a * b.x) * b.y;
+        return (h - 0.5) * 24.0 + (texture2D(tDet, p * 0.0043).r - 0.5) * 1.5 + (texture2D(tDet, p.yx * 0.017).g - 0.5) * 0.7; }\n`;
       // far: the same ground for the other countries, whose shape comes from another set of pictures
       const makeLand = (far) => { const landMat = new T.MeshLambertMaterial(); landMat.onBeforeCompile = (sh) => {
-        Object.assign(sh.uniforms, U, G.Photo.U, LD.U, { tCover: { value: coverTex }, tLines: { value: lineTex }, tCrown: crown, tH: heightU });
+        Object.assign(sh.uniforms, U, G.Photo.U, LD.U, { tCover: { value: coverTex }, tLines: { value: lineTex }, tCrown: crown, tH: heightU, uSunV: { value: G.SUN } });
         sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + (far ? LD.FAR_PARS : TR.LAND_PARS + LD.BEND)).replace('#include <begin_vertex>', TR.LAND_VERT);
         sh.fragmentShader = sh.fragmentShader
           .replace('#include <common>', `#include <common>
             varying vec3 vTp; uniform sampler2D tOcean; uniform sampler2D tPaved; ${far ? LD.FAR + 'uniform sampler2D tFarCover;' : ''} uniform sampler2D tCover; uniform sampler2D tLines; uniform sampler2D tDet; uniform sampler2D tGeo; uniform sampler2D tCrown; uniform float uCloudT;
-            float thash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+            float thash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); } uniform vec3 uSunV;
+            #define uSunXZ uSunV.xz
+            ${G.Fields.GLSL}${far ? '' : SHORE}
             ${G.Photo.PARS}
             ${TR.CLOUDS}`)
           .replace('#include <color_fragment>', `
@@ -681,6 +688,7 @@
               vec4 cov = texture2D(tFarCover, p / ${LD.FS.toFixed(1)} + 0.5), lin = vec4(0.0); cold = cov.g; cov.g = 0.0;`
               : `if (dst < 9000.0 && texelFetch(tPaved, ivec2((p / ${SIZE.toFixed(1)} + 0.5) * vec2(textureSize(tPaved, 0))), 0).r > 0.5) discard; // hidden under a city
               vec4 geo = texture2D(tGeo, ${GUV}); if (geo.a < 0.02) discard; // deep under water
+              float wl = 99.0; if (dst < 9000.0 && abs(vTp.y - ${SEA.toFixed(1)}) < 9.0) { wl = waterline(p); if (wl < -0.3) discard; } /* a little overlap, so no gap opens between the two */
               vec2 uv = p / ${SIZE.toFixed(1)} + 0.5; vec4 cov = texture2D(tCover, uv), lin = texture2D(tLines, uv);`}
               float nearK = clamp(1.0 - dst / 9000.0, 0.0, 1.0), h = vTp.y;
               // the same small noise picture at four sizes: 5 km, 700 m, 90 m and 11 m across
@@ -697,13 +705,23 @@
               vec3 c = mix(vec3(0.092, 0.126, 0.048), vec3(0.215, 0.198, 0.098), dry); c = mix(c, vec3(0.16, 0.145, 0.085), smoothstep(450.0, 1100.0, h + dB.r * 300.0 + cold * 900.0) * 0.8);
               // farmland: a patchwork of fields, some split in two, with hedges between them and rows along them
               if (cov.g > 0.03) {
-                vec2 fp = (p + 130.0 * sin(p.yx * 0.00135 + 1.3) + 60.0 * sin(p.yx * vec2(0.0031, 0.0037))) / vec2(330.0, 250.0); vec2 fid = floor(fp), ff = fract(fp); float s1 = thash(fid + 3.1);
-                vec2 fw2 = vec2(1.0); if (s1 < 0.35) { fid.x += step(0.5, ff.x) * 0.37; ff.x = fract(ff.x * 2.0); fw2.x = 2.0; } else if (s1 < 0.7) { fid.y += step(0.5, ff.y) * 0.37; ff.y = fract(ff.y * 2.0); fw2.y = 2.0; }
-                float fh = thash(fid), fh2 = thash(fid + 17.3);
-                vec3 field = fh < 0.42 ? mix(vec3(0.088, 0.125, 0.043), vec3(0.158, 0.186, 0.076), fh2) : fh < 0.62 ? mix(vec3(0.33, 0.265, 0.110), vec3(0.42, 0.345, 0.165), fh2) : fh < 0.8 ? mix(vec3(0.165, 0.110, 0.066), vec3(0.235, 0.165, 0.100), fh2) : mix(vec3(0.17, 0.185, 0.075), vec3(0.24, 0.225, 0.10), fh2);
-                float rows = sin((fh2 > 0.5 ? p.x : p.y) * 0.55); field *= (0.80 + 0.40 * dB.r) * (0.88 + 0.24 * dC.r) * (1.0 + rows * 0.09 * clamp(1.0 - dst / 2600.0, 0.0, 1.0));
-                vec2 eg = min(ff, 1.0 - ff) / fw2 * vec2(330.0, 250.0); float e = min(eg.x, eg.y), pw = dst * 0.0012; float hedge = (1.0 - smoothstep(3.5, 5.0 + pw, e + (dC.g - 0.5) * 5.0)) * clamp(12.0 / (pw + 6.0), 0.0, 1.0) * step(0.25, thash(fid.yx + 8.0) + 0.1);
-                field = mix(field, vec3(0.040, 0.066, 0.024), hedge * 0.9); c = mix(c, field, smoothstep(0.25, 0.45, cov.g + (dB.r - 0.5) * 0.3));
+                Field f = fieldAt(p); float fh = f01(fmix(f.id + 3u)), fh2 = f01(fmix(f.id + 4u)), fh3 = f01(fmix(f.id + 5u)), pw = dst * 0.0012; vec2 rr = f.sz.x > f.sz.y ? f.r.yx : f.r; /* rr.x across the rows, which run the long way */
+                vec3 field = fh < 0.24 ? mix(vec3(0.070, 0.098, 0.036), vec3(0.112, 0.138, 0.054), fh2) : fh < 0.46 ? mix(vec3(0.262, 0.216, 0.108), vec3(0.330, 0.278, 0.155), fh2) : fh < 0.60 ? mix(vec3(0.118, 0.084, 0.056), vec3(0.186, 0.138, 0.092), fh2) : fh < 0.86 ? mix(vec3(0.098, 0.118, 0.050), vec3(0.158, 0.160, 0.076), fh2) : fh < 0.98 ? mix(vec3(0.205, 0.185, 0.098), vec3(0.265, 0.225, 0.135), fh2) : vec3(0.30, 0.27, 0.060);
+                bool grazed = fh >= 0.60 && fh < 0.86; float lie = f01(fmix(f.id + 6u));
+                /* damp hollows, thin soil, patches the drill missed: every field its own share */
+                float bl = (dB.r - 0.5) * 0.7 + (dC.r - 0.5) * 0.5 + (dA.g - 0.5) * 0.5; field *= 1.0 + bl * (0.35 + 0.75 * fh3); field = mix(field, field * vec3(1.18, 0.96, 0.80), clamp((dB.g - 0.5) * 2.2 * fh2 + 0.1, 0.0, 0.8));
+                if (!grazed) { float sw = 9.0 + 9.0 * floor(lie * 3.0), kS = clamp(1.5 - pw / sw * 3.0, 0.0, 1.0); field *= 1.0 + (step(0.5, fract(rr.x / (2.0 * sw))) - 0.5) * 0.13 * kS * step(0.35, fh3); /* strips worked up and down */
+                  float tr = abs(fract(rr.x / 24.0) - 0.5) * 24.0, kT = clamp(1.4 / (0.7 + pw), 0.0, 1.0); field = mix(field, field * 0.70 + vec3(0.02, 0.014, 0.008), (1.0 - smoothstep(0.35, 0.65 + pw, abs(tr - 1.0))) * kT * 0.8); /* wheel tracks */
+                  if (dst < 1500.0) field *= 1.0 + sin(rr.x * (fh < 0.60 && fh >= 0.46 ? 4.2 : 8.4)) * 0.13 * clamp(1.4 - (length(dFdx(f.q)) + length(dFdy(f.q))) * 3.2, 0.0, 1.0) * smoothstep(400.0, 60.0, dst); vec2 hd = min(f.r, f.sz - f.r); field *= 1.0 - 0.10 * step(min(hd.x, hd.y), 13.0) * clamp(1.5 - pw / 6.0, 0.0, 1.0); }
+                else field = mix(field, field * vec3(0.72, 0.82, 0.66), smoothstep(0.52, 0.66, dC.g * 0.6 + dB.g * 0.4) * 0.8);
+                float e = abs(f.s), lane = step(f.k, 0.16), gr = lane > 0.5 ? 0.75 : max((f.k - 0.45) / 0.55, 0.0), al = f.ax > 0.5 ? f.q.x : f.q.y, ragged = (dC.g - 0.5) * 7.0 + (dD.r - 0.5) * 4.0;
+                field = mix(field, vec3(0.105, 0.125, 0.055), (1.0 - smoothstep(1.6, 2.6 + pw, e)) * clamp(2.6 / (pw + 1.8), 0.0, 1.0) * 0.75); /* the grass strip between two crops */
+                if (lane > 0.5) field = mix(field, vec3(0.265, 0.228, 0.168) * (0.8 + 0.4 * dD.r), (1.0 - smoothstep(2.0, 2.8 + pw, e)) * clamp(2.8 / (pw + 2.0), 0.0, 1.0));
+                /* the hedge: low growth all along where the edge is grown, and crowns, each with its shade on the side away from the sun. Near by the crowns are real trees */
+                float hc = lane > 0.5 ? 5.5 : 0.0, he = abs(e - hc), far1 = smoothstep(3300.0, 4500.0, dst), cell = floor(al / 11.0), ch = thash(vec2(cell, floor(f.k * 997.0))), here = step(ch, gr * 0.85), cw = 3.0 + 3.4 * fract(ch * 57.0); vec2 cp = vec2((fract(al / 11.0) - 0.5) * 11.0, e - hc);
+                float low = (1.0 - smoothstep(1.4, 2.4 + pw, he + ragged * 0.12)) * clamp(2.4 / (pw + 1.4), 0.0, 1.0) * step(0.02, gr), crown = (1.0 - smoothstep(cw - 0.8, cw + 0.6 + pw, length(cp) + ragged * 0.25)) * here * clamp(5.0 / (pw + 3.0), 0.0, 1.0) * far1;
+                vec2 sd2 = normalize(uSunXZ + 1e-4); float away = (f.ax > 0.5 ? sd2.y : sd2.x) * sign(f.s), shd = (1.0 - smoothstep(cw, cw + 2.5 + pw, abs(e - hc - 3.5))) * step(0.0, -away) * abs(away) * here * clamp(5.0 / (pw + 3.0), 0.0, 1.0) * far1;
+                field *= 1.0 - 0.5 * shd; field = mix(field, vec3(0.044, 0.062, 0.025) * (0.75 + 0.6 * dD.g), max(low * 0.85, crown)); c = mix(c, field, smoothstep(0.25, 0.45, cov.g + (dB.r - 0.5) * 0.3));
               }
               // desert: sand and gravel plains, pale dry wadis where water once ran, wind ripples
               if (des > 0.01) {
@@ -720,7 +738,7 @@
               }
               c *= 0.72 + 0.32 * dC.r + 0.24 * mix(0.5, dD.g, nearK);
               // photographs: one tile 17 m wide for low flight and one stretched over 150 m that still shows from a few kilometres, turned against each other
-              float phN = uPh * smoothstep(2600.0, 500.0, dst), phF = uPh * smoothstep(16000.0, 5000.0, dst);
+              float phN = uPh * smoothstep(2600.0, 500.0, dst), phF = uPh * smoothstep(16000.0, 5000.0, dst), phR = uPh * smoothstep(60000.0, 25000.0, dst);
               if (phF > 0.0) { float pl = des > 0.5 ? (dB.r + (dC.g - 0.5) * 0.3 > 0.5 ? 4.0 : 3.0) : dry + (dC.g - 0.5) * 0.3 > 0.62 ? 3.0 : 2.0;
                 vec4 pf = phG(pl, R1 * p / 151.0); pf.w *= 0.35; c = phTint(c, pf, phF * 0.42); bump += pf.xy * R1 * 0.10 * phF;
                 if (phN > 0.0) { vec4 pn = phG(pl, R3 * p / 17.0); pn.w *= 0.4; c = phTint(c, pn, phN * 0.6); bump += pn.xy * R3 * 0.32 * phN; } }
@@ -738,6 +756,9 @@
               float rk = smoothstep(0.30, 0.46, slope + smoothstep(700.0, 1700.0, h) * 0.16 + (dB.r - 0.5) * 0.10); 
               if (rk > 0.0) { float band = texture2D(tDet, vec2(h * 0.0042 + dB.r * 0.10, 0.31)).r; vec3 rc = mix(mix(vec3(0.120, 0.112, 0.102), vec3(0.265, 0.245, 0.220), dC.r * 0.65 + dB.r * 0.35), mix(vec3(0.260, 0.120, 0.070), vec3(0.500, 0.300, 0.185), band), des); rc *= 0.70 + 0.6 * mix(dD.r, 0.5, phF); rc *= 0.80 + 0.40 * texture2D(tDet, vec2(h * 0.0021 + dA.g * 0.25, dot(p, vec2(0.000031, 0.000047)))).r; // beds of paler and darker stone
                 rc = mix(rc, mix(vec3(0.30, 0.285, 0.26), vec3(0.50, 0.36, 0.23), des) * (0.75 + 0.5 * dC.r), gul * 0.55);
+                if (phR > 0.0 && dst > 3500.0) { /* from far off: the same rock, much enlarged, on the plane it is turned to */
+                  vec2 fq = abs(sl.x) > abs(sl.y) ? vec2(p.y, h * 1.3) : vec2(p.x, h * 1.3), fx = abs(sl.x) > abs(sl.y) ? dPx.zy : dPx.xy, fy = abs(sl.x) > abs(sl.y) ? dPy.zy : dPy.xy; fx.y *= 1.3; fy.y *= 1.3; float kR = phR * smoothstep(3500.0, 9000.0, dst);
+                  vec4 b0 = phGd(1.0, R2 * fq / 2900.0, R2 * fx / 2900.0, R2 * fy / 2900.0), b1 = phGd(0.0, fq / 1150.0, fx / 1150.0, fy / 1150.0); b0.w *= 0.5; b1.w *= 0.5; rc = phTint(rc, b0, kR * 0.75); rc = phTint(rc, b1, kR * 0.7); bump += (b0.xy * 0.5 + b1.xy * 0.45) * vec2(0.8, 0.5) * rk * kR; }
                 if (phF > 0.0) { // rock faces are looked at from the side: the picture is laid on the plane the face is turned to, so it is not drawn out down the slope
                   vec2 an = abs(sl); float ax = smoothstep(-0.12, 0.12, an.x - an.y + (dC.g - 0.5) * 0.12), flatK = step(max(an.x, an.y), 0.70 + (dC.g - 0.5) * 0.1); vec2 side = ax > 0.5 ? vec2(p.y, h) : vec2(p.x, h), q = flatK > 0.5 ? p : side; vec2 bq = flatK > 0.5 ? vec2(1.0) : vec2(0.8, 0.5);
                   vec2 gx = flatK > 0.5 ? dPx.xz : ax > 0.5 ? dPx.zy : dPx.xy, gy = flatK > 0.5 ? dPy.xz : ax > 0.5 ? dPy.zy : dPy.xy; /* how fast the place changes from pixel to pixel, told outright: where the plane switches, the card would guess wrong and leave a line */
@@ -748,8 +769,8 @@
               // snow lies on high ground but slides off the steep faces
               float sn = smoothstep(1180.0, 1620.0, h + ${far ? '-250.0 + cold * 1900.0' : '0.0'} + (dB.r - 0.5) * 520.0 + (geo.b - 0.59) * -500.0) * (1.0 - smoothstep(0.36, 0.58, slope - gul * 0.10)) * (1.0 - des); c = mix(c, vec3(0.80, 0.84, 0.90), sn); bump *= 1.0 - sn * 0.55;
               // beaches, darker where the waves reach
-              float bh = h + (dC.r - 0.5) * 1.2, sand = smoothstep(-0.4, -1.4, bh); float ocean = ${far ? '1.0 - cold * 0.6' : `texture2D(tOcean, uv).r`}; // lakes and rivers have muddy, grown-over banks instead
-              c = mix(c, mix(vec3(0.150, 0.150, 0.085), vec3(0.50, 0.42, 0.28), max(ocean, des * 0.8)) * (0.85 + 0.3 * dD.r), sand); c *= 1.0 - mix(0.12, 0.45, ocean) * smoothstep(-4.4, -5.6, bh); c = mix(c, vec3(0.055, 0.085, 0.035) * (0.7 + 0.9 * dD.r), smoothstep(-2.2, -3.6, bh) * smoothstep(-6.4, -5.0, bh) * (1.0 - max(ocean, des * 0.8)) * 0.6);
+              float bh = ${far ? 'h' : `(wl < 90.0 ? mix(wl + ${SEA.toFixed(1)}, h, smoothstep(2.0, 6.0, wl)) : h)`} + (dC.r - 0.5) * 1.2, sand = smoothstep(-0.4, -1.4, bh); float ocean = ${far ? '1.0 - cold * 0.6' : `texture2D(tOcean, uv).r`}; // lakes and rivers have muddy, grown-over banks instead
+              /* a river bank: rough grass going over to wet mud and gravel at the water */ vec3 bank = mix(vec3(0.105, 0.120, 0.052), vec3(0.200, 0.168, 0.112), smoothstep(-3.6, -5.2, bh + (dB.g - 0.5) * 2.4 + (dC.g - 0.5) * 1.6)) * (0.62 + 0.5 * dC.r + 0.3 * dD.g); c = mix(c, mix(bank, vec3(0.50, 0.42, 0.28) * (0.85 + 0.3 * dD.r), max(ocean, des * 0.8)), sand); c *= 1.0 - mix(0.12, 0.45, ocean) * smoothstep(-4.4, -5.6, bh); c = mix(c, vec3(0.055, 0.085, 0.035) * (0.7 + 0.9 * dD.r), smoothstep(-2.2, -3.6, bh) * smoothstep(-6.4, -5.0, bh) * (1.0 - max(ocean, des * 0.8)) * 0.6);
               float road = smoothstep(0.32, 0.5, lin.r) * clamp(dst / 9000.0 - 0.2, 0.0, 1.0); c = mix(c, vec3(0.10), road * 0.8); gRd = smoothstep(0.2, 0.6, lin.r) * clamp(dst / 9000.0 - 0.2, 0.0, 1.0) * (0.25 + lin.g); // the road itself is a mesh; this only carries it into the distance
               // far off, the thinned-out mesh is too coarse to hold a river: there the water is painted from the fine map
               float wtr = smoothstep(0.53, 0.47, geo.a) * smoothstep(4500.0, 7500.0, dst); c = mix(c, mix(vec3(0.05, 0.13, 0.22), vec3(0.24, 0.36, 0.50), pow(1.0 - clamp((cameraPosition.y - h) / dst, 0.0, 1.0), 3.0)), wtr); bump *= 1.0 - wtr;
@@ -767,31 +788,32 @@
       // It is laid only where there is water, so the GPU spends nothing on sea hidden under the land.
       const seaU = this.seaU = { time: { value: 0 }, amp: { value: 1 } };
       // far: the ocean beyond the home map. It is one sheet that closes round the whole planet, so it has no edge
-      const makeSea = (far) => { const seaMat = new T.MeshStandardMaterial({ color: 0x0d3f5e, roughness: 0.12, metalness: 0.5 }); seaMat.customProgramCacheKey = () => 'sea' + (far ? 1 : 0); seaMat.onBeforeCompile = (sh) => {
+      const makeSea = (far) => { const seaMat = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.10, metalness: 0 }); seaMat.customProgramCacheKey = () => 'sea' + (far ? 1 : 0); seaMat.onBeforeCompile = (sh) => {
         Object.assign(sh.uniforms, U, LD.U, { uTime: seaU.time, uAmp: seaU.amp });
         sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;' + LD.BEND).replace('#include <begin_vertex>', `#include <begin_vertex>\nvWp = (modelMatrix * vec4(transformed, 1.0)).xyz; transformed = bend(transformed);`);
         sh.fragmentShader = sh.fragmentShader
           .replace('#include <common>', `#include <common>
-            varying vec3 vWp; uniform vec2 uAnchor; uniform sampler2D tOcean; ${far ? LD.FAR + LD.GLOBE : ''} uniform float uTime; uniform float uAmp; uniform sampler2D tDet; uniform sampler2D tGeo; uniform float uCloudT;
+            varying vec3 vWp; uniform vec2 uAnchor; uniform sampler2D tOcean; ${far ? LD.FAR + LD.GLOBE : ''} uniform float uTime; uniform float uAmp; uniform sampler2D tDet; uniform sampler2D tGeo; uniform float uCloudT; ${far ? '' : SHORE}
             ${TR.CLOUDS}`)
           .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
             vec2 p = vWp.xz; ${far ? `float depth = max(abs(p.x), abs(p.y)) < ${(LD.FH - 2000).toFixed(1)} ? ${SEA.toFixed(1)} - farGround(p).x : 74.0; if (depth < -5.5) discard;`
-            : `float shore = texture2D(tGeo, ${GUV}).a; if (shore > 0.738) discard; float depth = (0.5 - shore) * 24.0; // metres of water`}`)
+            : `float depth = -((texture2D(tGeo, ${GUV}).a - 0.5) * 24.0); if (depth < -5.7) discard; if (length(vWp - cameraPosition) < 9000.0) { depth = -waterline(p); if (depth < 0.0) discard; } /* metres of water */`}`)
           .replace('#include <color_fragment>', `#include <color_fragment>
             float sDist = length(vWp - cameraPosition), sFade = uAmp / (1.0 + sDist * 0.00016);
             vec2 q1 = p * 0.0021 + uTime * vec2(0.0031, 0.0019), q2 = p.yx * 0.0083 + uTime * vec2(-0.0068, 0.0052), q3 = mat2(0.80, 0.60, -0.60, 0.80) * p * 0.029 + uTime * vec2(0.021, -0.017);
             vec4 w1 = texture2D(tDet, q1), w2 = texture2D(tDet, q2), w3 = texture2D(tDet, q3 + w1.r * 0.6), wl = texture2D(tDet, p * 0.00017 + 0.6); if (sDist > 30000.0) wl = mix(wl, textureLod(tDet, p * 0.0000059 + 0.1, 0.0), smoothstep(30000.0, 160000.0, sDist) * 0.85);
             float ph1 = dot(p, vec2(0.0168, 0.0126)) + uTime * 0.9 + w1.r * 5.0, ph2 = dot(p, vec2(-0.0235, 0.0404)) + uTime * 1.3 + w1.g * 4.0;
-            vec2 sw = vec2(0.8, 0.6) * cos(ph1) * 0.030 + vec2(-0.5, 0.86) * cos(ph2) * 0.032 + (w1.ba - 0.5) * 0.22 + (w2.ba - 0.5) * 0.42 + (w3.ba - 0.5) * 0.55;
+            vec2 sw = vec2(0.8, 0.6) * cos(ph1) * 0.030 + vec2(-0.5, 0.86) * cos(ph2) * 0.032; sw *= clamp(1.3 - sDist / 1400.0, 0.0, 1.0) * (0.35 + 1.3 * smoothstep(0.35, 0.65, wl.r * 0.5 + w1.g * 0.5)); sw += (texture2D(tDet, p * 0.093 + w2.rg * 0.4 + uTime * vec2(0.05, 0.03)).ba - 0.5) * 0.5 * clamp(1.0 - sDist / 700.0, 0.0, 1.0) + (w1.ba - 0.5) * 0.22 + (w2.ba - 0.5) * 0.42 + (w3.ba - 0.5) * 0.55;
             depth = max(depth, 0.0); float open = ${far ? '1.0' : `texture2D(tOcean, p / ${SIZE.toFixed(1)} + 0.5).r`}; vec4 gl = vec4(0.0);
-            diffuseColor.rgb *= 0.72 + 0.56 * wl.r; diffuseColor.rgb = mix(mix(vec3(0.075, 0.16, 0.15), vec3(0.10, 0.30, 0.29), open), diffuseColor.rgb, smoothstep(0.0, ${far ? '26.0' : '9.0'}, depth));
+            vec3 deepC = mix(vec3(0.034, 0.047, 0.034), mix(vec3(0.006, 0.030, 0.050), vec3(0.010, 0.044, 0.058), wl.r), open), shalC = mix(vec3(0.080, 0.082, 0.050), vec3(0.075, 0.180, 0.165), open); /* rivers carry silt, the open sea is clear */
+            diffuseColor.rgb = mix(shalC, deepC, 1.0 - exp(-max(depth, 0.0) * ${far ? '0.09' : 'mix(0.55, 0.22, open)'}));
             sFade *= mix(0.45, 1.0, open); // lakes and rivers lie calmer than the sea
-            float cap = open * smoothstep(0.68, 0.84, w1.r * 0.45 + w2.g * 0.35 + (sin(ph1) * 0.5 + 0.5) * 0.28 + (wl.g - 0.5) * 0.3) * smoothstep(0.44, 0.62, w3.g * 0.45 + w2.r * 0.35 + w1.g * 0.2) * clamp(1.3 - sDist * 0.00022, 0.0, 1.0) * uAmp;
+            float cap = open * smoothstep(0.74, 0.92, w1.r * 0.45 + w2.g * 0.35 + (sin(ph1) * 0.5 + 0.5) * 0.28 + (wl.g - 0.5) * 0.3) * smoothstep(0.44, 0.62, w3.g * 0.45 + w2.r * 0.35 + w1.g * 0.2) * clamp(1.3 - sDist * 0.00022, 0.0, 1.0) * uAmp;
             float surf = (1.0 - smoothstep(0.5, 2.6, depth + (w2.r - 0.5) * 2.2 + sin(uTime * 0.55 + w1.r * 12.0) * 0.5)) * (0.45 + 0.55 * w3.g) * open;
-            cap = clamp(max(cap * 0.8, surf * 0.8), 0.0, 0.85); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.86, 0.88), cap);
+            cap = clamp(max(cap * 0.55, surf * 0.75), 0.0, 0.8); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.86, 0.88), cap);
             ${far ? 'float beyond = smoothstep(620000.0, 780000.0, length(p)); if (beyond > 0.0) { gl = globeAt(p + (texture2D(tDet, p * 0.0000019).rg - 0.5) * 2.4e5 + (texture2D(tDet, p.yx * 0.000011).rg - 0.5) * 5.0e4, sDist); gl.a *= beyond; diffuseColor.rgb = mix(diffuseColor.rgb, gl.rgb, gl.a); }' : ''} // land and cloud on the rest of the planet`)
           .replace('#include <normal_fragment_maps>', 'vec2 hq = p - uAnchor; float hl = length(hq), ha = hl > 40000.0 ? hl / 6371000.0 : 0.0; normal = normalize((viewMatrix * vec4(normalize(vec3(-sw.x * sFade * 1.7 * (1.0 - gl.a), cos(ha), -sw.y * sFade * 1.7 * (1.0 - gl.a)) + vec3(hq.x, 0.0, hq.y) * (sin(ha) / max(hl, 1.0))), 0.0)).xyz);')
-          .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor + 0.16 * clamp(sDist / 20000.0, 0.0, 1.0), 0.7, cap); roughnessFactor = mix(roughnessFactor, 1.0, gl.a);')
+          .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor + 0.13 * clamp(sDist / 400.0, 0.0, 1.0) + 0.12 * clamp(sDist / 9000.0, 0.0, 1.0), 0.7, cap); roughnessFactor = mix(roughnessFactor, 1.0, gl.a);')
           .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= (1.0 - cap) * (1.0 - gl.a);')
           .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n{ float cs = cloudShade(vWp.xz); reflectedLight.directDiffuse *= cs; reflectedLight.directSpecular *= cs * cs; }');
       }; return seaMat; };
@@ -1336,6 +1358,7 @@
     }
 
     // ground kept clear of trees and farms: airports, the space center, roads and their verges
+    _open(x, z) { const h = this.rawHeight(x, z); return h > -0.6 && !this._keepOff(x, z) && this.surfaceAt(x, z) === 'grass' && !(this.scars && this.scars.bare(x, z)); }
     _keepOff(x, z) {
       if (this.airdef.holds(x, z, 6)) return true;
       if (this.roadDist[Math.round((z + HALF) / CELL) * (N + 1) + Math.round((x + HALF) / CELL)] < 75) return true;
@@ -1349,6 +1372,11 @@
       const plant = (x, z, rnd) => {
         const jx = x + (rnd() - 0.5) * 150, jz = z + (rnd() - 0.5) * 150, LD = G.Lands, home = Math.abs(jx) < HALF && Math.abs(jz) < HALF && Math.abs(x) < HALF && Math.abs(z) < HALF, S = home ? SIZE : LD.FS, cv = home ? this.cover : LD.cover, i = (jx / S + 0.5) * CS | 0, j = (jz / S + 0.5) * CS | 0; if (i < 0 || j < 0 || i >= CS || j >= CS) return null;
         const k = (j * CS + i) * 4, fo = cv[k] / 255, cold = home ? 0 : cv[k + 1] / 255, fa = home ? cv[k + 1] / 255 : 0, des = cv[k + 2] / 255, t = rnd();
+        if (fo <= 0.35 && fa > 0.4 && des < 0.5) { // farmland: trees stand in the hedges, hardly any out in the crops
+          const f = G.Fields.at(x, z), gr = G.Fields.grown(f.k), e = Math.abs(f.s); if (e > 24 || t > 0.12 + gr * 1.05) { if (t > 0.012 || e < 30) return null; return this._open(x, z) ? [9 + rnd() * 6, 5 + (rnd() < 0.5 ? 2 : 0)] : null; }
+          const off = Math.sign(f.s || 1) * (f.k < 0.16 ? 5.5 : 0) - f.s + (rnd() - 0.5) * 1.6, X = x + (f.ax ? 0 : off), Z = z + (f.ax ? off : 0); if (!this._open(X, Z)) return null;
+          return rnd() < 0.42 ? [8 + rnd() * 5, 1 + (rnd() < 0.5 ? 2 : 0), X, Z] : [9 + rnd() * rnd() * 11, 5 + (rnd() < 0.5 ? 2 : 0), X, Z];
+        }
         if (des > 0.6 || t > (fo > 0.35 ? 0.35 + fo : 0.045 + 0.02 * fa) * (1 - des)) return null;
         const h = this.rawHeight(x, z); if (h < -0.6 || h > 1350 - cold * 1500 || (home && this._keepOff(x, z)) || this.surfaceAt(x, z) !== 'grass' || (this.scars && this.scars.bare(x, z))) return null;
         const con = h > 420 - cold * 900 || vnoise(x / 6000 + 2, z / 6000) > 0.56 ? 0 : 1, wood = fo > 0.35, size = wood ? 27 + rnd() * 12 : 11 + rnd() * 8;
@@ -1363,17 +1391,23 @@
       };
       const d = new T.Object3D(), c = new T.Color();
       // farmsteads scattered through the fields
-      const barn = merge([[new T.BoxGeometry(1, 1, 1), 0, 2.5, 0, 9, 5, 15], [new T.ConeGeometry(1, 1, 4, 1), 0, 6.6, 0, 7.6, 3.2, 12.6], [new T.BoxGeometry(1, 1, 1), 9, 2, 3, 6, 4, 7], [new T.CylinderGeometry(1, 1, 1, 8), -8, 5, -4, 2.2, 10, 2.2]]);
+      const prism = new T.CylinderGeometry(1, 1, 1, 3, 1); prism.rotateX(Math.PI / 2); prism.rotateZ(Math.PI); prism.computeBoundingBox(); { const b = prism.boundingBox; prism.translate(0, -b.min.y, 0); prism.scale(1 / (b.max.x - b.min.x), 1 / (b.max.y - b.min.y), 1); }
+      const flat = (g) => { g = g.index ? g.toNonIndexed() : g; g.computeVertexNormals(); return g; }, box = new T.BoxGeometry(1, 1, 1), yard = new T.CircleGeometry(1, 11); yard.rotateX(-Math.PI / 2);
+      { const a = yard.attributes.position; for (let i = 1; i < a.count - 1; i++) { const k = 0.8 + 0.2 * Math.sin(i * 2.4); a.setX(i, a.getX(i) * k); a.setZ(i, a.getZ(i) * k); } a.setX(a.count - 1, a.getX(1)); a.setZ(a.count - 1, a.getZ(1)); }
+      const parts = [[box, 0, 2.5, 0, 9, 5, 15, 0xffffff], [flat(prism), 0, 4.95, 0, 10, 3.6, 15.8, 0x77706a], [box, 9, 2, 3, 6, 4, 9, 0xd8d4cc], [flat(prism), 9, 3.95, 3, 7, 1.8, 9.6, 0x8a8580], [new T.CylinderGeometry(1, 1, 1, 10), -8, 5, -4, 2.2, 10, 2.2, 0xd9dcdc], [new T.SphereGeometry(1, 10, 4, 0, 6.2832, 0, 1.5708), -8, 10, -4, 2.2, 1.6, 2.2, 0xb4b8ba],
+        [box, 0, 1.9, 7.5, 4, 3.8, 0.24, 0x3a302a], [box, 0, 1.9, -7.5, 4, 3.8, 0.24, 0x3a302a], [box, 9, 1.5, 7.5, 3, 3, 0.24, 0x3a302a], [yard, 1, 0.22, 2, 22, 1, 19, 0x7c715f]], tint = (list) => { const g = merge(list), cl = [], c = new T.Color(); list.forEach((p) => { c.set(p[7]); const q = p[0], n = q.index ? q.index.count : q.attributes.position.count; for (let i = 0; i < n; i++) cl.push(c.r, c.g, c.b); }); g.setAttribute('color', new T.Float32BufferAttribute(cl, 3)); return g; };
+      const barn = tint(parts.filter((p) => p[7] === 0xffffff || p[7] === 0xd8d4cc)), rest = tint(parts.filter((p) => p[7] !== 0xffffff && p[7] !== 0xd8d4cc)); // walls take each farm's colour, roofs, silo and yard do not
       const farms = [];
-      for (let i = 0; i < 9000 && farms.length < 1400; i++) {
-        const x = r.range(-70000, 6500), z = r.range(-60000, 20000);
+      for (let i = 0; i < 16000 && farms.length < 1400; i++) {
+        let x = r.range(-70000, 6500), z = r.range(-60000, 20000); const f = G.Fields.at(x, z), off = Math.sign(f.s || 1) * 20 - f.s; if (Math.abs(off) > 190) continue; if (f.ax) z += off; else x += off; const ry = f.ax ? 0 : Math.PI / 2;
         if (farmF(x, z, forestF(x, z)) < 0.6 || this.surfaceAt(x, z) !== 'grass' || this.rawHeight(x, z) < -0.2 || this._keepOff(x, z)) continue;
+        { const h = this.rawHeight(x, z); if ([[20, 0], [-20, 0], [0, 20], [0, -20]].some((q) => Math.abs(this.rawHeight(x + q[0], z + q[1]) - h) > 0.35)) continue; }
         if (AIRPORTS.some((a) => Math.abs(x - a.x) < 800 && Math.abs(z - a.z) < 3600)) continue;
-        farms.push([x, z]); if (farms.length % 3) this.lamps.push([x + 6, this.rawHeight(x, z) + 4, z + 6, 1, 0.72, 0.4, 0.7, 0]);
+        farms.push([x, z, ry]); if (farms.length % 3) this.lamps.push([x + 6, this.rawHeight(x, z) + 4, z + 6, 1, 0.72, 0.4, 0.7, 0]);
       }
-      const fim = new T.InstancedMesh(barn, new T.MeshLambertMaterial(), farms.length), cols = [0x8a3a2c, 0xd8d2c0, 0x6e5a48, 0xa8a49a, 0x7a3428];
-      farms.forEach((p, i) => { d.position.set(p[0], this.rawHeight(p[0], p[1]), p[1]); d.scale.setScalar(r.range(0.9, 1.5)); d.rotation.y = r() * 6.28; d.updateMatrix(); fim.setMatrixAt(i, d.matrix); fim.setColorAt(i, c.set(cols[i % cols.length])); });
-      fim.frustumCulled = false; this.scene.add(fim);
+      const fmat = new T.MeshLambertMaterial({ vertexColors: true }), rim = new T.InstancedMesh(rest, fmat, farms.length), fim = new T.InstancedMesh(barn, fmat, farms.length), cols = [0x8a3a2c, 0xd8d2c0, 0x6e5a48, 0xa8a49a, 0x7a3428];
+      farms.forEach((p, i) => { d.position.set(p[0], this.rawHeight(p[0], p[1]), p[1]); d.scale.setScalar(r.range(0.9, 1.5)); d.rotation.y = p[2] + (r() < 0.5 ? 0 : Math.PI) + r.range(-0.06, 0.06); d.updateMatrix(); fim.setMatrixAt(i, d.matrix); rim.setMatrixAt(i, d.matrix); fim.setColorAt(i, c.set(cols[i % cols.length])); });
+      fim.frustumCulled = false; rim.frustumCulled = false; fim.receiveShadow = rim.receiveShadow = true; this.scene.add(fim, rim);
     }
 
     // ---------- scenery that fills the open country: villages and pylons along the highways, sprawl round the cities,
@@ -1402,16 +1436,24 @@
         if (flat && (Math.abs(self.rawHeight(x + 30, z) - h) > flat || Math.abs(self.rawHeight(x, z + 30) - h) > flat)) return -1;
         return h;
       };
+      // out in the fields a house stands by the nearest lane or hedge, square to it, never in the middle of the crop
+      const byLane = (x, z) => { if (farmF(x, z, forestF(x, z)) < 0.4) return null; const f = G.Fields.at(x, z), off = Math.sign(f.s || 1) * 17 - f.s, X = x + (f.ax ? 0 : off), Z = z + (f.ax ? off : 0); return Math.abs(off) > 190 ? null : [X, Z, f.ax ? 0 : Math.PI / 2]; };
       const B = new T.BoxGeometry(1, 1, 1), CY = new T.CylinderGeometry(1, 1, 1, 8), CN4 = new T.ConeGeometry(1, 1, 4, 1), CN = new T.ConeGeometry(1, 1, 8, 1), ICO = new T.IcosahedronGeometry(1, 0), SPH = new T.SphereGeometry(1, 8, 6);
       const HC = new T.CylinderGeometry(1, 1, 1, 10, 1, false, Math.PI / 2, Math.PI); HC.rotateX(Math.PI / 2);
       const TAP = new T.CylinderGeometry(0.68, 1, 1, 7), TRK = new T.CylinderGeometry(1, 1, 1, 5, 1, true); // trunks: five open sides
       const DISC = new T.CircleGeometry(1, 48); DISC.rotateX(-Math.PI / 2); const SEC_A = new T.CircleGeometry(1, 20, 0, Math.PI * 0.8); SEC_A.rotateX(-Math.PI / 2); const SEC_B = new T.CircleGeometry(1, 28, Math.PI * 0.8, Math.PI * 1.2); SEC_B.rotateX(-Math.PI / 2);
       const FY = 0.35; // every flat piece lies at one height: they never overlap, so nothing can flicker
       const PLN = new T.PlaneGeometry(1, 1); PLN.rotateX(-Math.PI / 2);
+      // a pitched roof one metre wide, high and long, and a pane in a wall: enough to read as a house from the air and from a field away
+      const PRG = new T.BufferGeometry(); PRG.setAttribute('position', new T.Float32BufferAttribute([-0.5, 0, 0.5, 0.5, 0, 0.5, 0, 1, 0.5, 0.5, 0, -0.5, -0.5, 0, -0.5, 0, 1, -0.5, 0.5, 0, 0.5, 0.5, 0, -0.5, 0, 1, -0.5, 0.5, 0, 0.5, 0, 1, -0.5, 0, 1, 0.5, -0.5, 0, -0.5, -0.5, 0, 0.5, 0, 1, 0.5, -0.5, 0, -0.5, 0, 1, 0.5, 0, 1, -0.5], 3)); PRG.computeVertexNormals();
+      const PANE = new T.PlaneGeometry(1, 1), pane = (L, x, y, z, w, h, ry, hex, rim) => { const nx = Math.sin(ry), nz = Math.cos(ry); if (rim) L.push([PANE, x + nx * 0.04, y, z + nz * 0.04, w + 0.3, h + 0.3, 1, 0xf4f0e6, ry]); L.push([PANE, x + nx * 0.08, y, z + nz * 0.08, w, h, 1, hex, ry]); };
+      const farmhouse = () => { const L = [[B, 0, 2.5, 0, 8.4, 5, 12, 0xffffff], [PRG, 0, 4.9, 0, 8.4, 3.3, 12, 0xffffff], [PRG, 0, 4.78, 0, 9.4, 3.72, 11.9, 0x6e4236], [B, 1.6, 7.7, 3.4, 0.9, 2.6, 0.9, 0x6e3b30], [B, 6.1, 1.4, -2, 4, 2.8, 6, 0xd8d2c4], [PRG, 6.1, 2.75, -2, 5, 1.7, 6.6, 0x5e4a40], [B, 0, 0.2, 0, 8.7, 0.7, 12.3, 0x8c867c]];
+        [-4, 0, 4].forEach((z) => { pane(L, -4.2, 3.9, z, 1.1, 1.3, -Math.PI / 2, 0x28323a, 1); if (z) pane(L, -4.2, 1.5, z, 1.1, 1.4, -Math.PI / 2, 0x28323a, 1); if (z > 0) pane(L, 4.2, 1.6, z, 1.1, 1.4, Math.PI / 2, 0x28323a, 1); pane(L, 4.2, 3.9, z, 1.1, 1.3, Math.PI / 2, 0x28323a, 1); });
+        pane(L, -4.2, 1.15, 0, 1.2, 2.1, -Math.PI / 2, 0x4a3426); [-2, 2].forEach((x) => { pane(L, x, 3.8, 6, 1.1, 1.3, 0, 0x28323a, 1); pane(L, x, 1.5, 6, 1.1, 1.4, 0, 0x28323a, 1); pane(L, x, 3.8, -6, 1.1, 1.3, Math.PI, 0x28323a, 1); }); pane(L, 8.1, 1.3, -2, 3.4, 2.2, Math.PI / 2, 0x5a4a3c); return L; };
       const geos = {
         flatHouse: merge([[B, 0, 3, 0, 11, 6, 9, 0xffffff], [B, 0, 6.4, -4.3, 11, 0.8, 0.4, 0xffffff], [B, 0, 6.4, 4.3, 11, 0.8, 0.4, 0xffffff], [B, 2.5, 7.2, -1, 3, 2.4, 3.4, 0xf2ecdc], [CY, -3, 7, 2, 0.8, 1.6, 0.8, 0xe8e8e4], [B, 0, 1.6, 4.6, 2, 3.2, 0.2, 0x4a3a2c], [B, 7.5, 1.5, 1, 4, 3, 5, 0xeee6d2]]),
         flatHouse2: merge([[B, 0, 4.8, 0, 12, 9.6, 12, 0xffffff], [B, 0, 10, 0, 12.4, 0.8, 12.4, 0xe2d8c2], [B, -3, 10.9, -3, 3.2, 2.5, 3.6, 0xf2ecdc], [CY, 3, 11.2, 3, 0.85, 1.6, 0.85, 0xe8e8e4], [CY, 1, 11.2, 3, 0.85, 1.6, 0.85, 0x2c2c2c], [B, 0, 5, 6.5, 6, 1, 1.2, 0xd8ceb8]]),
-        gableHouse: merge([[B, 0, 2.6, 0, 9, 5.2, 12, 0xffffff], [CN4, 0, 6.9, 0, 7.4, 3.4, 9.8, 0x7a4c40, Math.PI / 4], [B, 3, 7, 3, 0.9, 3, 0.9, 0x6e3b30], [B, 7, 1.6, -2, 5, 3.2, 6, 0xd8d2c4]]),
+        gableHouse: merge(farmhouse()),
         minaret: merge([[B, 0, 3.5, 0, 9, 7, 9, 0xf2ecdc], [SPH, 0, 7, 0, 3.2, 3, 3.2, 0x4f8f6a], [B, 6.5, 3, -3, 3, 6, 3, 0xf2ecdc], [CY, 6.5, 14, -3, 1.1, 16, 1.1, 0xf2ecdc], [CY, 6.5, 19, -3, 1.9, 0.7, 1.9, 0xe6dcc6], [CN, 6.5, 24.5, -3, 1.3, 5, 1.3, 0x4f8f6a]]),
         steeple: merge([[B, 0, 4, 0, 9, 8, 16, 0xd8d2c4], [CN4, 0, 10.5, 0, 7.5, 5, 12.5, 0x5c3a32, Math.PI / 4], [B, 0, 9, -10, 5, 18, 5, 0xd8d2c4], [CN4, 0, 23, -10, 4, 10, 4, 0x3c4a44, Math.PI / 4]]),
         waterTower: merge([[CY, 0, 9, 0, 0.9, 18, 0.9, 0xb8b8b4], [CY, 0, 20, 0, 4.2, 5, 4.2, 0xe8e8e4], [CN, 0, 23.6, 0, 4.4, 2.2, 4.4, 0xcfcfc8]]),
@@ -1460,9 +1502,9 @@
       CITIES.forEach((c) => {
         const n = c.town ? 220 : 800, des = desertF(c.x, c.z) > 0.5;
         for (let i = 0; i < n; i++) {
-          const p = G.cityEdge(c, r() * 6.283, 150 + r() * r() * 2600), h = ok(p[0], p[1], 2.5); if (h < 0) continue;
+          let p = G.cityEdge(c, r() * 6.283, 150 + r() * r() * 2600); const l = des ? null : byLane(p[0], p[1]); if (l) p = l; const h = ok(p[0], p[1], 2.5); if (h < 0) continue;
           const k = des ? (r.chance(0.4) ? 'flatHouse2' : 'flatHouse') : 'gableHouse', s = r.range(0.9, 1.3);
-          put(k, p[0], h, p[1], s, s, s, Math.round(r() * 4) * 1.5708 + r.range(-0.15, 0.15), des ? r.pick(CREAM) : r.pick(TEMP));
+          put(k, p[0], h, p[1], s, s, s, (l ? l[2] : 0) + Math.round(r() * 4) * 1.5708 + r.range(-0.12, 0.12), des ? r.pick(CREAM) : r.pick(TEMP));
         }
       });
       // hamlets away from the roads
@@ -1555,7 +1597,7 @@
         buckets.forEach((items) => {
           const im = new T.InstancedMesh(geos[key], flatKeys[key] ? flatMat : mat, items.length); let sx = 0, sz = 0;
           items.forEach((it, i) => { d.position.set(it[0], it[1], it[2]); d.scale.set(it[3], it[4], it[5]); d.rotation.set(0, it[6], 0); d.updateMatrix(); im.setMatrixAt(i, d.matrix); im.setColorAt(i, col.set(it[7])); sx += it[0]; sz += it[2]; });
-          im.computeBoundingSphere(); im.matrixAutoUpdate = false; if (!flatKeys[key]) im.castShadow = false; im.receiveShadow = !!flatKeys[key];
+          im.computeBoundingSphere(); im.matrixAutoUpdate = false; if (!flatKeys[key]) im.castShadow = /House$/.test(key); im.receiveShadow = !!flatKeys[key] || im.castShadow;
           this.scene.add(im); this.treeChunks.push({ im, x: sx / items.length, z: sz / items.length, far, pad: CH * 0.75 });
         });
       });
