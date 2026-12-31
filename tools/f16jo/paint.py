@@ -133,7 +133,7 @@ def word(box, s, col, fill=.98, narrow=.62):
 def put(name, px, size, at_, where, side='b', **k): DEC[name] = dict(px=px, size=size, at=at_, on=where, side=side, **k)
 word((8, 8, 1400, 100), 'ROYAL JORDANIAN AIR FORCE', WHT); put('title', [8, 8, 1400, 100], [2.20, .125], [5.35, .875], 'body')
 word((8, 120, 760, 64), '1ST FIGHTER SQUADRON', WHT); put('squadron', [8, 120, 760, 64], [1.25, .095], [5.35, .745], 'body')
-word((1430, 8, 260, 140), '247', LGT); put('number', [1430, 8, 260, 140], [.40, .19], [-4.72, .10], 'body')
+word((1430, 8, 260, 140), '247', LGT); put('number', [1430, 8, 260, 140], [.40, .19], [-4.72, .055], 'body')
 
 # rescue arrow
 x, y = 800*K, 124*K; D.polygon([(x, y+27*K), (x+50*K, y), (x+50*K, y+12*K), (x+330*K, y+12*K), (x+330*K, y+44*K), (x+50*K, y+44*K), (x+50*K, y+56*K)], fill=(214, 178, 52, 255)); word((860, 139, 250, 26), 'RESCUE', BLK); put('rescue', [798, 122, 336, 60], [.52, .10], [-3.85, .36], 'body')

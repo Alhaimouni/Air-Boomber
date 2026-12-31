@@ -402,7 +402,7 @@ window.G = {};
       maxG: 9, minG: -3, rollRate: 4.5, pitchRate: 1.0, yawRate: 0.35, tauRoll: 0.13, tauPitch: 0.21,
       qRef: 5400, machLimit: 2.0, ceiling: 15240, wheelM: 1.57, wheelN: -2.36, gearH: 2.0, maxRot: 0.2, sinkLimit: 6, spool: 0.6,
       weapons: [{ type: 'mk82', count: 12 }, { type: 'mk84', count: 4 }], flares: 30,
-      cam: { dist: 26, height: 5, cockpit: [0, 0.97, -3.15] },
+      cam: { dist: 26, height: 5, cockpit: [0, 0.94, -3.15] },
       sound: { whine: [1500, 5200, 0.07, 'sine'], roar: [1300, 0.3], rumble: [150, 0.3], ab: 0.9 },
       stats: 'Mach 2.0 · 9 g · 1 × F100-PW-220E'
     }
