@@ -221,11 +221,14 @@
     // cumulus: flat-based heaps of puffs, lit by the sun
     _clouds(tex) {
       const r = G.rng(77), D = [];
-      for (let i = 0; i < 230; i++) {
-        const cx = r.range(-75000, 50000), cz = r.range(-75000, 45000), cy = r.range(1900, 4200), n = r.int(9, 18), sp = r.range(420, 1150), el = r.range(0.5, 1);
+      // fair weather clouds: many scraps, some full heaps, a few big ones. All stand on one flat, shaded base, where the air gets damp enough
+      for (let i = 0; i < 190; i++) {
+        const cx = r.range(-75000, 50000), cz = r.range(-75000, 45000), cy = 2150 + r.range(-160, 160) + (r() < 0.2 ? 1300 : 0), c = r(), big = c < 0.5 ? 0 : c < 0.88 ? 1 : 2, sp = [r.range(260, 560), r.range(750, 1350), r.range(1700, 2600)][big], n = [r.int(4, 8), r.int(13, 20), r.int(34, 46)][big], el = r.range(0.45, 0.9), turn = r() * 3.1416, ct = Math.cos(turn), st = Math.sin(turn), top = [0.35, 0.75, 0.8][big] * r.range(0.7, 1.15);
+        const T0 = []; for (let k = 0; k < 1 + big * 2; k++) T0.push([r.range(-0.55, 0.55) * Math.min(big, 1), r.range(-0.45, 0.45) * Math.min(big, 1), r.range(0.55, 1)]); // towers
         for (let k = 0; k < n; k++) {
-          const a = r() * 6.283, q = Math.sqrt(r()), hgt = r() * (1 - q * q), sz = r.range(420, 820) * (1.15 - 0.5 * q) * (0.6 + sp / 1800), sh = 0.86 + hgt * 0.14;
-          D.push([cx + Math.cos(a) * q * sp, cy + hgt * sp * 0.62 + sz * 0.16, cz + Math.sin(a) * q * sp * el, sz, sh, sh, sh, 0.62 + 0.3 * (1 - q), r() * 6.283, r() * 0.999, 0, 0.12 + 0.3 * q]);
+          const t = T0[k % T0.length], a = r() * 6.283, q = Math.sqrt(r()), low = k % 3 === 0, X = low ? Math.cos(a) * q : t[0] + Math.cos(a) * q * 0.42, Z = low ? Math.sin(a) * q : t[1] + Math.sin(a) * q * 0.42, y = low ? 0 : r() * (1 - 0.6 * q) * t[2];
+          const sz = sp * r.range(0.42, 0.72) * (low ? 0.95 - 0.35 * q : 1 - 0.35 * y) * (big === 0 ? 1.3 : 1), x0 = X * sp, z0 = Z * sp * el, sh = 0.80 + Math.min(1, y * 1.5) * 0.2;
+          D.push([cx + x0 * ct - z0 * st, cy + sz * 0.30 + y * top * sp, cz + x0 * st + z0 * ct, sz, sh, sh, sh * (1.03 - 0.03 * y), (big ? 0.72 : 0.5) + 0.22 * (1 - q), low ? 0 : r() * 6.283, r() * 0.999, 0, 0.12 + 0.3 * q]);
         }
       }
       this.cl0 = D; this.cl = D.slice(); const g = quadGeo(D.length + G.WX.MAX * G.WX.PUFFS); this.cloudMat = G.spriteMat(tex, 1); const m = this.cloudMesh = new T.Mesh(g, this.cloudMat); g.instanceCount = D.length; m.frustumCulled = false; m.renderOrder = 4; this.scene.add(m); this.clT = 0; this._sortClouds(new T.Vector3());
