@@ -1297,7 +1297,7 @@
     G.fx = new G.FX(scene);
     g.world = new G.World(scene, cityEnv);
     const shared = /intel|uhd|iris|mali|adreno|powervr/i.test(gpuName()) && !/arc\(tm\) a/i.test(gpuName()); // graphics built into the processor share its memory: two samples a pixel cost them a fifth of the frame less than four
-    const post = new G.Post(renderer, scene, bootGfx.aa ? (shared ? 2 : 4) : 0); g.post = post.ok ? post : null; g.farShadow = new G.FarShadow(renderer, scene); g.cabin = new G.CabinLight(renderer);
+    G.fx.nukes.light = shared; const post = new G.Post(renderer, scene, bootGfx.aa ? (shared ? 2 : 4) : 0); g.post = post.ok ? post : null; g.farShadow = new G.FarShadow(renderer, scene); g.cabin = new G.CabinLight(renderer);
     g.weather = new G.WX.Weather(scene, g.world);
     g.weather.onHit = () => { G.fx.flash = 1; G.fx.shake = Math.max(G.fx.shake, 0.8); G.audio.explosion(20, 0.5); msg('Lightning strike — the metal skin carried it round you', 'bad'); };
     spawnTraffic(); spawnNaval(); spawnBalloons();

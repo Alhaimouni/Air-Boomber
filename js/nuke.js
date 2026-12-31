@@ -195,13 +195,13 @@
     draw(cam) {
       this.over.visible = false; const L = this.list; if (!L.length) return 0; const R = G.game.renderer, m = this.rays, e = cam.matrixWorld.elements, ty = Math.tan(cam.fov * 0.0087266) / (cam.zoom || 1), tx = ty * cam.aspect;
       m.vx.value.set(e[0], e[1], e[2]).multiplyScalar(tx); m.vy.value.set(e[4], e[5], e[6]).multiplyScalar(ty); m.vz.value.set(-e[8], -e[9], -e[10]); L.forEach((n) => { n.d = Math.hypot(n.x - cam.position.x, n.z - cam.position.z); });
-      const S = R.getDrawingBufferSize(Nukes.sz || (Nukes.sz = new T.Vector2())), Q = this.fx.quality || 1, h = Math.round(Math.min(S.y / (Q < 0.7 ? 3 : 2), Q < 0.7 ? 300 : 540)), w = Math.round(h * S.x / S.y); if (this.rt.width !== w || this.rt.height !== h) this.rt.setSize(w, h);
+      const S = R.getDrawingBufferSize(Nukes.sz || (Nukes.sz = new T.Vector2())), low = this.light || (this.fx.quality || 1) < 0.7, h = Math.round(low ? clamp(S.y / 3, 260, 330) : clamp(S.y / 2, 300, 540)) /* light: graphics built into the processor */, w = Math.round(h * S.x / S.y); if (this.rt.width !== w || this.rt.height !== h) this.rt.setSize(w, h);
       const rt = R.getRenderTarget(), ac = R.autoClear, au = R.shadowMap.autoUpdate, ca = R.getClearAlpha(), U = this.mat.uniforms; R.getClearColor(this.cc || (this.cc = new T.Color())); let any = false;
       L.slice().sort((a, b) => b.d - a.d).forEach((n) => {
         const s = this.shape(n), r = U.rect.value.set(1, 1, -1, -1); let behind = 0; // the part of the picture it can be in
         for (let i = 0; i < 8; i++) { _v.set(n.x + (i & 1 ? 1 : -1) * s.w * n.R, n.gy + (i & 2 ? s.top : -0.12) * n.R, n.z + (i & 4 ? 1 : -1) * s.w * n.R); _q.copy(_v).applyMatrix4(cam.matrixWorldInverse); if (_q.z > -1) { behind++; continue; } const x = _q.x / -_q.z / tx, y = _q.y / -_q.z / ty; r.x = Math.min(r.x, x); r.y = Math.min(r.y, y); r.z = Math.max(r.z, x); r.w = Math.max(r.w, y); }
         if (behind === 8) return; if (behind) r.set(-1, -1, 1, 1); r.set(clamp(r.x, -1, 1), clamp(r.y, -1, 1), clamp(r.z, -1, 1), clamp(r.w, -1, 1)); if (r.z <= r.x || r.w <= r.y) return;
-        U.eye.value.set((cam.position.x - n.x) / n.R, (cam.position.y - n.gy) / n.R, (cam.position.z - n.z) / n.R); U.steps.value = Q < 0.7 ? 60 : 96;
+        U.eye.value.set((cam.position.x - n.x) / n.R, (cam.position.y - n.gy) / n.R, (cam.position.z - n.z) / n.R); U.steps.value = low ? 64 : 96;
         if (!any) { any = true; R.setRenderTarget(this.rt); R.setClearColor(0, 0); R.autoClear = false; R.shadowMap.autoUpdate = false; R.clear(); } R.render(this.qs, this.qc);
       });
       if (any) { R.setRenderTarget(rt); R.setClearColor(this.cc, ca); R.autoClear = ac; R.shadowMap.autoUpdate = au; const O = this.over.material.uniforms; O.zk.value = -0.5 * cam.projectionMatrix.elements[14]; O.lk.value = 1 / Math.log2(cam.far + 1); this.over.visible = true; }
