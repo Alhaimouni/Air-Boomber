@@ -165,7 +165,7 @@
   // what each type has: gun [z, angle, side]; probes: stations of the air data probes behind the nose; cut: "bird slicer" aerials in front of the glass
   const HAS = {
     f16: { gun: [-3.75, 24, -1], cut: [-6.12, 90], scoops: [[2.4, 62], [3.6, 118]] }, f22: { gun: [-1.2, 62, 1], clean: true }, f35: { clean: true }, su27: { gun: [-5.2, 26, 1], scoops: [[-1.4, 70], [-1.4, 110]] }, su57: { gun: [-6.2, 14, 1], clean: true }, mig29: { gun: [-4.8, 24, -1], scoops: [[0.2, 70]] }, su47: { scoops: [[0.6, 64], [0.6, 116]] },
-    f14: { gun: [-6.35, -8, -1], scoops: [[-1.0, 75]] }, typhoon: { scoops: [[0.4, 70], [0.4, 110], [2.2, 60]] }, rafale: { scoops: [[0.2, 66], [0.2, 114]] }, x29: { scoops: [[0.8, 60]] }, a10: { scoops: [[2.2, 55], [2.2, 125]] }, j20: { clean: true }, f117: { bare: true }, b2: { bare: true }, sr71: { clean: true }
+    f14: { gun: [-6.35, -8, -1], scoops: [[-1.0, 75]] }, typhoon: { scoops: [[0.4, 70], [0.4, 110], [2.2, 60]] }, rafale: { scoops: [[0.2, 66], [0.2, 114]] }, x29: { scoops: [[0.8, 60]] }, a10: { scoops: [[2.2, 55], [2.2, 125]] }, j20: { clean: true }, f117: { bare: true }, b2: { bare: true }, sr71: { clean: true }, x15: { bare: true }
   };
   K.fitout = function (m, spec) {
     const ud = m.userData, H = HAS[spec.id] || {}, core = ud.core || m, hull = core.children.find((o) => o.userData.loft), big = spec.span > 22, L = hull && hull.userData.loft.rows; if (H.bare || !hull || spec.rocket) return;
