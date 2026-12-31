@@ -22,7 +22,8 @@
     constructor(spec, from, ap) {
       super(spec); this.pos.copy(from.pos).add(_a.copy(ON_AN).applyQuaternion(from.q)); this.vel.copy(from.vel).addScaledVector(_a.set(0, 1, 0).applyQuaternion(from.q), 5); this.q.copy(from.q); this.w.copy(from.w);
       this.gear = this.gearTarget = 0; this.health = from.health; this.throttle = this.rpm = this.ab = 1; this.fuel = 1; this.ap = ap; this.mode = 'boost'; this.auto = true; this.t = 0; this.idle = 0; this.warp = 1; this.heat = 0; this.tgo = 0;
-      const e = this.euler(); this.hdg = e.y; this.p0 = e.x; this.td = ap.z + 1400; // the wheels should touch 400 m past the runway's edge
+      const e = this.euler(); this.hdg = e.y; this.p0 = e.x; this.arrive = 135; this.slow = [142, 112]; this.gearAt = 420; this.stopAt = 85; // m/s at the gate, where the air brakes come out high and low, metres, m/s where the wheel brakes come on
+      this.td = ap.z + 1400; // the wheels should touch 400 m past the runway's edge
     }
     say(type, o) { this.events.push(Object.assign({ type: 'maks', what: type }, o)); }
     // T: the one key. Autopilot, home from space, land it for me
@@ -75,7 +76,7 @@
       } else if (this.mode === 'float') { // held up here for as long as the player likes: everything on board floats
         _a.set(-Math.sin(this.hdg) * 60, 0, -Math.cos(this.hdg) * 60); this.vel.lerp(_a, 1 - Math.exp(-0.25 * dt)); this.pos.addScaledVector(this.vel, dt); this.look(dt, input, steer);
       } else { // entry: the acceleration that ends at the gate, at the right speed, just when the time is up
-        const s = 135, G1 = this.gate(_a), tg = Math.max(this.tgo, 0.4), vf = _c.set(0, -s * 0.208, -s * 0.978); this.tgo -= dt;
+        const s = this.arrive, G1 = this.gate(_a), tg = Math.max(this.tgo, 0.4), vf = _c.set(0, -s * 0.208, -s * 0.978); this.tgo -= dt;
         _n.copy(G1).sub(this.pos).multiplyScalar(6 / (tg * tg)).addScaledVector(this.vel, -4 / tg).addScaledVector(vf, -2 / tg); this.nz = Math.min(6, _b.copy(_n).addScaledVector(Y, grav).length() / g0) * smooth(90000, 60000, y);
         this.vel.addScaledVector(_n, dt); this.pos.addScaledVector(this.vel, dt); this.heat = smooth(28000, 42000, y) * smooth(92000, 74000, y) * smooth(450, 1000, V);
         // belly first through the thin air, nose down again further down
@@ -94,11 +95,11 @@
       let inp = Object.assign({}, input, { throttleDelta: 0 });
       if (this.auto) {
         const e = this.euler(), V = Math.max(this.V, 1), ex = this.ap.x - this.pos.x; inp = { pitch: 0, roll: 0, yaw: 0, throttleDelta: 0, brake: false };
-        if (this.onGround) { inp.yaw = clamp(ex * 0.02 - this.vel.x * 0.12, -0.5, 0.5); inp.brake = this.V < 85; }
+        if (this.onGround) { inp.yaw = clamp(ex * 0.02 - this.vel.x * 0.12, -0.5, 0.5); inp.brake = this.V < this.stopAt; }
         else {
           const d = this.pos.z - this.td, h = this.agl, vs = h < 14 ? -(0.7 + 0.12 * h) : clamp((this.ref(d - 20) - this.ref(d)) / 20 * V + 0.3 * (this.ref(d) - h), -48, 2), gam = Math.asin(clamp(this.vel.y / V, -1, 1));
           inp.pitch = clamp((Math.asin(clamp(vs / V, -0.5, 0.2)) - gam) * 9, -1, 1); const bank = clamp((clamp(ex * 0.12, -30, 30) - this.vel.x) * 0.035, -0.5, 0.5) * (h < 25 ? 0.25 : 1); inp.roll = clamp((bank + e.z) * 2.2, -1, 1);
-          inp.brake = V > (h > 500 ? 142 : 112) && h > 20; if (h < 420) this.gearTarget = 1;
+          inp.brake = V > this.slow[h > 500 ? 0 : 1] && h > 20; if (h < this.gearAt) this.gearTarget = 1;
         }
       }
       super.step(dt, inp, world); this.throttle = this.rpm = this.ab = 0; this.heat = 0;
@@ -130,10 +131,10 @@
 
   // one line of exhaust from each engine, laid along the way it has come
   const last = new V3(); let laying = false, acc = 0;
-  function exhaust(f, dt) {
-    const air = smooth(32000, 6000, f.pos.y), p = _a.set(0, 0.1, 17).applyQuaternion(f.q).add(f.pos); if (air < 0.03 || f.ab < 0.05) { laying = false; return; } if (!laying) { last.copy(p); laying = true; acc = 0; }
-    const L = last.distanceTo(p), gap = (4 + f.V * 0.006) / clamp(G.fx.quality || 1, 0.6, 1.2), n = Math.min(14, Math.floor((acc + L) / gap)); b0.set(0, 0, 1).applyQuaternion(f.q);
-    for (let i = 1; i <= n; i++) { const k = clamp((i * gap - acc) / Math.max(L, 1e-3), 0, 1); _c.lerpVectors(last, p, k); const v = 8 + Math.random() * 8, s = 5 + f.V * 0.005; G.fx.smoke.spawn(_c.x, _c.y, _c.z, b0.x * v + (Math.random() - 0.5) * 5, b0.y * v + (Math.random() - 0.5) * 5, b0.z * v + (Math.random() - 0.5) * 5, 11 + Math.random() * 6, s, 26 + Math.random() * 12, 0.9, 0.9, 0.9, 0.62 * air, 1.4, -0.04); }
+  function exhaust(f, dt, size, z) { // size, z: for the X-15, whose one engine is smaller
+    size = size || 1; const air = smooth(32000, 6000, f.pos.y), p = _a.set(0, z ? 0 : 0.1, z || 17).applyQuaternion(f.q).add(f.pos); if (air < 0.03 || f.ab < 0.05) { laying = false; return; } if (!laying) { last.copy(p); laying = true; acc = 0; }
+    const L = last.distanceTo(p), gap = (4 + f.V * 0.006) * size / clamp(G.fx.quality || 1, 0.6, 1.2), n = Math.min(14, Math.floor((acc + L) / gap)); b0.set(0, 0, 1).applyQuaternion(f.q);
+    for (let i = 1; i <= n; i++) { const k = clamp((i * gap - acc) / Math.max(L, 1e-3), 0, 1); _c.lerpVectors(last, p, k); const v = 8 + Math.random() * 8, s = (5 + f.V * 0.005) * size; G.fx.smoke.spawn(_c.x, _c.y, _c.z, b0.x * v + (Math.random() - 0.5) * 5, b0.y * v + (Math.random() - 0.5) * 5, b0.z * v + (Math.random() - 0.5) * 5, 11 + Math.random() * 6, s, (26 + Math.random() * 12) * size, 0.9, 0.9, 0.9, 0.62 * air, 1.4, -0.04); }
     acc = n ? Math.max(0, acc + L - n * gap) : acc + L; last.copy(p);
   }
   const b0 = new V3();
@@ -146,14 +147,18 @@
     hangar(m) { mount(m, build({ noCockpit: true, detail: true })); },
     // every flight begins here, with or without a spaceplane
     start(s) {
-      [prop, loose].forEach((q) => { if (q) g.scene.remove(q.m); }); prop = loose = orb = tank = null; t0 = -1; ready = told = laying = false; if (!s.carry) return;
-      const p = build({}); orb = p[0]; tank = p[1]; if (!glow) makeGlow(); glow.visible = false; orb.add(glow); mount(g.model, p);
+      G.X15.start(s); [prop, loose].forEach((q) => { if (q) g.scene.remove(q.m); }); prop = loose = orb = tank = null; t0 = -1; ready = told = laying = false; if (!s.carry) return;
+      const p = build({}); orb = p[0]; tank = p[1]; M.glowOn(orb, 9.5, 5.2, 13.5); glow.position.y = -0.8; mount(g.model, p);
     },
     // nobody else uses the runway while a glider without engines is coming down to it
     clears(ap) { const f = g.flight; return !!(g.spec && g.spec.space) && f.ap === ap && (f.mode === 'entry' || f.mode === 'glide') && !(f.onGround && f.V < 2); },
     get height() { return Math.round(G.units.alt(GO) / 100) * 100; },
+    // shared with js/x15.js: the glow of the air round a hull `m`, and the line of exhaust
+    glowOn(m, x, y, z) { if (!glow) makeGlow(); glow.visible = false; glow.scale.set(x, y, z); glow.position.y = 0; m.add(glow); },
+    heat(f) { if (!glow) return; glow.visible = f.heat > 0.02 && g.view !== 1; if (!glow.visible) return; const u = glow.material.uniforms; u.k.value = f.heat; u.t.value = g.time % 100; u.d.value.copy(f.vel).normalize().applyQuaternion(_q.copy(f.q).invert()); },
+    exhaust, still() { laying = false; }, again() { api.fade(api.restart); },
     key(code) {
-      const s = g.spec, f = g.flight, A = G.audio;
+      const s = g.spec, f = g.flight, A = G.audio; if (s.drop) return G.X15.key(code);
       if (s.carry) {
         if (code !== 'Enter' || f.onGround) return false; if (t0 >= 0) return true;
         const no = f.pos.y < GO ? 'Climb to ' + M.height.toLocaleString('en-US') + ' ' + G.units.altU + ' first' : f.V < 110 ? 'Too slow to launch' : Math.abs(f.euler().z) > 0.45 || Math.abs(f.euler().x) > 0.5 ? 'Fly level to launch' : ''; if (no) { api.msg(no, 'bad'); return true; }
@@ -174,7 +179,7 @@
       f.wind = an.wind; g.flight = f; g.model = orb; g.spec = sp; g.gearPrev = 0; g.flapPrev = g.flapSet = 0; g.gearMove = g.flapMove = false; g.hasFlown = true; g.landing = false; g.buffet = 0; g.gearWarn = false; g.spaceSeen = false; G.audio.setAircraft(sp); G.audio.clunk(); G.fx.shake = Math.max(G.fx.shake, 0.7); api.msg('SPACEPLANE AWAY', 'big'); api.earn(150000, 'Launched from the back of the Antonov');
     },
     event(ev) {
-      const f = g.flight, A = G.audio;
+      const f = g.flight, A = G.audio; if (g.spec.drop) { G.X15.event(ev); return; }
       if (ev.what === 'auto') { A.beep(ev.on ? 990 : 520, 0.09, 0.14); api.msg(ev.on ? (f.mode === 'glide' ? 'Landing itself' : 'Autopilot on') : f.mode === 'glide' ? 'You are landing it' : 'You are flying', ''); }
       else if (ev.what === 'no') { A.beep(330, 0.15, 0.14); api.msg('Not lined up with the runway: land it by hand', 'bad'); }
       else if (ev.what === 'tank') { A.clunk(); G.fx.shake = Math.max(G.fx.shake, 0.35); if (tank && tank.parent === orb) { orb.remove(tank); tank.userData.struts[0].visible = false; tank.position.copy(TANK).applyQuaternion(f.q).add(f.pos); tank.quaternion.copy(f.q); g.scene.add(tank); loose = { m: tank, v: _a.set(0, -7, 0).applyQuaternion(f.q).add(f.vel).clone(), t: 0 }; } api.msg('Fuel tank away', ''); if (f.mode === 'glide') api.msg('No engines now: glide down and land', 'bad'); }
@@ -184,7 +189,7 @@
     },
     // once a frame, after the flight model
     update(dt) {
-      const s = g.spec, f = g.flight;
+      const s = g.spec, f = g.flight; if (s.drop) { G.X15.update(dt); return; }
       if (s.carry) {
         if (!ready && f.pos.y >= GO && !f.onGround) { ready = true; if (!told) { told = true; G.audio.beep(880, 0.15, 0.16); setTimeout(() => G.audio.beep(1175, 0.2, 0.16), 160); api.msg('High enough. Press Enter to launch the spaceplane', 'big'); } } else if (ready && f.pos.y < GO - 100) ready = false;
         if (t0 >= 0) { t0 -= dt; const k = smooth(2.0, 0.2, t0); G.fx.shake = Math.max(G.fx.shake, 0.3 * k); (orb.userData.flames || []).forEach((q) => { q.visible = k > 0.03; q.scale.set(1, 1, Math.max(0.05, k * 0.55)); }); if (t0 <= 0) { t0 = -1; M.release(); } }
@@ -192,19 +197,20 @@
     },
     // moving things, after the player's model has been placed
     sync(dt) {
-      const f = g.flight, s = g.spec;
+      const f = g.flight, s = g.spec; if (s.drop) { G.X15.sync(dt); return; }
       if (prop) { // nose down and off to the left, so that the flames pass over it
         const m = prop.m, t = prop.t += dt; prop.low.position.y = prop.y - 2.6 * smooth(0.1, 1.3, t); prop.low.visible = t < 1.3; const e = _e.setFromQuaternion(m.quaternion, 'YXZ'), k = 1 - Math.exp(-0.5 * dt); e.x += (-0.16 - e.x) * k; e.z += (0.42 * smooth(1.5, 5, t) - e.z) * k; e.y += e.z * 0.05 * dt; m.quaternion.setFromEuler(e); const v = Math.max(120, prop.v.length()); _a.set(0, 0, -1).applyQuaternion(m.quaternion); _a.y -= 0.03; prop.v.lerp(_a.multiplyScalar(v), 1 - Math.exp(-0.9 * dt)); m.position.addScaledVector(prop.v, dt); if (t > 60 || m.position.distanceTo(f.pos) > 16000 || m.position.y < 400) { g.scene.remove(m); prop = null; }
       }
       if (loose) { const h = dt * (f.warp || 1); loose.t += h; loose.v.y -= 9.5 * h; loose.m.position.addScaledVector(loose.v, h); loose.m.quaternion.multiply(_q.setFromAxisAngle(_a.set(1, 0.15, 0).normalize(), 0.05 * h)); if (loose.t > 90 || loose.m.position.y < 300) { g.scene.remove(loose.m); loose = null; } }
       if (!s.space) return; const to = f.mode === 'boost' ? mix(118, 78, smooth(3, 14, f.t)) : f.mode === 'coast' ? 58 : f.onGround ? 40 : 46; s.cam.dist += (to - s.cam.dist) * (1 - Math.exp(-0.9 * dt)); s.cam.height = s.cam.dist * 0.13;
       const thin = 1 - Math.min(1, G.atmosphere(f.pos.y).rho / 1.2); (g.model.userData.flames || []).forEach((q) => { const w = 1 + thin * thin * 1.1; q.scale.x = q.scale.y = w; });
-      if (glow) { glow.visible = f.heat > 0.02 && g.view !== 1; glow.material.uniforms.k.value = f.heat; glow.material.uniforms.t.value = g.time % 100; if (glow.visible) glow.material.uniforms.d.value.copy(f.vel).normalize().applyQuaternion(_q.copy(f.q).invert()); }
+      M.heat(f);
       if (f.heat > 0.3) G.fx.shake = Math.max(G.fx.shake, 0.05 * f.heat); if (g.state === 'fly' && f.mode === 'boost') exhaust(f, dt); else laying = false;
     },
 
     // ---------- the panel, like the Moon rocket's: what is happening and which key to press
     hud(x, W, H, small) {
+      if (g.spec.drop) { G.X15.hud(x, W, H, small); return; }
       const f = g.flight, s = g.spec, U = G.units, n = (v) => Math.round(v).toLocaleString('en-US'), goal = n(M.height) + ' ' + U.altU; let t, h = [], bar = 0, marks = [], hot = false;
       if (s.carry) {
         bar = clamp(f.pos.y / GO, 0, 1); if (t0 >= 0) { t = 'ENGINES STARTING'; } else if (f.onGround) { t = 'TAKE OFF AND CLIMB TO ' + goal; h = [['Shift', 'throttle'], ['S', 'nose up']]; } else if (f.pos.y >= GO) { t = 'READY TO LAUNCH'; h = [['Enter', 'launch the spaceplane']]; hot = true; } else t = 'CLIMB TO ' + goal;
@@ -218,7 +224,12 @@
         else { t = f.auto ? 'LANDING ITSELF' : 'YOU ARE LANDING IT'; h = f.auto ? [['W A S D', 'land it yourself']] : [['W A S D', 'steer'], ['G', 'wheels'], ['B', 'air brakes'], ['T', 'land for me']]; }
         if (f.warp > 1) t += '   ▸▸ ' + f.warp + '×';
       }
-      x.font = '12px "Segoe UI", system-ui, sans-serif'; const wd = h.map((q) => [x.measureText(q[0]).width + 12, x.measureText(q[1]).width]), sum = wd.reduce((a, q) => a + q[0] + q[1] + 6, 0) + 16 * (h.length - 1), w = Math.max(380, sum + 28), hh = 74, cx = W / 2, x0 = cx - w / 2, y0 = small ? 14 : H - hh - 58; x.save(); x.textBaseline = 'middle'; x.fillStyle = 'rgba(8,12,16,0.55)'; x.fillRect(x0, y0, w, hh); x.textAlign = 'center'; x.fillStyle = hot && performance.now() % 900 < 550 ? '#ffc341' : '#ffffff'; x.font = '600 16px "Segoe UI", system-ui, sans-serif'; x.fillText(t, cx, y0 + 18);
+      M.panel(x, W, H, small, { t, h, bar, marks, hot });
+    },
+    // t: what is happening; h: the keys; bar: how far along, marks on it; hot: blinks
+    panel(x, W, H, small, o) {
+      const { t, h, bar, marks, hot } = o; x.font = '600 16px "Segoe UI", system-ui, sans-serif'; const tw = x.measureText(t).width;
+      x.font = '12px "Segoe UI", system-ui, sans-serif'; const wd = h.map((q) => [x.measureText(q[0]).width + 12, x.measureText(q[1]).width]), sum = wd.reduce((a, q) => a + q[0] + q[1] + 6, 0) + 16 * (h.length - 1), w = Math.max(380, sum + 28, tw + 40), hh = 74, cx = W / 2, x0 = cx - w / 2, y0 = small ? 14 : H - hh - 58 - (o.lift || 0); x.save(); x.textBaseline = 'middle'; x.fillStyle = 'rgba(8,12,16,0.55)'; x.fillRect(x0, y0, w, hh); x.textAlign = 'center'; x.fillStyle = hot && performance.now() % 900 < 550 ? '#ffc341' : '#ffffff'; x.font = '600 16px "Segoe UI", system-ui, sans-serif'; x.fillText(t, cx, y0 + 18);
       const lx = x0 + 24, rx = x0 + w - 24, ly = y0 + 37; x.lineWidth = 3; x.strokeStyle = 'rgba(200,215,225,0.3)'; x.beginPath(); x.moveTo(lx, ly); x.lineTo(rx, ly); x.stroke(); x.strokeStyle = x.fillStyle = '#6dff8f'; x.beginPath(); x.moveTo(lx, ly); x.lineTo(mix(lx, rx, bar), ly); x.stroke(); x.beginPath(); x.arc(mix(lx, rx, bar), ly, 5, 0, 6.283); x.fill(); x.strokeStyle = 'rgba(255,255,255,0.7)'; x.lineWidth = 1.5; marks.forEach((q) => { x.beginPath(); x.moveTo(mix(lx, rx, q), ly - 5); x.lineTo(mix(lx, rx, q), ly + 5); x.stroke(); });
       x.font = '12px "Segoe UI", system-ui, sans-serif'; let kx = cx - sum / 2; x.textAlign = 'left';
       h.forEach((q, i) => { x.fillStyle = 'rgba(255,255,255,0.16)'; x.fillRect(kx, y0 + 50, wd[i][0], 16); x.fillStyle = '#ffffff'; x.fillText(q[0], kx + 6, y0 + 58.5); kx += wd[i][0] + 6; x.fillStyle = 'rgba(200,215,225,0.8)'; x.fillText(q[1], kx, y0 + 58.5); kx += wd[i][1] + 16; }); x.restore();

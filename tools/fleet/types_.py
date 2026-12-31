@@ -22,6 +22,7 @@ TYPES = {
     'b2': dict(k=.8, nofil=[(x, 0, 7.4+.2*j) for j in range(11) for x in (-1.6, -1.2, -.8, -.4, 0, .4, .8, 1.2, 1.6)], style='stealth', tex=(4096, 4096), pitch=2.2, big=True),
     'f117': dict(k=0, style='stealth', tex=(4096, 2048), pitch=1.3),
     'sr71': dict(nofil=[(q*x, -.05, z) for q in (1, -1) for x in (5.3, 5.4, 5.5) for z in (3.3, 3.45, 3.6, 3.75)], k=.35, style='std', tex=(4096, 2048), pitch=1.0),
+    'x15': dict(k=.16, ks={7: .1, 8: .1}, moves=[9], dirt=.6, style='std', tex=(4096, 2048), pitch=.85),
     'a320': dict(k=.7, style='liner', tex=(4096, 4096), pitch=2.6, big=True),
     'a380': dict(k=1.2, style='liner', tex=(4096, 4096), pitch=3.4, big=True),
     'b747': dict(k=1.1, style='liner', tex=(4096, 4096), pitch=3.2, big=True),
