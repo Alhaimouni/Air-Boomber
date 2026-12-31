@@ -177,16 +177,21 @@
         void main(){ vec3 c = texture2D(t, vUv).rgb * 4.0; c += (texture2D(t, vUv + vec2(px.x, 0.0)).rgb + texture2D(t, vUv - vec2(px.x, 0.0)).rgb + texture2D(t, vUv + vec2(0.0, px.y)).rgb + texture2D(t, vUv - vec2(0.0, px.y)).rgb) * 2.0;
           c += texture2D(t, vUv + px).rgb + texture2D(t, vUv - px).rgb + texture2D(t, vUv + vec2(px.x, -px.y)).rgb + texture2D(t, vUv + vec2(-px.x, px.y)).rgb; gl_FragColor = vec4(c / 16.0, 1.0); }`, { t: { value: null }, px: { value: new T.Vector2() } }, true);
       this.fin = qmat(`uniform sampler2D t; uniform sampler2D b; uniform vec4 shock[2]; uniform float asp; uniform float seed; varying vec2 vUv;
+        uniform int hzN; uniform vec4 hz[24]; uniform vec4 hzB; uniform vec4 hzO; uniform vec2 hzF; uniform sampler2D tNz;
         ${VALID}
         void main(){ vec2 uv = vUv;
           for (int i = 0; i < 2; i++) if (shock[i].w > 0.0) { vec2 d = (vUv - shock[i].xy) * vec2(asp, 1.0); float l = length(d), w = 0.018 + shock[i].z * 0.09, k = (l - shock[i].z) / w; if (abs(k) < 1.0) uv -= d / max(l, 1e-4) / vec2(asp, 1.0) * sin(k * 3.1416) * (1.0 - abs(k)) * 0.0085 * shock[i].w; }
+          if (hzN > 0) { vec2 p = (vUv - 0.5) * vec2(asp, 1.0); if (p.x > hzB.x && p.y > hzB.y && p.x < hzB.z && p.y < hzB.w) { // hot air behind the engines (js/vapour.js)
+            float s = 0.0; for (int i = 0; i < 24; i++) { if (i >= hzN) break; vec2 d = (p - hz[i].xy) * hz[i].z; s += hz[i].w * exp(-dot(d, d) * 1.7); }
+            if (s > 0.01) { vec2 q = (p - hzO.xy) * hzF.x, n = textureLod(tNz, q - hzO.zw, 3.0).rg + textureLod(tNz, q * 2.0 + vec2(hzO.w, -hzO.z) + 0.37, 3.0).ba * 0.5 - 0.75; vec3 g = valid(texture2D(t, vUv).rgb);
+              uv += n * min(s, 1.0) * hzF.y * (1.0 - 0.85 * smoothstep(1.2, 3.0, max(g.r, max(g.g, g.b)))) / vec2(asp, 1.0); } } } // the flame itself keeps its shape
           vec3 c = valid(texture2D(t, uv).rgb) + texture2D(b, uv).rgb * 0.3;
           vec2 q = vUv - 0.5; c *= 1.0 - dot(q, q) * 0.34;
           gl_FragColor = vec4(c, 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
           vec3 o = gl_FragColor.rgb; o = mix(o, o * o * (3.0 - 2.0 * o), 0.16);
-          o += (fract(sin(dot(gl_FragCoord.xy + seed, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.012; gl_FragColor = vec4(o, 1.0); }`, { t: { value: this.rt.texture }, b: { value: this.mips[0].texture }, shock: { value: [new T.Vector4(), new T.Vector4()] }, asp: { value: 1 }, seed: { value: 0 } });
+          o += (fract(sin(dot(gl_FragCoord.xy + seed, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.012; gl_FragColor = vec4(o, 1.0); }`, { t: { value: this.rt.texture }, b: { value: this.mips[0].texture }, shock: { value: [new T.Vector4(), new T.Vector4()] }, asp: { value: 1 }, seed: { value: 0 }, hzN: { value: 0 }, hz: { value: Array.from({ length: 24 }, () => new T.Vector4()) }, hzB: { value: new T.Vector4() }, hzO: { value: new T.Vector4() }, hzF: { value: new T.Vector2() }, tNz: { value: G.AF.noise() } });
       this.fin.toneMapped = true;
       // what the outside view leaves out: the places the cockpit will cover, drawn first as nothing but depth
       this.mask = new T.Scene(); this.mask.matrixWorldAutoUpdate = false; this.mask.overrideMaterial = new T.MeshBasicMaterial({ colorWrite: false }); this.clr = new T.Color();
@@ -197,7 +202,7 @@
       this.rt.setSize(s.x, s.y); let w = s.x, h = s.y; this.mips.forEach((m) => { w = Math.max(2, w >> 1); h = Math.max(2, h >> 1); m.setSize(w, h); });
     }
     pass(mat, src, dst) { const R = this.r; mat.uniforms.t.value = src.texture; if (mat.uniforms.px) mat.uniforms.px.value.set(1 / src.width, 1 / src.height); this.quad.material = mat; R.setRenderTarget(dst); R.render(this.qs, this.qc); }
-    render(camera, cockpit, shocks) {
+    render(camera, cockpit, shocks, haze) { // haze: from G.haze, or nothing
       const R = this.r, M = this.mips, S = this.scene; this.size();
       const au = R.shadowMap.autoUpdate, ac = R.autoClear, D = G.depth; R.setRenderTarget(this.rt);
       if (cockpit) { // laid down first as bare depth, so that nothing outside is worked out behind it; then the world; then the cockpit itself, with the depth started afresh
@@ -214,6 +219,7 @@
       const U = this.fin.uniforms; U.asp.value = camera.aspect; U.seed.value = (U.seed.value + 7.3) % 97;
       for (let i = 0; i < 2; i++) { const s = shocks && shocks[i], u = U.shock.value[i]; u.w = 0; if (!s) continue; const d = this.v.copy(s.p).distanceTo(camera.position); this.v.copy(s.p).project(camera); if (this.v.z > 1) continue;
         u.set(this.v.x * 0.5 + 0.5, this.v.y * 0.5 + 0.5, s.r / Math.max(d, 1) / Math.tan(camera.fov * 0.008727) * 0.5, s.k); }
+      U.hzN.value = haze ? haze.n : 0; if (haze) { U.hz.value = haze.d; U.hzB.value = haze.box; U.hzO.value = haze.o; U.hzF.value = haze.f; }
       this.pass(this.fin, this.rt, null); R.autoClear = ac; R.shadowMap.autoUpdate = au;
     }
   }
