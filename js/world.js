@@ -688,7 +688,7 @@
               vec4 cov = texture2D(tFarCover, p / ${LD.FS.toFixed(1)} + 0.5), lin = vec4(0.0); cold = cov.g; cov.g = 0.0;`
               : `if (dst < 9000.0 && texelFetch(tPaved, ivec2((p / ${SIZE.toFixed(1)} + 0.5) * vec2(textureSize(tPaved, 0))), 0).r > 0.5) discard; // hidden under a city
               vec4 geo = texture2D(tGeo, ${GUV}); if (geo.a < 0.02) discard; // deep under water
-              float wl = 99.0; if (dst < 9000.0 && abs(vTp.y - ${SEA.toFixed(1)}) < 9.0) { wl = waterline(p); if (wl < -0.3) discard; } /* a little overlap, so no gap opens between the two */
+              float wl = 99.0; if (dst < 9000.0 && geo.a < 0.72 && abs(vTp.y - ${SEA.toFixed(1)}) < 9.0) { wl = waterline(p); if (wl < -0.3) discard; } /* a little overlap, so no gap opens between the two */
               vec2 uv = p / ${SIZE.toFixed(1)} + 0.5; vec4 cov = texture2D(tCover, uv), lin = texture2D(tLines, uv);`}
               float nearK = clamp(1.0 - dst / 9000.0, 0.0, 1.0), h = vTp.y;
               // the same small noise picture at four sizes: 5 km, 700 m, 90 m and 11 m across
@@ -705,11 +705,12 @@
               vec3 c = mix(vec3(0.092, 0.126, 0.048), vec3(0.215, 0.198, 0.098), dry); c = mix(c, vec3(0.16, 0.145, 0.085), smoothstep(450.0, 1100.0, h + dB.r * 300.0 + cold * 900.0) * 0.8);
               // farmland: a patchwork of fields, some split in two, with hedges between them and rows along them
               if (cov.g > 0.03) {
-                Field f = fieldAt(p); float fh = f01(fmix(f.id + 3u)), fh2 = f01(fmix(f.id + 4u)), fh3 = f01(fmix(f.id + 5u)), pw = dst * 0.0012; vec2 rr = f.sz.x > f.sz.y ? f.r.yx : f.r; /* rr.x across the rows, which run the long way */
+                Field f = fieldAt(p); float fh = f8(f.id, 0u), fh2 = f8(f.id, 8u), fh3 = f8(f.id, 16u), pw = dst * 0.0012; vec2 rr = f.sz.x > f.sz.y ? f.r.yx : f.r; /* rr.x across the rows, which run the long way */
                 vec3 field = fh < 0.24 ? mix(vec3(0.070, 0.098, 0.036), vec3(0.112, 0.138, 0.054), fh2) : fh < 0.46 ? mix(vec3(0.262, 0.216, 0.108), vec3(0.330, 0.278, 0.155), fh2) : fh < 0.60 ? mix(vec3(0.118, 0.084, 0.056), vec3(0.186, 0.138, 0.092), fh2) : fh < 0.86 ? mix(vec3(0.098, 0.118, 0.050), vec3(0.158, 0.160, 0.076), fh2) : fh < 0.98 ? mix(vec3(0.205, 0.185, 0.098), vec3(0.265, 0.225, 0.135), fh2) : vec3(0.30, 0.27, 0.060);
-                bool grazed = fh >= 0.60 && fh < 0.86; float lie = f01(fmix(f.id + 6u));
+                bool grazed = fh >= 0.60 && fh < 0.86; float lie = f8(f.id, 24u);
                 /* damp hollows, thin soil, patches the drill missed: every field its own share */
                 float bl = (dB.r - 0.5) * 0.7 + (dC.r - 0.5) * 0.5 + (dA.g - 0.5) * 0.5; field *= 1.0 + bl * (0.35 + 0.75 * fh3); field = mix(field, field * vec3(1.18, 0.96, 0.80), clamp((dB.g - 0.5) * 2.2 * fh2 + 0.1, 0.0, 0.8));
+                if (dst < 12000.0) { /* strips, tracks, edges and hedges: from further off they are thinner than a pixel */
                 if (!grazed) { float sw = 9.0 + 9.0 * floor(lie * 3.0), kS = clamp(1.5 - pw / sw * 3.0, 0.0, 1.0); field *= 1.0 + (step(0.5, fract(rr.x / (2.0 * sw))) - 0.5) * 0.13 * kS * step(0.35, fh3); /* strips worked up and down */
                   float tr = abs(fract(rr.x / 24.0) - 0.5) * 24.0, kT = clamp(1.4 / (0.7 + pw), 0.0, 1.0); field = mix(field, field * 0.70 + vec3(0.02, 0.014, 0.008), (1.0 - smoothstep(0.35, 0.65 + pw, abs(tr - 1.0))) * kT * 0.8); /* wheel tracks */
                   if (dst < 1500.0) field *= 1.0 + sin(rr.x * (fh < 0.60 && fh >= 0.46 ? 4.2 : 8.4)) * 0.13 * clamp(1.4 - (length(dFdx(f.q)) + length(dFdy(f.q))) * 3.2, 0.0, 1.0) * smoothstep(400.0, 60.0, dst); vec2 hd = min(f.r, f.sz - f.r); field *= 1.0 - 0.10 * step(min(hd.x, hd.y), 13.0) * clamp(1.5 - pw / 6.0, 0.0, 1.0); }
@@ -721,7 +722,7 @@
                 float hc = lane > 0.5 ? 5.5 : 0.0, he = abs(e - hc), far1 = smoothstep(3300.0, 4500.0, dst), cell = floor(al / 11.0), ch = thash(vec2(cell, floor(f.k * 997.0))), here = step(ch, gr * 0.85), cw = 3.0 + 3.4 * fract(ch * 57.0); vec2 cp = vec2((fract(al / 11.0) - 0.5) * 11.0, e - hc);
                 float low = (1.0 - smoothstep(1.4, 2.4 + pw, he + ragged * 0.12)) * clamp(2.4 / (pw + 1.4), 0.0, 1.0) * step(0.02, gr), crown = (1.0 - smoothstep(cw - 0.8, cw + 0.6 + pw, length(cp) + ragged * 0.25)) * here * clamp(5.0 / (pw + 3.0), 0.0, 1.0) * far1;
                 vec2 sd2 = normalize(uSunXZ + 1e-4); float away = (f.ax > 0.5 ? sd2.y : sd2.x) * sign(f.s), shd = (1.0 - smoothstep(cw, cw + 2.5 + pw, abs(e - hc - 3.5))) * step(0.0, -away) * abs(away) * here * clamp(5.0 / (pw + 3.0), 0.0, 1.0) * far1;
-                field *= 1.0 - 0.5 * shd; field = mix(field, vec3(0.044, 0.062, 0.025) * (0.75 + 0.6 * dD.g), max(low * 0.85, crown)); c = mix(c, field, smoothstep(0.25, 0.45, cov.g + (dB.r - 0.5) * 0.3));
+                field *= 1.0 - 0.5 * shd; field = mix(field, vec3(0.044, 0.062, 0.025) * (0.75 + 0.6 * dD.g), max(low * 0.85, crown) * smoothstep(12000.0, 9000.0, dst)); } c = mix(c, field, smoothstep(0.25, 0.45, cov.g + (dB.r - 0.5) * 0.3));
               }
               // desert: sand and gravel plains, pale dry wadis where water once ran, wind ripples
               if (des > 0.01) {
@@ -756,9 +757,9 @@
               float rk = smoothstep(0.30, 0.46, slope + smoothstep(700.0, 1700.0, h) * 0.16 + (dB.r - 0.5) * 0.10); 
               if (rk > 0.0) { float band = texture2D(tDet, vec2(h * 0.0042 + dB.r * 0.10, 0.31)).r; vec3 rc = mix(mix(vec3(0.120, 0.112, 0.102), vec3(0.265, 0.245, 0.220), dC.r * 0.65 + dB.r * 0.35), mix(vec3(0.260, 0.120, 0.070), vec3(0.500, 0.300, 0.185), band), des); rc *= 0.70 + 0.6 * mix(dD.r, 0.5, phF); rc *= 0.80 + 0.40 * texture2D(tDet, vec2(h * 0.0021 + dA.g * 0.25, dot(p, vec2(0.000031, 0.000047)))).r; // beds of paler and darker stone
                 rc = mix(rc, mix(vec3(0.30, 0.285, 0.26), vec3(0.50, 0.36, 0.23), des) * (0.75 + 0.5 * dC.r), gul * 0.55);
-                if (phR > 0.0 && dst > 3500.0) { /* from far off: the same rock, much enlarged, on the plane it is turned to */
-                  vec2 fq = abs(sl.x) > abs(sl.y) ? vec2(p.y, h * 1.3) : vec2(p.x, h * 1.3), fx = abs(sl.x) > abs(sl.y) ? dPx.zy : dPx.xy, fy = abs(sl.x) > abs(sl.y) ? dPy.zy : dPy.xy; fx.y *= 1.3; fy.y *= 1.3; float kR = phR * smoothstep(3500.0, 9000.0, dst);
-                  vec4 b0 = phGd(1.0, R2 * fq / 2900.0, R2 * fx / 2900.0, R2 * fy / 2900.0), b1 = phGd(0.0, fq / 1150.0, fx / 1150.0, fy / 1150.0); b0.w *= 0.5; b1.w *= 0.5; rc = phTint(rc, b0, kR * 0.75); rc = phTint(rc, b1, kR * 0.7); bump += (b0.xy * 0.5 + b1.xy * 0.45) * vec2(0.8, 0.5) * rk * kR; }
+                if (phR > 0.0 && dst > 6000.0) { /* from far off: the same rock, much enlarged, on the plane it is turned to */
+                  vec2 fq = abs(sl.x) > abs(sl.y) ? vec2(p.y, h * 1.3) : vec2(p.x, h * 1.3), fx = abs(sl.x) > abs(sl.y) ? dPx.zy : dPx.xy, fy = abs(sl.x) > abs(sl.y) ? dPy.zy : dPy.xy; fx.y *= 1.3; fy.y *= 1.3; float kR = phR * smoothstep(6000.0, 12000.0, dst);
+                  vec4 b0 = phGd(1.0, R2 * fq / 2600.0, R2 * fx / 2600.0, R2 * fy / 2600.0); b0.w *= 0.5; rc = phTint(rc, b0, kR * 1.5); bump += b0.xy * 0.95 * vec2(0.8, 0.5) * rk * kR; }
                 if (phF > 0.0) { // rock faces are looked at from the side: the picture is laid on the plane the face is turned to, so it is not drawn out down the slope
                   vec2 an = abs(sl); float ax = smoothstep(-0.12, 0.12, an.x - an.y + (dC.g - 0.5) * 0.12), flatK = step(max(an.x, an.y), 0.70 + (dC.g - 0.5) * 0.1); vec2 side = ax > 0.5 ? vec2(p.y, h) : vec2(p.x, h), q = flatK > 0.5 ? p : side; vec2 bq = flatK > 0.5 ? vec2(1.0) : vec2(0.8, 0.5);
                   vec2 gx = flatK > 0.5 ? dPx.xz : ax > 0.5 ? dPx.zy : dPx.xy, gy = flatK > 0.5 ? dPy.xz : ax > 0.5 ? dPy.zy : dPy.xy; /* how fast the place changes from pixel to pixel, told outright: where the plane switches, the card would guess wrong and leave a line */
@@ -797,13 +798,13 @@
             ${TR.CLOUDS}`)
           .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
             vec2 p = vWp.xz; ${far ? `float depth = max(abs(p.x), abs(p.y)) < ${(LD.FH - 2000).toFixed(1)} ? ${SEA.toFixed(1)} - farGround(p).x : 74.0; if (depth < -5.5) discard;`
-            : `float depth = -((texture2D(tGeo, ${GUV}).a - 0.5) * 24.0); if (depth < -5.7) discard; if (length(vWp - cameraPosition) < 9000.0) { depth = -waterline(p); if (depth < 0.0) discard; } /* metres of water */`}`)
+            : `float depth = -((texture2D(tGeo, ${GUV}).a - 0.5) * 24.0); if (depth < -5.7) discard; if (depth < 5.0 && length(vWp - cameraPosition) < 9000.0) { depth = -waterline(p); if (depth < 0.0) discard; } /* metres of water */`}`)
           .replace('#include <color_fragment>', `#include <color_fragment>
             float sDist = length(vWp - cameraPosition), sFade = uAmp / (1.0 + sDist * 0.00016);
             vec2 q1 = p * 0.0021 + uTime * vec2(0.0031, 0.0019), q2 = p.yx * 0.0083 + uTime * vec2(-0.0068, 0.0052), q3 = mat2(0.80, 0.60, -0.60, 0.80) * p * 0.029 + uTime * vec2(0.021, -0.017);
             vec4 w1 = texture2D(tDet, q1), w2 = texture2D(tDet, q2), w3 = texture2D(tDet, q3 + w1.r * 0.6), wl = texture2D(tDet, p * 0.00017 + 0.6); if (sDist > 30000.0) wl = mix(wl, textureLod(tDet, p * 0.0000059 + 0.1, 0.0), smoothstep(30000.0, 160000.0, sDist) * 0.85);
             float ph1 = dot(p, vec2(0.0168, 0.0126)) + uTime * 0.9 + w1.r * 5.0, ph2 = dot(p, vec2(-0.0235, 0.0404)) + uTime * 1.3 + w1.g * 4.0;
-            vec2 sw = vec2(0.8, 0.6) * cos(ph1) * 0.030 + vec2(-0.5, 0.86) * cos(ph2) * 0.032; sw *= clamp(1.3 - sDist / 1400.0, 0.0, 1.0) * (0.35 + 1.3 * smoothstep(0.35, 0.65, wl.r * 0.5 + w1.g * 0.5)); sw += (texture2D(tDet, p * 0.093 + w2.rg * 0.4 + uTime * vec2(0.05, 0.03)).ba - 0.5) * 0.5 * clamp(1.0 - sDist / 700.0, 0.0, 1.0) + (w1.ba - 0.5) * 0.22 + (w2.ba - 0.5) * 0.42 + (w3.ba - 0.5) * 0.55;
+            vec2 sw = vec2(0.8, 0.6) * cos(ph1) * 0.030 + vec2(-0.5, 0.86) * cos(ph2) * 0.032; sw *= clamp(1.3 - sDist / 1400.0, 0.0, 1.0) * (0.35 + 1.3 * smoothstep(0.35, 0.65, wl.r * 0.5 + w1.g * 0.5)); if (sDist < 700.0) sw += (texture2D(tDet, p * 0.093 + w2.rg * 0.4 + uTime * vec2(0.05, 0.03)).ba - 0.5) * 0.5 * (1.0 - sDist / 700.0); sw += (w1.ba - 0.5) * 0.22 + (w2.ba - 0.5) * 0.42 + (w3.ba - 0.5) * 0.55;
             depth = max(depth, 0.0); float open = ${far ? '1.0' : `texture2D(tOcean, p / ${SIZE.toFixed(1)} + 0.5).r`}; vec4 gl = vec4(0.0);
             vec3 deepC = mix(vec3(0.034, 0.047, 0.034), mix(vec3(0.006, 0.030, 0.050), vec3(0.010, 0.044, 0.058), wl.r), open), shalC = mix(vec3(0.080, 0.082, 0.050), vec3(0.075, 0.180, 0.165), open); /* rivers carry silt, the open sea is clear */
             diffuseColor.rgb = mix(shalC, deepC, 1.0 - exp(-max(depth, 0.0) * ${far ? '0.09' : 'mix(0.55, 0.22, open)'}));
@@ -1405,9 +1406,14 @@
         if (AIRPORTS.some((a) => Math.abs(x - a.x) < 800 && Math.abs(z - a.z) < 3600)) continue;
         farms.push([x, z, ry]); if (farms.length % 3) this.lamps.push([x + 6, this.rawHeight(x, z) + 4, z + 6, 1, 0.72, 0.4, 0.7, 0]);
       }
-      const fmat = new T.MeshLambertMaterial({ vertexColors: true }), rim = new T.InstancedMesh(rest, fmat, farms.length), fim = new T.InstancedMesh(barn, fmat, farms.length), cols = [0x8a3a2c, 0xd8d2c0, 0x6e5a48, 0xa8a49a, 0x7a3428];
-      farms.forEach((p, i) => { d.position.set(p[0], this.rawHeight(p[0], p[1]), p[1]); d.scale.setScalar(r.range(0.9, 1.5)); d.rotation.y = p[2] + (r() < 0.5 ? 0 : Math.PI) + r.range(-0.06, 0.06); d.updateMatrix(); fim.setMatrixAt(i, d.matrix); rim.setMatrixAt(i, d.matrix); fim.setColorAt(i, c.set(cols[i % cols.length])); });
-      fim.frustumCulled = false; rim.frustumCulled = false; fim.receiveShadow = rim.receiveShadow = true; this.scene.add(fim, rim);
+      // in squares of country, so that only the farms in view and not too far off are sent
+      const fmat = new T.MeshLambertMaterial({ vertexColors: true }), cols = [0x8a3a2c, 0xd8d2c0, 0x6e5a48, 0xa8a49a, 0x7a3428], squares = new Map();
+      farms.forEach((p) => { const k = Math.floor(p[0] / 6000) + ',' + Math.floor(p[1] / 6000); let a = squares.get(k); if (!a) squares.set(k, a = []); a.push(p); });
+      squares.forEach((list) => {
+        const pair = [barn, rest].map((g) => new T.InstancedMesh(g, fmat, list.length)); let sx = 0, sz = 0;
+        list.forEach((p, i) => { d.position.set(p[0], this.rawHeight(p[0], p[1]), p[1]); d.scale.setScalar(r.range(0.9, 1.5)); d.rotation.y = p[2] + (r() < 0.5 ? 0 : Math.PI) + r.range(-0.06, 0.06); d.updateMatrix(); pair.forEach((m) => m.setMatrixAt(i, d.matrix)); pair[0].setColorAt(i, c.set(cols[(r() * cols.length) | 0])); sx += p[0]; sz += p[1]; });
+        pair.forEach((m) => { m.computeBoundingSphere(); m.matrixAutoUpdate = false; m.receiveShadow = true; this.scene.add(m); this.treeChunks.push({ im: m, x: sx / list.length, z: sz / list.length, far: 17000, pad: 4500 }); });
+      });
     }
 
     // ---------- scenery that fills the open country: villages and pylons along the highways, sprawl round the cities,
@@ -1597,7 +1603,7 @@
         buckets.forEach((items) => {
           const im = new T.InstancedMesh(geos[key], flatKeys[key] ? flatMat : mat, items.length); let sx = 0, sz = 0;
           items.forEach((it, i) => { d.position.set(it[0], it[1], it[2]); d.scale.set(it[3], it[4], it[5]); d.rotation.set(0, it[6], 0); d.updateMatrix(); im.setMatrixAt(i, d.matrix); im.setColorAt(i, col.set(it[7])); sx += it[0]; sz += it[2]; });
-          im.computeBoundingSphere(); im.matrixAutoUpdate = false; if (!flatKeys[key]) im.castShadow = /House$/.test(key); im.receiveShadow = !!flatKeys[key] || im.castShadow;
+          im.computeBoundingSphere(); im.matrixAutoUpdate = false; if (!flatKeys[key]) im.castShadow = false; im.receiveShadow = !!flatKeys[key] || /House$/.test(key);
           this.scene.add(im); this.treeChunks.push({ im, x: sx / items.length, z: sz / items.length, far, pad: CH * 0.75 });
         });
       });
