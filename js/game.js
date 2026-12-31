@@ -189,6 +189,7 @@
     hModel = G.buildAircraft(s, { noCockpit: true, detail: true, paint: paintOf(s.id) }); hModel.position.y = s.gearH; hMaks = s.id === 'an225' && maksOn(); if (hMaks) G.Maks.hangar(hModel); if (s.rocket) { hModel.rotation.x = Math.PI / 2; hModel.scale.setScalar(0.8); hModel.position.y = s.gearH * 0.8; } hangar.setModel(hModel); hangar.fit(s);
     const same = hShown === s.id; hShown = s.id; g.hModel = hModel; wing.model(hModel, s, same); $('btnTest').classList.toggle('hidden', !!s.rocket); if (s.rocket) wing.toggle(false);
     if (!same) wing.view('all');
+    if (hModel.userData.plain) G.Blend.need(s.id).then((ok) => { if (ok && (g.state === 'hangar' || g.state === 'loading') && hSpec() === s && hModel.userData.plain) buildHangarModel(); }); // the Blender model arrives a moment later
   }
   // paint shop: scheme, custom colours and pattern (airliner: livery only)
   const opts = (list, sel) => list.map((o) => `<option value="${o[0]}"${String(o[0]) === String(sel) ? ' selected' : ''}>${o[1]}</option>`).join('');

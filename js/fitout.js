@@ -159,7 +159,7 @@
   // on the wing: f0 = share of the span, c = share of the chord, turned to read from behind or along the wing
   function onWing(m, W, name, f, c, h, face) {
     const M = stencils(), s = ST[name], w = h * s[4], P = W.pts, xs = P.map((p) => p[0]), x0 = Math.min(...xs), x1 = Math.max(...xs), x = x0 + (x1 - x0) * f; let lo = 1e9, hi = -1e9; for (let i = 0; i < P.length; i++) { const A = P[i], B = P[(i + 1) % P.length]; if ((A[0] - x) * (B[0] - x) > 0 || A[0] === B[0]) continue; const z = A[1] + (B[1] - A[1]) * (x - A[0]) / (B[0] - A[0]); lo = Math.min(lo, z); hi = Math.max(hi, z); } if (hi - lo < h * 2) return;
-    [false, true].forEach((left) => { if (left && !W.mirror) return; const n = m.children.length; K.mark(m, 1, P, W.t, W.place, x, lo + (hi - lo) * c, w, h, M, face || 1, { left, flip: left, n: 2, lift: 0.006 }); const o = m.children[n]; if (o) o.traverse((q) => { if (q.isMesh) fit(q, s); }); });
+    [false, true].forEach((left) => { if (left && !W.mirror) return; const n = m.children.length; K.mark(m, 1, P, W.t, W.place, x, lo + (hi - lo) * c, w, h, M, face || 1, { left, flip: left, n: 2, lift: 0.006 }); const o = m.children[n]; if (o) o.userData.onWing = true; if (o) o.traverse((q) => { if (q.isMesh) fit(q, s); }); });
   }
 
   // what each type has: gun [z, angle, side]; probes: stations of the air data probes behind the nose; cut: "bird slicer" aerials in front of the glass
