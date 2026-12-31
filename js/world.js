@@ -1246,7 +1246,7 @@
       // so every cut-off below sits where the object has shrunk to well under a pixel, whatever the resolution or zoom
       const lod = clamp(this.lodK || 1, 0.75, 4), full = this.cullDist || 46000;
       if (cam && this.towns) for (let i = 0; i < this.towns.length; i++) this.towns[i].view(cam, lod); TR.U.uCloudT.value = this.now; if (cam) this.trees.update(cam); if (cam) G.cullParked(this, cam, lod);
-      if (cam && this.treeChunks) { const td = full * 0.55 + 9000, y2 = cam.y * cam.y; for (let i = 0; i < this.treeChunks.length; i++) { const t = this.treeChunks[i], dx = cam.x - t.x, dz = cam.z - t.z;
+      if (cam && this.treeChunks) { const td = full * 0.55 + 9000, y2 = cam.y * cam.y; for (let i = 0; i < this.treeChunks.length; i++) { const t = this.treeChunks[i], dx = cam.x - t.x, dz = cam.z - t.z; if (t.low) t.im.geometry = dx * dx + dz * dz + y2 > t.swap * t.swap ? t.low : t.full;
         if (t.far) { const lim = Math.min(t.far * lod, full) + t.pad; t.im.visible = dx * dx + dz * dz + y2 < lim * lim; } else t.im.visible = Math.abs(dx) < td && Math.abs(dz) < td && cam.y < 60000; } }
       if (cam && this.fineBatches) { for (let i = 0; i < this.fineBatches.length; i++) { const t = this.fineBatches[i], dx = cam.x - t.x, dy = cam.y - t.y, dz = cam.z - t.z, lim = t.far * lod + t.r; t.m.visible = dx * dx + dy * dy + dz * dz < lim * lim; } }
       if (this.spinners) for (let i = 0; i < this.spinners.length; i++) this.spinners[i].m.rotation.y += this.spinners[i].sp * dt;
@@ -1411,20 +1411,10 @@
         return [size * (h > 1000 ? 0.75 : 1), (wood ? 0 : 4) + con + (rnd() < 0.5 ? 2 : 0)];
       };
       this.trees = new TR.Trees(this.scene, (x, z) => this.groundHeight(x, z), plant, (this.parkTrees || []).concat(this.apTrees || [])); this.treeChunks = [];
-      const merge = (parts) => { // parts: [geometry, x, y, z, sx, sy, sz]
-        const pos = [], nor = [], v = new T.Vector3();
-        parts.forEach((p) => { const gg = p[0].index ? p[0].toNonIndexed() : p[0], a = gg.attributes.position, n = gg.attributes.normal;
-          for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i); pos.push(v.x * p[4] + p[1], v.y * p[5] + p[2], v.z * p[6] + p[3]); v.fromBufferAttribute(n, i); nor.push(v.x, v.y, v.z); } });
-        const bg = new T.BufferGeometry(); bg.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); bg.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); return bg;
-      };
       const d = new T.Object3D(), c = new T.Color();
       // farmsteads scattered through the fields
-      const prism = new T.CylinderGeometry(1, 1, 1, 3, 1); prism.rotateX(Math.PI / 2); prism.rotateZ(Math.PI); prism.computeBoundingBox(); { const b = prism.boundingBox; prism.translate(0, -b.min.y, 0); prism.scale(1 / (b.max.x - b.min.x), 1 / (b.max.y - b.min.y), 1); }
-      const flat = (g) => { g = g.index ? g.toNonIndexed() : g; g.computeVertexNormals(); return g; }, box = new T.BoxGeometry(1, 1, 1), yard = new T.CircleGeometry(1, 11); yard.rotateX(-Math.PI / 2);
-      { const a = yard.attributes.position; for (let i = 1; i < a.count - 1; i++) { const k = 0.8 + 0.2 * Math.sin(i * 2.4); a.setX(i, a.getX(i) * k); a.setZ(i, a.getZ(i) * k); } a.setX(a.count - 1, a.getX(1)); a.setZ(a.count - 1, a.getZ(1)); }
-      const parts = [[box, 0, 2.5, 0, 9, 5, 15, 0xffffff], [flat(prism), 0, 4.95, 0, 10, 3.6, 15.8, 0x77706a], [box, 9, 2, 3, 6, 4, 9, 0xd8d4cc], [flat(prism), 9, 3.95, 3, 7, 1.8, 9.6, 0x8a8580], [new T.CylinderGeometry(1, 1, 1, 10), -8, 5, -4, 2.2, 10, 2.2, 0xd9dcdc], [new T.SphereGeometry(1, 10, 4, 0, 6.2832, 0, 1.5708), -8, 10, -4, 2.2, 1.6, 2.2, 0xb4b8ba],
-        [box, 0, 1.9, 7.5, 4, 3.8, 0.24, 0x3a302a], [box, 0, 1.9, -7.5, 4, 3.8, 0.24, 0x3a302a], [box, 9, 1.5, 7.5, 3, 3, 0.24, 0x3a302a], [yard, 1, 0.22, 2, 22, 1, 19, 0x7c715f]], tint = (list) => { const g = merge(list), cl = [], c = new T.Color(); list.forEach((p) => { c.set(p[7]); const q = p[0], n = q.index ? q.index.count : q.attributes.position.count; for (let i = 0; i < n; i++) cl.push(c.r, c.g, c.b); }); g.setAttribute('color', new T.Float32BufferAttribute(cl, 3)); return g; };
-      const barn = tint(parts.filter((p) => p[7] === 0xffffff || p[7] === 0xd8d4cc)), rest = tint(parts.filter((p) => p[7] !== 0xffffff && p[7] !== 0xd8d4cc)); // walls take each farm's colour, roofs, silo and yard do not
+      const K = G.Country, barn = K.barn(), rest = K.barnRest(), restLow = K.barnRest(true), yard = K.yard(); // walls take each farm's colour, roofs, silo and yard do not
+      this.close = new K.Near(this.scene); const nearBarns = [];
       const farms = this.farmyards = [];
       for (let i = 0; i < 16000 && farms.length < 1400; i++) {
         let x = r.range(-70000, 6500), z = r.range(-60000, 20000); const f = G.Fields.at(x, z), off = Math.sign(f.s || 1) * 20 - f.s; if (Math.abs(off) > 190) continue; if (f.ax) z += off; else x += off; const ry = f.ax ? 0 : Math.PI / 2;
@@ -1434,13 +1424,14 @@
         farms.push([x, z, ry]); if (farms.length % 3) this.lamps.push([x + 6, this.rawHeight(x, z) + 4, z + 6, 1, 0.72, 0.4, 0.7, 0]);
       }
       // in squares of country, so that only the farms in view and not too far off are sent
-      const fmat = new T.MeshLambertMaterial({ vertexColors: true }), cols = [0x8a3a2c, 0xd8d2c0, 0x6e5a48, 0xa8a49a, 0x7a3428], squares = new Map();
+      const fmat = this.countryMat = K.material('far'), ymat = K.material('yard'), cols = [0x8a3a2c, 0xd8d2c0, 0x6e5a48, 0xa8a49a, 0x7a3428], squares = new Map();
       farms.forEach((p) => { const k = Math.floor(p[0] / 6000) + ',' + Math.floor(p[1] / 6000); let a = squares.get(k); if (!a) squares.set(k, a = []); a.push(p); });
       squares.forEach((list) => {
-        const pair = [barn, rest].map((g) => new T.InstancedMesh(g, fmat, list.length)); let sx = 0, sz = 0;
-        list.forEach((p, i) => { d.position.set(p[0], this.rawHeight(p[0], p[1]), p[1]); d.scale.setScalar(r.range(0.9, 1.5)); d.rotation.y = p[2] + (r() < 0.5 ? 0 : Math.PI) + r.range(-0.06, 0.06); d.updateMatrix(); pair.forEach((m) => m.setMatrixAt(i, d.matrix)); pair[0].setColorAt(i, c.set(cols[(r() * cols.length) | 0])); sx += p[0]; sz += p[1]; });
-        pair.forEach((m) => { m.computeBoundingSphere(); m.matrixAutoUpdate = false; m.receiveShadow = true; this.scene.add(m); this.treeChunks.push({ im: m, x: sx / list.length, z: sz / list.length, far: 17000, pad: 4500 }); });
+        const pair = [barn, rest, yard].map((g) => new T.InstancedMesh(g, g === yard ? ymat : fmat, list.length)); let sx = 0, sz = 0;
+        list.forEach((p, i) => { d.position.set(p[0], this.rawHeight(p[0], p[1]), p[1]); d.scale.setScalar(r.range(0.9, 1.5)); d.rotation.y = p[2] + (r() < 0.5 ? 0 : Math.PI) + r.range(-0.06, 0.06); d.updateMatrix(); pair.forEach((m) => m.setMatrixAt(i, d.matrix)); pair[0].setColorAt(i, c.set(cols[(r() * cols.length) | 0])); nearBarns.push([p[0], d.position.y, p[1], d.scale.x, d.scale.x, d.scale.x, d.rotation.y, 0xffffff]); sx += p[0]; sz += p[1]; });
+        pair.forEach((m) => { m.computeBoundingSphere(); m.matrixAutoUpdate = false; m.receiveShadow = true; if (m.material === fmat) m.layers.enable(2); this.scene.add(m); this.treeChunks.push({ im: m, x: sx / list.length, z: sz / list.length, far: m.material === fmat ? 17000 : 6500, pad: 4500, low: m.geometry === rest ? restLow : null, full: m.geometry, swap: 5500 }); });
       });
+      this.close.add(K.barnNear, nearBarns, K.NEAR, 40);
     }
 
     // ---------- scenery that fills the open country: villages and pylons along the highways, sprawl round the cities,
@@ -1448,16 +1439,8 @@
     // All instanced and non-colliding, bucketed into chunks so distant ones are skipped.
     _scenery() {
       const r = G.rng(4242), d = new T.Object3D(), col = new T.Color(), v = new T.Vector3(), self = this;
-      const merge = (parts) => { // parts: [geometry, x, y, z, sx, sy, sz, colour, ry]
-        const pos = [], nor = [], cl = [], e = new T.Euler(), q = new T.Quaternion(), m = new T.Matrix4(), nm = new T.Matrix3(), c = new T.Color();
-        parts.forEach((p) => {
-          const gg = p[0].index ? p[0].toNonIndexed() : p[0], a = gg.attributes.position, n = gg.attributes.normal;
-          m.compose(new T.Vector3(p[1], p[2], p[3]), q.setFromEuler(e.set(0, p[8] || 0, 0)), new T.Vector3(p[4], p[5], p[6])); nm.getNormalMatrix(m); c.set(p[7] === undefined ? 0xffffff : p[7]);
-          for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i).applyMatrix4(m); pos.push(v.x, v.y, v.z); v.fromBufferAttribute(n, i).applyMatrix3(nm).normalize(); nor.push(v.x, v.y, v.z); cl.push(c.r, c.g, c.b); }
-        });
-        const bg = new T.BufferGeometry(); bg.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); bg.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); bg.setAttribute('color', new T.Float32BufferAttribute(cl, 3)); return bg;
-      };
-      const mat = new T.MeshLambertMaterial({ vertexColors: true }), flatMat = new T.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+      const K = G.Country, merge = K.merge; // parts: [geometry, x, y, z, sx, sy, sz, colour, ry, what it is made of]
+      const mat = this.countryMat, flatMat = new T.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
       const lists = new Map();
       // item: [x, y, z, sx, sy, sz, ry, colour]
       const put = (key, x, y, z, sx, sy, sz, ry, hex) => { let a = lists.get(key); if (!a) lists.set(key, a = []); a.push([x, y, z, sx, sy, sz, ry, hex]); };
@@ -1471,28 +1454,19 @@
       };
       // out in the fields a house stands by the nearest lane or hedge, square to it, never in the middle of the crop
       const byLane = (x, z) => { if (farmF(x, z, forestF(x, z)) < 0.4) return null; const f = G.Fields.at(x, z), off = Math.sign(f.s || 1) * 17 - f.s, X = x + (f.ax ? 0 : off), Z = z + (f.ax ? off : 0); return Math.abs(off) > 190 ? null : [X, Z, f.ax ? 0 : Math.PI / 2]; };
-      const B = new T.BoxGeometry(1, 1, 1), CY = new T.CylinderGeometry(1, 1, 1, 8), CN4 = new T.ConeGeometry(1, 1, 4, 1), CN = new T.ConeGeometry(1, 1, 8, 1), ICO = new T.IcosahedronGeometry(1, 0), SPH = new T.SphereGeometry(1, 8, 6);
+      const B = new T.BoxGeometry(1, 1, 1), CY = new T.CylinderGeometry(1, 1, 1, 14), CN4 = new T.ConeGeometry(1, 1, 4, 1), CN = new T.ConeGeometry(1, 1, 14, 1), ICO = new T.IcosahedronGeometry(1, 0), SPH = new T.SphereGeometry(1, 20, 12);
       const HC = new T.CylinderGeometry(1, 1, 1, 10, 1, false, Math.PI / 2, Math.PI); HC.rotateX(Math.PI / 2);
-      const TAP = new T.CylinderGeometry(0.68, 1, 1, 7), TRK = new T.CylinderGeometry(1, 1, 1, 5, 1, true); // trunks: five open sides
+      const TRK = new T.CylinderGeometry(1, 1, 1, 5, 1, true); // trunks: five open sides
       const DISC = new T.CircleGeometry(1, 48); DISC.rotateX(-Math.PI / 2); const SEC_A = new T.CircleGeometry(1, 20, 0, Math.PI * 0.8); SEC_A.rotateX(-Math.PI / 2); const SEC_B = new T.CircleGeometry(1, 28, Math.PI * 0.8, Math.PI * 1.2); SEC_B.rotateX(-Math.PI / 2);
       const FY = 0.35; // every flat piece lies at one height: they never overlap, so nothing can flicker
       const PLN = new T.PlaneGeometry(1, 1); PLN.rotateX(-Math.PI / 2);
-      // a pitched roof one metre wide, high and long, and a pane in a wall: enough to read as a house from the air and from a field away
-      const PRG = new T.BufferGeometry(); PRG.setAttribute('position', new T.Float32BufferAttribute([-0.5, 0, 0.5, 0.5, 0, 0.5, 0, 1, 0.5, 0.5, 0, -0.5, -0.5, 0, -0.5, 0, 1, -0.5, 0.5, 0, 0.5, 0.5, 0, -0.5, 0, 1, -0.5, 0.5, 0, 0.5, 0, 1, -0.5, 0, 1, 0.5, -0.5, 0, -0.5, -0.5, 0, 0.5, 0, 1, 0.5, -0.5, 0, -0.5, 0, 1, 0.5, 0, 1, -0.5], 3)); PRG.computeVertexNormals();
-      const PANE = new T.PlaneGeometry(1, 1), pane = (L, x, y, z, w, h, ry, hex, rim) => { const nx = Math.sin(ry), nz = Math.cos(ry); if (rim) L.push([PANE, x + nx * 0.04, y, z + nz * 0.04, w + 0.3, h + 0.3, 1, 0xf4f0e6, ry]); L.push([PANE, x + nx * 0.08, y, z + nz * 0.08, w, h, 1, hex, ry]); };
-      const farmhouse = () => { const L = [[B, 0, 2.5, 0, 8.4, 5, 12, 0xffffff], [PRG, 0, 4.9, 0, 8.4, 3.3, 12, 0xffffff], [PRG, 0, 4.78, 0, 9.4, 3.72, 11.9, 0x6e4236], [B, 1.6, 7.7, 3.4, 0.9, 2.6, 0.9, 0x6e3b30], [B, 6.1, 1.4, -2, 4, 2.8, 6, 0xd8d2c4], [PRG, 6.1, 2.75, -2, 5, 1.7, 6.6, 0x5e4a40], [B, 0, 0.2, 0, 8.7, 0.7, 12.3, 0x8c867c]];
-        [-4, 0, 4].forEach((z) => { pane(L, -4.2, 3.9, z, 1.1, 1.3, -Math.PI / 2, 0x28323a, 1); if (z) pane(L, -4.2, 1.5, z, 1.1, 1.4, -Math.PI / 2, 0x28323a, 1); if (z > 0) pane(L, 4.2, 1.6, z, 1.1, 1.4, Math.PI / 2, 0x28323a, 1); pane(L, 4.2, 3.9, z, 1.1, 1.3, Math.PI / 2, 0x28323a, 1); });
-        pane(L, -4.2, 1.15, 0, 1.2, 2.1, -Math.PI / 2, 0x4a3426); [-2, 2].forEach((x) => { pane(L, x, 3.8, 6, 1.1, 1.3, 0, 0x28323a, 1); pane(L, x, 1.5, 6, 1.1, 1.4, 0, 0x28323a, 1); pane(L, x, 3.8, -6, 1.1, 1.3, Math.PI, 0x28323a, 1); }); pane(L, 8.1, 1.3, -2, 3.4, 2.2, Math.PI / 2, 0x5a4a3c); return L; };
       const geos = {
-        flatHouse: merge([[B, 0, 3, 0, 11, 6, 9, 0xffffff], [B, 0, 6.4, -4.3, 11, 0.8, 0.4, 0xffffff], [B, 0, 6.4, 4.3, 11, 0.8, 0.4, 0xffffff], [B, 2.5, 7.2, -1, 3, 2.4, 3.4, 0xf2ecdc], [CY, -3, 7, 2, 0.8, 1.6, 0.8, 0xe8e8e4], [B, 0, 1.6, 4.6, 2, 3.2, 0.2, 0x4a3a2c], [B, 7.5, 1.5, 1, 4, 3, 5, 0xeee6d2]]),
-        flatHouse2: merge([[B, 0, 4.8, 0, 12, 9.6, 12, 0xffffff], [B, 0, 10, 0, 12.4, 0.8, 12.4, 0xe2d8c2], [B, -3, 10.9, -3, 3.2, 2.5, 3.6, 0xf2ecdc], [CY, 3, 11.2, 3, 0.85, 1.6, 0.85, 0xe8e8e4], [CY, 1, 11.2, 3, 0.85, 1.6, 0.85, 0x2c2c2c], [B, 0, 5, 6.5, 6, 1, 1.2, 0xd8ceb8]]),
-        gableHouse: merge(farmhouse()),
-        minaret: merge([[B, 0, 3.5, 0, 9, 7, 9, 0xf2ecdc], [SPH, 0, 7, 0, 3.2, 3, 3.2, 0x4f8f6a], [B, 6.5, 3, -3, 3, 6, 3, 0xf2ecdc], [CY, 6.5, 14, -3, 1.1, 16, 1.1, 0xf2ecdc], [CY, 6.5, 19, -3, 1.9, 0.7, 1.9, 0xe6dcc6], [CN, 6.5, 24.5, -3, 1.3, 5, 1.3, 0x4f8f6a]]),
-        steeple: merge([[B, 0, 4, 0, 9, 8, 16, 0xd8d2c4], [CN4, 0, 10.5, 0, 7.5, 5, 12.5, 0x5c3a32, Math.PI / 4], [B, 0, 9, -10, 5, 18, 5, 0xd8d2c4], [CN4, 0, 23, -10, 4, 10, 4, 0x3c4a44, Math.PI / 4]]),
+        flatHouse: K.flat(), flatHouse2: K.flat2(), gableHouse: K.house(),
+        minaret: merge([[B, 0, 3.5, 0, 9, 7, 9, 0xf2ecdc, 0, 10], [SPH, 0, 7, 0, 3.2, 3, 3.2, 0x4f8f6a], [B, 6.5, 3, -3, 3, 6, 3, 0xf2ecdc, 0, 10], [CY, 6.5, 14, -3, 1.1, 16, 1.1, 0xf2ecdc, 0, 1], [CY, 6.5, 19, -3, 1.9, 0.7, 1.9, 0xe6dcc6], [CN, 6.5, 24.5, -3, 1.3, 5, 1.3, 0x4f8f6a]]),
+        steeple: merge([[B, 0, 4, 0, 9, 8, 16, 0xd8d2c4, 0, 10], [CN4, 0, 10.5, 0, 7.5, 5, 12.5, 0x7c4a3a, Math.PI / 4, 3], [B, 0, 9, -10, 5, 18, 5, 0xd8d2c4, 0, 10], [CN4, 0, 23, -10, 4, 10, 4, 0x4c5a54, Math.PI / 4, 4]]),
         waterTower: merge([[CY, 0, 9, 0, 0.9, 18, 0.9, 0xb8b8b4], [CY, 0, 20, 0, 4.2, 5, 4.2, 0xe8e8e4], [CN, 0, 23.6, 0, 4.4, 2.2, 4.4, 0xcfcfc8]]),
         pylon: merge([[CN4, 0, 17, 0, 3.4, 34, 3.4, 0x9aa0a6, Math.PI / 4], [B, 0, 27, 0, 16, 0.5, 0.5, 0x9aa0a6], [B, 0, 22, 0, 12, 0.5, 0.5, 0x9aa0a6], [B, 0, 32, 0, 9, 0.5, 0.5, 0x9aa0a6]]),
-        rock: merge([[ICO, 0, 0.35, 0, 1, 0.62, 0.9, 0xffffff]]),
-        mesa: merge([[TAP, 0, 0.5, 0, 1, 1, 1, 0xffffff], [TAP, 0.15, 0.3, -0.1, 1.45, 0.6, 1.35, 0xe6d2c2, 0.6], [TAP, -0.2, 1.1, 0.15, 0.5, 0.35, 0.45, 0xf0e0d0, 1.3], [ICO, -0.9, 0.2, 0.7, 0.55, 0.45, 0.6, 0xdcc6b4], [ICO, 1.0, 0.15, -0.6, 0.5, 0.35, 0.5, 0xe8d4c4]]),
+        rock: K.stone('rock'), rock2: K.stone('rock2'), boulder: K.stone('boulder'), mesa: K.mesa(5), mesa2: K.mesa(23),
         olive: merge([[ICO, 0, 2.8, 0, 3, 2.3, 3, 0xffffff], [TRK, 0, 0.8, 0, 0.3, 1.6, 0.3, 0x6a5238]]),
         palm: merge([[TRK, 0, 4.5, 0, 0.32, 9, 0.32, 0x8a7250], [ICO, 0, 9.4, 0, 3.4, 1.3, 3.4, 0x3f6a2c], [ICO, 0, 8.6, 0, 2.2, 1.6, 2.2, 0x4f7a34]]),
         greenhouse: merge([[HC, 0, 0, 0, 4, 3, 44, 0xffffff]]),
@@ -1500,9 +1474,8 @@
         solar: merge([[B, 0, 1.6, 0, 110, 0.15, 3.6, 0x1c2d52], [B, -40, 0.7, 0, 0.3, 1.4, 0.3, 0x8a8c8e], [B, 0, 0.7, 0, 0.3, 1.4, 0.3, 0x8a8c8e], [B, 40, 0.7, 0, 0.3, 1.4, 0.3, 0x8a8c8e]]),
         mast: merge([[CY, 0, 30, 0, 0.6, 20, 0.6, 0xc8102e], [CY, 0, 10, 0, 0.7, 20, 0.7, 0xf2f2f2], [CY, 0, 50, 0, 0.5, 20, 0.5, 0xf2f2f2], [B, 0, 1.5, 3, 4, 3, 4, 0xb8b8b4]]),
         turbine: merge([[CY, 0, 40, 0, 1.6, 80, 1.6, 0xf0f0ee], [B, 0, 81, 0.5, 3, 3, 8, 0xf0f0ee]]),
-        boulder: null, disc: DISC, sectorA: SEC_A, sectorB: SEC_B, field: PLN
+        disc: DISC, sectorA: SEC_A, sectorB: SEC_B, field: PLN
       };
-      geos.boulder = geos.rock;
       const flatKeys = { disc: 1, sectorA: 1, sectorB: 1, field: 1 };
       [DISC, SEC_A, SEC_B, PLN].forEach((g) => g.setAttribute('color', new T.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1), 3)));
       const CREAM = [0xf2ecdc, 0xeae2cf, 0xf6f1e4, 0xe4dac4, 0xd9cdb2, 0xf8f4ea], TEMP = [0xe8e2d2, 0xd9c9a8, 0xc9d6dc, 0xe6d5c3, 0xdcc0a6, 0xf0ede6, 0xbfc9d6];
@@ -1546,7 +1519,7 @@
       for (let i = 0; i < 70000; i++) {
         const x = r.range(-82000, 7000), z = r.range(12000, 66000); if (desertF(x, z) < 0.5 || r() > 0.45 + flatMask(x, z)) continue;
         const h = ok(x, z); if (h < 0) continue; const s = r.range(2, 9) * (r.chance(0.08) ? 3 : 1);
-        put(s > 12 ? 'boulder' : 'rock', x, h - s * 0.15, z, s * r.range(0.8, 1.4), s * r.range(0.7, 1.5), s * r.range(0.8, 1.4), r() * 6.28, r.pick([0xb89a70, 0xa8845c, 0xc4a57c, 0x9a7654, 0xb08060]));
+        put(s > 12 ? 'boulder' : i & 1 ? 'rock' : 'rock2', x, h - s * 0.15, z, s * r.range(0.8, 1.4), s * r.range(0.7, 1.5), s * r.range(0.8, 1.4), r() * 6.28, r.pick([0xb89a70, 0xa8845c, 0xc4a57c, 0x9a7654, 0xb08060]));
       }
       const jordan = (n) => CITIES.find((c) => c.name === n);
       // sandstone mesas ring Petra, standing in for the mountains the valley is cut into
@@ -1555,7 +1528,7 @@
           const a = r() * 6.283, rr = r.range(1500, 7500), x = c.x + Math.cos(a) * rr, z = c.z + Math.sin(a) * rr;
           if (x > c.x - 3900 && x < c.x - 950 && z > c.z - 1500 && z < c.z + 650) continue;
           const h = ok(x, z); if (h < 0 || this.roadPaths.some((pp) => pp.some((p, k) => k % 3 === 0 && Math.abs(p.x - x) < 220 && Math.abs(p.z - z) < 220))) continue;
-          const s = r.range(45, 150); put('mesa', x, h - 2, z, s, r.range(30, 95), s * r.range(0.7, 1.3), r() * 6.28, r.pick([0xc8b09c, 0xbca48e, 0xd2bca4, 0xb09a86, 0xd8c4ac]));
+          const s = r.range(45, 150); put(i & 1 ? 'mesa' : 'mesa2', x, h - 2, z, s, r.range(30, 95), s * r.range(0.7, 1.3), r() * 6.28, r.pick([0xc8b09c, 0xbca48e, 0xd2bca4, 0xb09a86, 0xd8c4ac]));
         } }
       // olive groves on the plains of the north and round Madaba, date palms by the Dead Sea and the desert towns
       const grove = (cx, cz, key, nx, nz, sp, hexes) => {
@@ -1623,22 +1596,24 @@
         const rm = new T.Mesh(rotorG, rotMat); rm.position.set(x, h + 81, z + 5); rm.rotation.z = k * 0.7; this.scene.add(rm); this.rotors.push({ m: rm, sp: 1.1 + (k % 3) * 0.15, x, z });
       }
       // build the instanced meshes, split into chunks; small things get small chunks and a short draw distance (see update)
-      const FAR = { rock: 6500, tent: 7000, olive: 9000, palm: 9000, pylon: 12000, greenhouse: 15000, flatHouse: 17000, flatHouse2: 17000, gableHouse: 17000, solar: 17000, waterTower: 20000, minaret: 22000, steeple: 22000 };
+      const FAR = { rock: 6500, rock2: 6500, tent: 7000, olive: 9000, palm: 9000, pylon: 12000, greenhouse: 15000, flatHouse: 17000, flatHouse2: 17000, gableHouse: 17000, solar: 17000, waterTower: 20000, minaret: 22000, steeple: 22000 };
+      const lows = { flatHouse: K.flat(true), flatHouse2: K.flat2(true), gableHouse: K.house(true), mesa: K.mesa(5, true), mesa2: K.mesa(23, true) }; // for whole chunks far away
       lists.forEach((list, key) => {
-        const buckets = new Map(), far = FAR[key] || 0, CH = far && far < 10000 ? 3000 : far ? 6000 : 8000;
+        const buckets = new Map(), far = FAR[key] || 0, mesa = /^mesa/.test(key), CH = mesa || (far && far < 10000) ? 3000 : far ? 6000 : 8000, low = lows[key] || null;
         list.forEach((it) => { const k = Math.floor(it[0] / CH) + ',' + Math.floor(it[2] / CH); let a = buckets.get(k); if (!a) buckets.set(k, a = []); a.push(it); });
         buckets.forEach((items) => {
           const im = new T.InstancedMesh(geos[key], flatKeys[key] ? flatMat : mat, items.length); let sx = 0, sz = 0;
           items.forEach((it, i) => { d.position.set(it[0], it[1], it[2]); d.scale.set(it[3], it[4], it[5]); d.rotation.set(0, it[6], 0); d.updateMatrix(); im.setMatrixAt(i, d.matrix); im.setColorAt(i, col.set(it[7])); sx += it[0]; sz += it[2]; });
-          im.computeBoundingSphere(); im.matrixAutoUpdate = false; if (!flatKeys[key]) im.castShadow = false; im.receiveShadow = !!flatKeys[key] || /House$/.test(key);
-          this.scene.add(im); this.treeChunks.push({ im, x: sx / items.length, z: sz / items.length, far, pad: CH * 0.75 });
+          im.computeBoundingSphere(); im.matrixAutoUpdate = false; if (!flatKeys[key]) im.castShadow = false; im.receiveShadow = !!flatKeys[key] || /House|rock|boulder|mesa/.test(key); if (/House|rock|boulder|mesa|minaret|steeple|waterTower|tent|greenhouse/.test(key)) im.layers.enable(2); // these throw shadows on the land
+          this.scene.add(im); this.treeChunks.push({ im, x: sx / items.length, z: sz / items.length, far, pad: CH * 0.75, low, full: geos[key], swap: mesa ? 3200 : 5500 });
         });
       });
+      [['gableHouse', K.houseNear], ['flatHouse', K.flatNear], ['flatHouse2', K.flat2Near]].forEach((q) => this.close.add(q[1], lists.get(q[0]), K.NEAR, 60)); ['rock', 'rock2', 'boulder'].forEach((k) => this.close.add(() => K.stone(k, true), lists.get(k), K.STONE, 90, true));
       this.sceneryCount = 0; lists.forEach((l) => { this.sceneryCount += l.length; });
     }
 
     // last thing before a frame is drawn: choose the ground patches this camera needs
-    view(camera, dens) { const y = Math.max(camera.position.y, 1), far = 3.3 / dens / G.airK(y, 0); this.land.update(camera, far); this.abroad.update(camera, far); this.trees.view(camera); (this.street || (this.street = new G.Street(this))).view(camera); (this.fittings || (this.fittings = new G.Fittings(this))).view(camera.position); (this.rocks || (this.rocks = new G.Rocks(this))).view(camera.position); (this.crowd || (this.crowd = new G.Crowd(this))).view(camera); G.Flora.view(this, camera); }
+    view(camera, dens) { const y = Math.max(camera.position.y, 1), far = 3.3 / dens / G.airK(y, 0); this.land.update(camera, far); this.abroad.update(camera, far); this.trees.view(camera); (this.street || (this.street = new G.Street(this))).view(camera); (this.fittings || (this.fittings = new G.Fittings(this))).view(camera.position); (this.rocks || (this.rocks = new G.Rocks(this))).view(camera.position); (this.crowd || (this.crowd = new G.Crowd(this))).view(camera); G.Flora.view(this, camera); this.close.view(camera.position); }
     desertAt(x, z) { return desertF(x, z); }
     // how far the finest ground and the trees reach, from the graphics settings
     setDetail(viewKm, fx) { G.Flora.fine = clamp(fx, 0, 1); this.abroad.range = clamp(viewKm / 46, 0.6, 1.4) * 8000; this.land.range = this.abroad.range / 2; this.trees.far.value = clamp(2200 + 2400 * fx, 2800, 4700); }
