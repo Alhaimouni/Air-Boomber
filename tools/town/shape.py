@@ -5,7 +5,7 @@ and a paint number: 0 keeps its colour, 1 takes the wall colour of the copy in t
 """
 import math, random
 
-SURF = dict(plaster=0, brick=1, concrete=2, stone=3, tiles=4, felt=5, plain=6, glass=7, metal=8, ashlar=9, hall=10, sign=11)
+SURF = dict(plaster=0, brick=1, concrete=2, stone=3, tiles=4, felt=5, plain=6, glass=7, metal=8, ashlar=9, hall=10, sign=11, pane=12, paint=13, lens=14)
 
 
 def hexc(h):

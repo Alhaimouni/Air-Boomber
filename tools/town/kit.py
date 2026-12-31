@@ -29,7 +29,7 @@ else:
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '../..'))
 TILE, SS, COLS = 512, 2, 4       # size of one building's picture, how much larger it is baked, pictures in a row
 POS = 800                        # steps to the metre, unless the model is too wide for that
-VEHICLES = ('cars', 'fuel', 'tugs', 'stairs')
+VEHICLES = ('cars', 'cars2', 'cars3', 'fuel', 'tugs', 'stairs')
 PANES = (SURF['glass'], SURF['hall'])
 lin = lambda c: np.where(np.asarray(c) <= 0.04045, np.asarray(c) / 12.92, ((np.asarray(c) + 0.055) / 1.055) ** 2.4)
 srgb = lambda c: np.where(c <= 0.0031308, c * 12.92, 1.055 * np.maximum(c, 1e-9) ** (1 / 2.4) - 0.055)
@@ -237,6 +237,13 @@ def main():
                 for q, v in zip(f[0], sh):
                     meet.setdefault(key(f, q), []).append(v)
             ao = [[sum(meet[key(f, q)]) / len(meet[key(f, q)]) for q in f[0]] for f in faces]
+        soft = {}  # bodywork: one normal, and one shade, for faces that meet at less than 50 degrees
+        for i, f in enumerate(faces):
+            if f[1] == SURF['paint']:
+                p = [Vector(q) for q in f[0]]
+                big = (p[1] - p[0]).cross(p[2] - p[0]) + ((p[2] - p[0]).cross(p[3] - p[0]) if len(p) > 3 else Vector())
+                for q, v in zip(f[0], ao[i]):
+                    soft.setdefault(tuple(round(c, 3) for c in q), []).append((big, v))
         ids = {}
         C, M, V, N, K, X = [], [], [], [], [], []
         for f, sh in zip(faces, ao):
@@ -247,7 +254,12 @@ def main():
             wid = 0.9 if name in VEHICLES else ids.setdefault(win, ran.random() * (0.12 if surf == SURF['hall'] else 1)) if win else 0  # which windows are lit: halls all night, vehicles never
             k0 = len(V)
             for j, q in enumerate(p):
-                s = sh[j] ** 0.9
+                nv, s = nor, sh[j]
+                if surf == SURF['paint']:
+                    near = [(b, v) for b, v in soft[tuple(round(c, 3) for c in pts[j])] if b.length > 1e-9 and b.normalized().dot(nor) > 0.64]
+                    if near:
+                        nv, s = sum((b for b, v in near), Vector()).normalized(), sum(v for b, v in near) / len(near)
+                s = s ** 0.9
                 if KIT == 'airport':  # wide bare walls: thin ribs must not draw triangles of shade on them
                     e = min(1, max(0, (s - 0.35) / 0.3))
                     s += (1 - s) * 0.85 * e * e * (3 - 2 * e)
@@ -256,7 +268,7 @@ def main():
                 M.append((1 if glass else 0, 1 if paint == 1 else 0, wid if glass else 1 if paint == 2 else 0, 1))
                 e = uv[j] if uv else (0, 0)
                 V.append((round(q.x * steps), round(q.z * steps), round(-q.y * steps), int(e[0] + 2 * e[1])))  # to the axes of the game
-                N.append((round(nor.x * 127), round(nor.z * 127), round(-nor.y * 127), surf))
+                N.append((round(nv.x * 127), round(nv.z * 127), round(-nv.y * 127), surf))
                 K.append((round(wid * 255), round(s * 255), 0, 0) if glass else (*[int(v) for v in np.round(srgb(l) * 255)], paint))
             X += [k0 + t for j in range(1, len(p) - 1) for t in (0, j, j + 1)]
         uvs, dens = pack(low, size)
