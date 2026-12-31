@@ -11,6 +11,7 @@
       R *= 1 + 0.06 * Math.sin(v.x * 7 + f[0]) * Math.sin(v.y * 9 + f[1]) + 0.05 * Math.sin(v.z * 13 + f[2] + v.x * 5); p.setXYZ(i, v.x * R, v.y * R, v.z * R); }
     g.computeVertexNormals(); g.deleteAttribute('uv'); return g; // one normal to a face: hard edges
   }
+  G.rockShape = rock;
   function material() {
     const m = new T.MeshLambertMaterial(), S0 = G.WX.S0;
     m.onBeforeCompile = (sh) => {
