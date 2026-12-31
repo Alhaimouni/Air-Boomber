@@ -53,7 +53,7 @@
     put('tanks', 706, 345, W, 'Fuel farm', 'hangar');
     // ---- the land side: car park, trees, the name of the airport on a wall
     const n = P.cars, z0 = -n * 21 / 2 + 10.5;
-    for (let i = 0; i < n; i++) { [676, 693, 698.4, 715.4, 720.8].forEach((x, k) => { if (r() < (P.base && k < 5 && x > 680 ? 0 : 0.86)) put('cars', x, z0 + i * 21, k % 2 ? W : -W, null, 'small', { b: { value: 0 } }); }); if (i % 3 === 1 && !P.base) mast(704, z0 + i * 21 + 10.5); }
+    for (let i = 0; i < n; i++) { [676, 693, 698.4, 715.4, 720.8].forEach((x, k) => { if (r() < (P.base && k < 5 && x > 680 ? 0 : 0.86)) put(['cars', 'cars2', 'cars3'][(i * 2 + k) % 3], x, z0 + i * 21, k % 2 ? W : -W, null, 'small', { b: { value: 0 } }); }); if (i % 3 === 1 && !P.base) mast(704, z0 + i * 21 + 10.5); }
     if (P.sign) put(P.sign, 667, -half - 40, W, null, 'small');
     out.lot = P.base ? [668, 684, z0 - 14, z0 + (n - 1) * 21 + 14] : [668, 730, z0 - 14, z0 + (n - 1) * 21 + 14];
     if (P.tree === 'palm') for (let z = out.lot[2] - 40; z < out.lot[3] + 40; z += 13) put('palm', 664, z, r() * 6.28, null, 'small');
