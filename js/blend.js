@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   const T = THREE, K = G.AF, VER = 2, all = {};
-  const IDS = 'f16 f22 f35 f14 x29 su27 mig29 su57 su47 rafale typhoon j20 a10 b52 b1 tu160 xb70 b2 f117 sr71'.split(' ');
+  const IDS = 'f16 f22 f35 f14 x29 su27 mig29 su57 su47 rafale typhoon j20 a10 b52 b1 tu160 xb70 b2 f117 sr71 a320 a380 b747 concorde an225 beluga'.split(' ');
   const B = G.Blend = {
     has: (id) => IDS.indexOf(id) >= 0, ready: (id) => !!(all[id] && all[id].data), settled: (id) => !B.has(id) || !!(all[id] && (all[id].data || all[id].failed)),
     // fetches the model of a type; the promise ends with true once it can be used
