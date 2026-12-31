@@ -16,7 +16,7 @@
   const picture = (url) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error(url)); i.crossOrigin = 'anonymous'; i.src = url; });
   async function load(key) {
     const n = SETS[key][0], count = SETS[key][1], out = new Uint8Array(n * n * 4 * count), c = document.createElement('canvas'); c.width = n; c.height = n * 3; const x = c.getContext('2d', { willReadFrequently: true });
-    const imgs = await Promise.all(Array.from({ length: count }, (_, i) => picture('img/photo/' + key + i + '.webp?v=1')));
+    const imgs = await Promise.all(Array.from({ length: count }, (_, i) => picture('img/photo/' + key + i + '.webp?v=1'))); await window.Loading.over; // the work on them waits until the menu is up, so it does not hold up the start
     for (let l = 0; l < count; l++) {
       x.drawImage(imgs[l], 0, 0); const d = x.getImageData(0, 0, n, n * 3).data, m = n - 1, at = n * n * 4, k = n / 1024 * 2.2; let o = l * at;
       for (let j = 0; j < n; j++) { const up = ((j + m) & m) * n, dn = ((j + 1) & m) * n, row = j * n; for (let i = 0; i < n; i++, o += 4) {

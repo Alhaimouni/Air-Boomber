@@ -13,7 +13,7 @@
     if (tiles[kind]) return tiles[kind];
     const t = new T.DataTexture(new Uint8Array([128, 128, 128, 0]), 1, 1, T.RGBAFormat); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true;
     const e = tiles[kind] = { t: { value: t }, size: SIZE[kind], ready: null }, im = new Image();
-    e.ready = new Promise((ok) => { im.onerror = ok; im.onload = async () => { // without the picture the paint is plain
+    e.ready = new Promise((ok) => { im.onerror = ok; im.onload = async () => { await window.Loading.over; // after the start of the game, not in the middle of it. Without the picture the paint is plain
       const n = im.width, h = n / 4, d = new Uint8Array(n * n * 4), c = document.createElement('canvas'); c.width = n; c.height = h; const x = c.getContext('2d', { willReadFrequently: true });
       for (let p = 0; p < 4; p++) for (let q = 0; q < 4; q++) { x.drawImage(im, 0, p * n + q * h, n, h, 0, 0, n, h); const s = x.getImageData(0, 0, n, h).data; for (let i = 0, o = q * h * n * 4 + p, l = s.length; i < l; i += 4, o += 4) d[o] = s[i]; await new Promise((r) => setTimeout(r, 0)); } // a strip at a time, so the menu keeps moving
       t.dispose(); t.image = { data: d, width: n, height: n }; t.needsUpdate = true; ok(); }; });
