@@ -286,6 +286,17 @@ window.G = {};
       stats: 'Mach 3.3 · 85,000 ft · unarmed · 2 × J58 turbo-ramjets'
     }
     ,{
+      // the fastest crewed aircraft of all: Mach 6.7 and 108 km high, dropped from a B-52 and landed on skids. js/x15.js flies it
+      id: 'x15', name: 'North American X-15', role: 'Rocket research aircraft', origin: 'USA', price: 1400000, civil: true, drop: true,
+      mass: 5900, S: 18.6, span: 6.8, length: 15.45, thrustDry: 0, thrustAB: 0, machThrust: 0, wet: 14200, thrust: 253500,
+      CL0: 0.02, CLa: 3.3, alphaStall: 0.4, flapCL: 0.18, CD0: 0.034, k: 0.2, CDw: 0.05,
+      maxG: 7, minG: -2, rollRate: 2.2, pitchRate: 0.5, yawRate: 0.14, tauRoll: 0.22, tauPitch: 0.3,
+      qRef: 7000, machLimit: 6.7, ceiling: 108000, wheelM: 5.7, wheelN: -6, gearH: 1.33, maxRot: 0.15, sinkLimit: 5, spool: 1, landPay: 300000, landText: 'X-15 back on the ground',
+      weapons: [], flares: 0, cam: { dist: 27, height: 4.4, cockpit: [0, 0.63, -4.42] },
+      sound: { whine: [50, 80, 0, 'sine'], roar: [420, 0.9], rumble: [90, 1.0], ab: 1.5 },
+      stats: 'Mach 6.7 · 108 km · 254 kN rocket engine'
+    }
+    ,{
       // the largest aircraft ever built: 88.4 m span, 84 m long, 640 t at take-off, six engines
       id: 'an225', name: 'Antonov An-225 Mriya', role: 'Heaviest aircraft ever built (civil cargo)', origin: 'Ukraine', price: 1800000, civil: true,
       mass: 450000, S: 905, span: 88.4, length: 84.0,

@@ -138,7 +138,7 @@
     { const y = K.under(m, 0, 0); if (y != null) m.add(at(new T.Mesh(lg, G.navMats.beacon), 0, y, 0)); const zt = big ? -spec.length * 0.05 : 1.2, yt = K.over(m, 0, zt, cv); if (yt != null) m.add(at(new T.Mesh(lg, G.navMats.beacon), 0, yt, zt)); }
       return; }
     const aerial = K.paint(0x3f454b, 0.6); aerial.color.lerp(ud.baseColor, spec.civil ? 0.85 : 0.5); K.coat(aerial, { kind: 'trim' }); aerial.userData.noPaint = true;
-    const blade = (z, h, c, up) => { if (stealth || spec.id === 'sr71') return; const y = up ? K.over(m, 0, z, cv) : K.under(m, 0, z); if (y == null) return; const f = K.fin([[0, -0.06], [c * 0.62, h], [c * 0.95, h], [c * 0.92, -0.06]], c * 0.09, aerial); f.position.set(0, y, z); if (!up) f.scale.y = -1; m.add(f); };
+    const blade = (z, h, c, up) => { if (stealth || spec.id === 'sr71' || spec.drop) return; const y = up ? K.over(m, 0, z, cv) : K.under(m, 0, z); if (y == null) return; const f = K.fin([[0, -0.06], [c * 0.62, h], [c * 0.95, h], [c * 0.92, -0.06]], c * 0.09, aerial); f.position.set(0, y, z); if (!up) f.scale.y = -1; m.add(f); };
     if (!big) { // fighters: pilot and seat, blade antennas, bombs on wing pylons
       const e = spec.cam.cockpit, core = ud.core || m, hp = (o, x, y, z) => { o.userData.fpHide = true; o.position.set(e[0] + (x || 0), e[1] + (y || 0), e[2] + (z || 0)); (body ? body : core).add(o); return o; }, wrap = (o) => { const g = new T.Group(); g.add(o); return g; };
       let body = ud.driver = new T.Group(); body.userData.fpHide = true; core.add(body); // the one in the seat, kept apart so that the seat can be empty
@@ -146,7 +146,7 @@
       hp(new T.Mesh(K.pilotGeo(), K.bagMat())); const v = new T.Mesh(new T.SphereGeometry(0.1425, 36, 14, Math.PI, Math.PI, 0.95, 0.92), vis); v.scale.set(0.962, 1.05, 1.17); hp(v, 0, -0.008, 0.096); // the visor
       body = null; if (!K.pit) hp(K.seat(new K.Bag(), 0, 0, 0).mesh());
       blade(0.4, 0.21, 0.26, true); blade(-spec.length * 0.06, 0.16, 0.22, false);
-      { const hl = core.children.find((o) => o.userData.loft), z = e[2] - (spec.id === 'a10' ? 0.1 : 0.75); if (hl) { const q = K.loft.sec(hl.userData.loft.rows, z), dg = 0.2 / Math.max(0.3, q[2] - q[4]) * 57; K.markBody(core, hl, z, dg * 0.9, 0.2, dg, K.decal('eject')); if (spec.id !== 'f16' && spec.id !== 'f35') K.markBody(core, hl, z + 0.62, dg * 0.7, 0.5, dg * 0.5, K.decal('text', 'RESCUE ►', '#8f7a35')); } } // ejection seat and rescue markings by the cockpit
+      { const hl = core.children.find((o) => o.userData.loft), z = e[2] - (spec.id === 'a10' ? 0.1 : 0.75); if (hl && !spec.drop) { const q = K.loft.sec(hl.userData.loft.rows, z), dg = 0.2 / Math.max(0.3, q[2] - q[4]) * 57; K.markBody(core, hl, z, dg * 0.9, 0.2, dg, K.decal('eject')); if (spec.id !== 'f16' && spec.id !== 'f35') K.markBody(core, hl, z + 0.62, dg * 0.7, 0.5, dg * 0.5, K.decal('text', 'RESCUE ►', '#8f7a35')); } } // ejection seat and rescue markings by the cockpit
       const first = spec.weapons[0], py = info && info.pylons;
       if (first && py) {
         const w = G.WEAPONS[first.type]; ud.stores = []; const list = [], HT = K.heights(m);
@@ -184,6 +184,7 @@
       case 'spoiler': return A.sp * mx;
       case 'spoilr': return Math.max(A.sp, clamp(st.roll * sd, 0, 1) * 0.6) * mx;
       case 'brake': return st.brake * mx;
+      case 'skid': return (1 - st.gear) * mx;
       case 'sweep': return st.sweep || 0;
       case 'nose': return clamp((st.gear || 0) * 0.4 + (st.flaps || 0) * 0.6, 0, 1) * mx; // Concorde: 5 degrees with the wheels down, 12.5 with the flaps
     }
@@ -201,7 +202,7 @@
     if (ud.surf) for (let i = 0; i < ud.surf.length; i++) { const s = ud.surf[i]; s.pivot.quaternion.setFromAxisAngle(s.axis, surfAngle(s, st, A) * s.sgn); }
     K.flameT.value = (K.flameT.value + dt) % 1000; if (ud.abMat) ud.abMat.emissiveIntensity = 0.05 * st.rpm + 2.8 * st.ab;
     if (ud.nz) { ud.nz.value.z = -0.24 * sstep(0.15, 0.85, st.rpm) + 0.3 * st.ab; ud.nz.value.w = st.ab * (0.92 + 0.08 * Math.sin(K.flameT.value * 47)); } // wide open at idle, closed down at full dry power, open again in afterburner
-    A.dy = 0;
+    A.dy = 0; if (ud.ventral) ud.ventral.visible = st.gear < 0.01; // the X-15 drops the lower half of its bottom fin to land
     if (ud.legs) {
       const gr = st.gear, d = ud.oleoD;
       ud.gear.visible = gr > 0.03;
@@ -279,7 +280,7 @@
     K.full = !opt.noCockpit || !!opt.detail;
     K.glass = glassMat(defGlass(spec));
     if (spec.id === 'a320' && pt.livery != null && opt.livery == null) opt = Object.assign({}, opt, { livery: pt.livery });
-    K.id = spec.id; K.pit = false; K.wicks = STEALTH.indexOf(spec.id) >= 0 || spec.id === 'sr71' || spec.rocket ? 0 : clamp(spec.span / 11, 1, 3); const info = builders[spec.id](spec, opt), m = info.m; if (K.full && G.Blend && !opt.plain) m.userData.plain = !G.Blend.dress(m, spec) && G.Blend.has(spec.id); const nav = Object.values(G.navMats), ud = m.userData;
+    K.id = spec.id; K.pit = false; K.wicks = STEALTH.indexOf(spec.id) >= 0 || spec.id === 'sr71' || spec.rocket || spec.drop ? 0 : clamp(spec.span / 11, 1, 3); const info = builders[spec.id](spec, opt), m = info.m; if (K.full && G.Blend && !opt.plain) m.userData.plain = !G.Blend.dress(m, spec) && G.Blend.has(spec.id); const nav = Object.values(G.navMats), ud = m.userData;
     if (info.gear) K.gear(m, spec, info.gear); if (ud.gear) m.remove(ud.gear);
     if (ud.tipAft) ud.tips = [1, -1].map((sd) => [ud.tipAft.x * sd, ud.tipAft.y, ud.tipAft.z]); else ud.tips = [];
     decorate(m, spec, opt, info);

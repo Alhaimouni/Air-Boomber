@@ -5,7 +5,7 @@
   const $ = (id) => document.getElementById(id), BACK = { modes: 'home', plane: 'modes', story: 'home' };
   const TITLES = { modes: 'Choose a mode', plane: 'Choose your aircraft', story: 'The Lantern War' };
   const KEYS = { home: '↑ ↓ and Enter to choose · drag to look around', modes: '← → and Enter to choose · Esc back', plane: 'Arrows change the aircraft · Enter starts · Esc back · drag to look around · L lights', story: '↑ ↓ chapter · Enter starts · Esc back' };
-  const SHORT = { f16: 'F-16', f16jo: 'F-16 Jordan', a320: 'A320', su27: 'Su-27', a10: 'A-10', f35: 'F-35', f22: 'F-22', su47: 'Su-47', x29: 'X-29', f117: 'F-117', f14: 'F-14', xb70: 'XB-70', concorde: 'Concorde', a380: 'A380', b747: '747', su57: 'Su-57', mig29: 'MiG-29', rafale: 'Rafale', typhoon: 'Typhoon', j20: 'J-20', b52: 'B-52', b1: 'B-1B', tu160: 'Tu-160', b2: 'B-2', sr71: 'SR-71', an225: 'An-225', rocket: 'Moon rocket', beluga: 'BelugaXL' };
+  const SHORT = { f16: 'F-16', f16jo: 'F-16 Jordan', a320: 'A320', su27: 'Su-27', a10: 'A-10', f35: 'F-35', f22: 'F-22', su47: 'Su-47', x29: 'X-29', f117: 'F-117', x15: 'X-15', f14: 'F-14', xb70: 'XB-70', concorde: 'Concorde', a380: 'A380', b747: '747', su57: 'Su-57', mig29: 'MiG-29', rafale: 'Rafale', typhoon: 'Typhoon', j20: 'J-20', b52: 'B-52', b1: 'B-1B', tu160: 'Tu-160', b2: 'B-2', sr71: 'SR-71', an225: 'An-225', rocket: 'Moon rocket', beluga: 'BelugaXL' };
   const COLS = 3;
   G.flag = (s) => 'img/flags/' + s.origin.toLowerCase() + '.svg'; // a new country needs its flag there (4 x 3)
   let api = null, tiles = [];
@@ -85,6 +85,7 @@
       if (g.state === 'walk') {
         rows = G.Car.driving ? [['W / S', 'Drive / brake'], ['A / D', 'Steer'], ['Space', 'Handbrake'], ['V', 'Change view'], ['L / F', 'Headlights / horn'], ['E', 'Get out']] : [['W A S D', 'Walk'], ['Shift', 'Run'], ['Space', 'Jump'], ['V', 'Change view'], ['E', 'Get in']];
       } else if (s.rocket) { rows = [['T', 'Launch, autopilot, park it, fly home'], ['W A S D', 'Fly or park it yourself'], ['Shift / Z', 'Engine up / down'], ['V', 'Landing camera']]; tip = 'Press T and it flies to the Moon and lands. Touch W A S D whenever you want to fly.'; }
+      else if (s.drop) { rows = [['Enter', 'Drop from the B-52'], ['T', 'Autopilot, fly home, land it for me'], ['W A S D', 'Fly it yourself'], ['Shift / Z', 'Engine up / down'], ['G', 'Skids, for the landing'], ['B', 'Speed brakes'], ['V', 'Change view']]; tip = 'Press Enter to drop. It flies to the edge of space and back by itself; touch W A S D whenever you want to fly.'; }
       else {
         rows = [['Shift / Z', 'Throttle up / down'], ['S / W', 'Nose up / down'], ['A / D', 'Roll left / right'], ['G', 'Landing gear'], ['F', 'Flaps'], ['B', 'Brakes']];
         if (s.weapons && s.weapons.length) rows.push(['Space', 'Drop a bomb']); if (s.flares) rows.push(['C', 'Flares']); rows.push(['V', 'Change view']);
