@@ -122,6 +122,36 @@
     roofKit(L, 9.65, 4.2, -1.5); L.push([DRUM, 2, 9.9, 3, 2.1, 0.5, 1.0, 0x9a9a94, 0, CONCRETE], box(5.5, 5, 6.06, 0.06, 9.6, 0.06, 0x8a8a86), box(-5.4, 5, 6.06, 0.08, 9.6, 0.08, 0xc8c4b8)); return K.merge(L);
   };
 
+  // ---------- a Bedouin tent: long, low, open to the front, black goat hair on two rows of poles
+  const CLOTH = 18, FILM = 19;
+  const TZ = [[-3.4, 0], [-3.1, 1.25], [-0.2, 2.5], [2.6, 1.95], [3.3, 1.75]]; // from the back wall over the ridge to the front edge: depth, height
+  const tentY = (x, y, j) => y - (j === 0 ? 0 : 0.16) * (1 - Math.pow(Math.cos(x * Math.PI / 3), 2)) - (Math.abs(x) > 5 ? 0.35 * (j ? 1 : 0) : 0); // sags between the poles at -3, 0 and 3
+  K.tent = (low) => {
+    const n = low ? 3 : 12, X = Array.from({ length: n + 1 }, (_, i) => -5.6 + 11.2 * i / n), F = [], p = (x, j) => [x, tentY(x, TZ[j][1], j), TZ[j][0]];
+    for (let i = 0; i < n; i++) for (let j = 0; j < 4; j++) { const c = [p(X[i], j), p(X[i + 1], j), p(X[i + 1], j + 1), p(X[i], j + 1)], o = [0, j ? 1 : 0.2, j < 2 ? -1 : 0.3]; F.push([c, o]); if (!low) F.push([c.map((q) => [q[0], q[1] - 0.03, q[2]]), o.map((q) => -q)]); }
+    [-1, 1].forEach((k) => { for (let j = 1; j < 3; j++) { const x = k * 5.6, a = p(x, j), b = p(x, j + 1), c = [[x + k * 0.35, 0, a[2]], [x + k * 0.35, 0, b[2]], b, a]; F.push([c, [k, 0.1, 0]]); if (!low) F.push([c.map((q) => [q[0] - k * 0.03, q[1], q[2]]), [-k, -0.1, 0]]); } });
+    return K.merge([at(faces(F), 0, 0, 0, W, CLOTH)]);
+  };
+  K.tentNear = () => {
+    const L = [], WD = 0x8a7252, r = G.rng(3); [-5.4, -3, 0, 3, 5.4].forEach((x) => { [[2, 0], [3, 0], [1, 0]].forEach((q) => { const j = q[0], z = TZ[j][0] + (j === 3 ? 0.3 : j === 1 ? 0.1 : 0), h = tentY(x, TZ[j][1], j) + (j === 2 ? 0.18 : 0); L.push(box(x, h / 2, z, 0.09, h, 0.09, WD, WOOD)); });
+      [[TZ[4][0], 1.75, 6.4], [TZ[1][0], 1.25, -6.2]].forEach((q) => { const a = [x, tentY(x, q[1], 1), q[0]], d = [x * 1.12 - a[0], 0.05 - a[1], q[2] - a[2]], l = Math.hypot(...d), g = new T.BoxGeometry(0.025, 0.025, l); g.lookAt(new T.Vector3(...d)); g.translate(a[0] + d[0] / 2, a[1] + d[1] / 2, a[2] + d[2] / 2); L.push(at(g, 0, 0, 0, 0xb0a488, PLAIN), box(x * 1.12, 0.12, q[2], 0.05, 0.35, 0.05, WD, WOOD)); }); });
+    [[-3.4, 0.4, 0x8a2f26], [0.2, 0.6, 0x2f3d5a], [3.5, 0.3, 0x7a3a22]].forEach((q) => { L.push(box(q[0], 0.08, q[1], 3.2, 0.06, 4.0, q[2], CLOTH), box(q[0], 0.085, q[1], 2.5, 0.06, 3.3, 0xc8ac78, CLOTH), box(q[0], 0.09, q[1], 2.2, 0.06, 3.0, q[2], CLOTH)); }); for (let i = 0; i < 8; i++) L.push(box(-4.7 + i * 1.32, 0.3, -2.6, 1.1, 0.42, 0.5, [0x9a3a2a, 0xc0903a, 0x3a4c6a][i % 3], CLOTH));
+    for (let i = 0; i < 9; i++) { const a = i * 0.698; L.push([G.rockShape(3 + i, 0), 1.2 + Math.cos(a) * 0.62, 0.1, 7.6 + Math.sin(a) * 0.62, 0.19, 0.15, 0.17, 0x8c7c6a, a, PLAIN]); } L.push([DRUM, 1.2, 0.03, 7.6, 0.5, 0.08, 0.5, 0x1c1916, 0, PLAIN], [DRUM, 1.2, 0.38, 7.6, 0.17, 0.26, 0.17, 0x3a3836, 0, PLAIN]); for (let i = 0; i < 4; i++) L.push([DRUM_L, 1.2, 0.13, 7.6, 0.45, 0.05, 0.05, 0x3a2a1c, i * 0.8, WOOD]);
+    [[-7.4, 2.2, 0x3c5a7a], [-7.5, 3.0, 0x4a6a4c], [-7.3, 3.8, 0x3c5a7a]].forEach((q) => L.push([DRUM, q[0], 0.45, q[1], 0.3, 0.9, 0.3, q[2], 0, PLAIN])); for (let i = 0; i < 5; i++) L.push(box(7.2 + (i % 2) * 0.62, 0.22 + (i >> 1) * 0.42, -1 + (i % 3) * 0.3, 0.55, 0.4, 0.9, 0xb8a070, STRAW)); return K.merge(L);
+  };
+
+  // ---------- a plastic greenhouse, 44 m long
+  const HOOP = Array.from({ length: 11 }, (_, i) => { const a = Math.PI * i / 10; return [4 * Math.cos(a), 3 * Math.sin(a)]; });
+  K.green = (low) => {
+    const F = [], n = HOOP.length - 1, st = low ? 2 : 1, g = []; for (let i = 0; i < n; i += st) { const a = HOOP[i], b = HOOP[Math.min(n, i + st)]; F.push([[[a[0], a[1], 22], [b[0], b[1], 22], [b[0], b[1], -22], [a[0], a[1], -22]], [a[0] + b[0], a[1] + b[1], 0]]); }
+    [-1, 1].forEach((k) => F.push([HOOP.map((q) => [q[0], q[1], 22 * k]), [0, 0, k]])); return K.merge([at(faces(F), 0, 0, 0, W, FILM)]);
+  };
+  K.greenNear = () => {
+    const L = [], ST = 0x8c9494; { const F = []; for (let z = -22; z <= 22; z += 4) for (let i = 0; i < 10; i++) { const a = HOOP[i], b = HOOP[i + 1], p = (h, d) => [h[0] * 1.012, h[1] * 1.016, z + d]; F.push([[p(a, 0.035), p(b, 0.035), p(b, -0.035), p(a, -0.035)], [a[0] + b[0], a[1] + b[1], 0]]); } L.push(at(faces(F), 0, 0, 0, ST, PLAIN)); }
+    [-1, 1].forEach((k) => { L.push(box(k * 4.03, 0.16, 0, 0.08, 0.34, 44.2, 0x8a7a62, WOOD), [new T.CylinderGeometry(0.09, 0.09, 43.6, 6).rotateX(S), k * 3.86, 0.95, 0, 1, 1, 1, 0xdfe4de, 0, PLAIN]); const z = 22.05 * k; [-0.95, 0.95].forEach((x) => L.push(box(x, 1.1, z, 0.08, 2.2, 0.08, ST))); L.push(box(0, 2.2, z, 2, 0.08, 0.08, ST), box(0, 1.1, z, 0.05, 2.2, 0.06, ST), box(0, 1.1, z, 1.9, 0.05, 0.06, ST), box(-2.3, 0.9, z, 0.05, 1.7, 0.05, ST), box(2.3, 0.9, z, 0.05, 1.7, 0.05, ST)); });
+    for (let i = 0; i < 7; i++) L.push(box(2.6 + (i % 2) * 0.62, 0.17 + (i >> 1) * 0.31, 23.4, 0.56, 0.28, 0.4, [0x3a5c8c, 0x8c3a2e, 0x4a7a4a][i % 3], PLAIN)); L.push([DRUM, -2.9, 0.75, 23.6, 0.65, 1.5, 0.65, 0x2c2e30, 0, PLAIN], box(-1.3, 0.06, 23.3, 3.2, 0.06, 0.06, 0x202224)); return K.merge(L);
+  };
+
   // ---------- desert stone
   // a lump, wider than high; `n` the fineness. Stones lie round the foot of the fine one.
   function lumps(list, n, grit) { const L = list.map((q, i) => [G.rockShape(q[0], n > 1 || !i ? n : 0), q[1], q[2], q[3], q[4], q[5], q[6], W, q[7] || 0, ROCK]); if (grit) { const r = G.rng(grit), s = [5, 11].map((k) => G.rockShape(k, 0)); for (let i = 0; i < 13; i++) { const a = r() * 6.283, d = 0.95 + r() * 0.75, z = 0.05 + 0.11 * r() * r(); L.push([s[i & 1], Math.cos(a) * d, 0.17, Math.sin(a) * d * 0.95, z, z * 0.8, z * 1.2, 0xe8e0d8, r() * 6, ROCK]); } } return K.merge(L, true); }
@@ -170,6 +200,9 @@
           else if (kd == 11) { vec4 s = phW(1.0, q / 1.7); c = phTint(c, s, k); bmp = s.xy * 0.6; }
           else if (kd == 13) { float a = texture2D(tDet, abs(vCn.x) > 0.8 ? vec2(length(vCo.yz) * 0.9, atan(vCo.z, vCo.y) * 0.1) : vec2(q.y * 0.9, q.x * 0.05)).r; c *= 0.55 + 0.9 * a; bmp.y = (a - 0.5) * 1.2 * fine; }
           else if (kd == 15) { float a = texture2D(tDet, vec2(q.x * 0.21, q.y * 1.9)).r * 0.5 + texture2D(tDet, vec2(q.x * 1.9, q.y * 0.21)).r * 0.5; c *= 1.0 + 0.9 * (a - 0.45) * fine; c *= 0.86 + 0.28 * n1; }
+          else if (kd == 18) { float a = texture2D(tDet, vec2(q.x * 0.17, q.y * 2.1)).r, b = texture2D(tDet, vec2(q.x * 2.3, q.y * 0.23)).r; float w = q.y / 0.62, st = step(0.86, fract(w)) * step(0.4, cH(floor(w) + 3.0)); c *= 0.62 + 0.42 * a + 0.36 * b; c = mix(c, c * 2.6 + vec3(0.02, 0.016, 0.012), st * 0.55 * fine); c *= 0.80 + 0.35 * n1; }
+          else if (kd == 19) { /* milky film: hoops show through, dust below, leaves behind it */ float y = vCo.y, h = 0.5 - abs(fract(vCo.z / 2.0) - 0.5); float hp = (1.0 - smoothstep(0.015, 0.06 + fwidth(vCo.z) * 0.5, h)) * (1.0 - smoothstep(0.4, 1.5, fwidth(vCo.z))); float a = texture2D(tDet, vec2(vCo.z * 0.085, y * 0.31) + vCh).r, lf = texture2D(tDet, vec2(vCo.z * 0.6, y * 0.8 + vCh)).r;
+            c *= 0.80 + 0.22 * a; c = mix(c, vec3(0.16, 0.22, 0.09) * (0.5 + lf), 0.42 * smoothstep(1.9, 0.5, y + 0.8 * lf - 0.4)); c = mix(c, c * vec3(0.80, 0.70, 0.55), 0.7 * smoothstep(0.9, 0.0, y + 0.5 * a)); c *= 1.0 - 0.22 * hp; bmp.x = 0.22 * (a - 0.5) + 0.10 * sin(vCo.z * 3.1416); vec3 rd = reflect(normalize(vCw - cameraPosition), normalize(vCq)); cGlow = uWx[${S0 + 3}].rgb * vec3(0.10, 0.12, 0.15) * smoothstep(0.1, 0.7, rd.y) + diffuseColor.rgb * uWx[${S0 + 3}].rgb * 0.05; }
           else if (kd == 14) { vec4 s = phW(2.0, q / 3.0); c = phTint(c, s, k); bmp = s.xy * 0.4; c *= 0.85 + 0.3 * n1; }
           else if (kd == 6 || kd == 12) { turned = true; vec3 wn = normalize(cross(dFdx(vCo), dFdy(vCo))); /* from the stone's own measure: far from the middle of the map places in the world come in steps, which shows as threads */ wn = vec3(vCr.x * wn.x - vCr.y * wn.z, wn.y, vCr.y * wn.x + vCr.x * wn.z); if (dot(wn, cameraPosition - vCw) < 0.0) wn = -wn; vec3 an = abs(wn); bool up = an.y > max(an.x, an.z); vec2 u = up ? vCw.xz : an.x > an.z ? vCw.zy : vCw.xy;
             float z = kd == 6 ? 1.0 : 3.6, kk = uPh * smoothstep(kd == 6 ? 2200.0 : 14000.0, kd == 6 ? 500.0 : 3000.0, dst); vec4 s1 = phG(0.0, u / (9.0 * z)), s2 = phG(1.0, u.yx / (3.1 * z)); 
@@ -183,6 +216,38 @@
     };
     G.sunShadow(m); const base = m.onBeforeCompile; m.onBeforeCompile = function (sh, R) { base.call(this, sh, R); sh.fragmentShader = sh.fragmentShader.replace('fsh = sunFar()', 'fsh = vCk > 5.5 && vCk < 6.5 ? 1.0 : sunFar()'); }; // the coarse and the fine copy of a rock would shade each other in patches
     m.customProgramCacheKey = () => 'country|' + which; if (which === 'yard') { m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -2; } return m;
+  };
+
+  // ---------- the same colours without any detail: whole squares of country far away, pylons, masts, and the groves
+  K.cheap = (leaf) => {
+    const m = new T.MeshLambertMaterial({ vertexColors: true, side: leaf ? T.DoubleSide : T.FrontSide }), S0 = G.WX.S0, Q = G.Grove;
+    m.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, G.Terrain.U);
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float kd; varying vec3 vCw; varying float vCk; varying float vUp;')
+        .replace('#include <begin_vertex>', `#include <begin_vertex>
+          vCk = kd; ${leaf ? `transformed *= step(kd < 16.5 ? ${Q.R.olive.toFixed(1)} : ${Q.R.palm.toFixed(1)}, distance(cameraPosition, instanceMatrix[3].xyz));` : ''} vCw = (instanceMatrix * vec4(transformed, 1.0)).xyz; vUp = normal.y;`);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vCw; varying float vCk; varying float vUp; uniform sampler2D tDet; uniform float uCloudT;\n${G.Terrain.CLOUDS}`)
+        .replace('#include <color_fragment>', `#include <color_fragment>
+          ${leaf ? 'float sp = texture2D(tDet, vCw.xz * 0.19 + vCw.y * 0.23).r; if (vCk < 16.5) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.20, 0.225, 0.15), 0.6) * 1.25; diffuseColor.rgb *= (0.45 + 0.9 * sp) * (0.72 + 0.28 * vUp);'
+    : `if (vCk > 11.5 && vCk < 12.5) { float bed = texture2D(tDet, vec2(vCw.y * 0.0144, 0.47)).r, red = smoothstep(0.35, 0.65, texture2D(tDet, vec2(vCw.y * 0.005, 0.81)).r); diffuseColor.rgb *= (0.87 + 0.61 * bed) * mix(vec3(1.0), vec3(1.02, 0.72, 0.55), 0.8 * red) * (0.8 + 0.2 * smoothstep(-0.4, 0.4, vUp)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.265, 0.155), 0.85 * smoothstep(0.42, 0.66, vUp)); } else if (vCk > 0.5) diffuseColor.rgb *= 0.90;`}`)
+        .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\nreflectedLight.directDiffuse *= cloudShade(vCw.xz); reflectedLight.indirectDiffuse += diffuseColor.rgb * uWx[${S0 + 3}].rgb * (0.38 + 0.62 * gWx) * mix(vec3(0.13, 0.125, 0.10), vec3(0.17, 0.25, 0.38), vUp * 0.5 + 0.5);`);
+    };
+    m.customProgramCacheKey = () => 'cheap|' + !!leaf; return m;
+  };
+
+  // ---------- watered fields of the desert: flat strips in rows, and circles drawn round by the arm that waters them
+  K.crop = (ring) => {
+    const m = new T.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), S0 = G.WX.S0;
+    m.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, G.Terrain.U, G.Photo.U);
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCw; varying vec2 vCo;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCo = position.xz * vec2(length(instanceMatrix[0].xyz), length(instanceMatrix[2].xyz)); vCw = (instanceMatrix * vec4(transformed, 1.0)).xyz;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vCw; varying vec2 vCo; uniform sampler2D tDet; uniform float uCloudT;\n${G.Photo.PARS}\n${G.Terrain.CLOUDS}`)
+        .replace('#include <color_fragment>', `#include <color_fragment>
+          { float x = ${ring ? 'length(vCo)' : 'vCo.x'}, a = fwidth(x), dst = distance(vCw, cameraPosition), n = texture2D(tDet, vCw.xz * 0.0045).r, n2 = texture2D(tDet, vCw.zx * 0.031).r, green = smoothstep(0.0, 0.05, diffuseColor.g - diffuseColor.r); float ly = mix(3.0, 2.0, step(0.5, green)); vec4 s = phG(ly, vCw.xz / 7.0), s2 = phG(ly, vec2(vCw.x * 0.8 - vCw.z * 0.6, vCw.x * 0.6 + vCw.z * 0.8) / 61.0); vec3 c = diffuseColor.rgb * (0.66 + 0.45 * n + 0.32 * n2);
+          c = mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, 0.82) * 0.90; c = phTint(c, s, uPh * 0.8 * smoothstep(260.0, 60.0, dst)); c = phTint(c, s2, uPh * 0.55); float f = 1.0 - smoothstep(0.25, 0.8, a), row = 0.5 + 0.5 * sin(x * 6.2832 / 0.9); c *= mix(1.0, 0.72 + 0.42 * row, f * 0.8); float t = abs(fract(x / 24.0) - 0.5) * 24.0, w = max(a, 0.35); c = mix(c, vec3(0.235, 0.165, 0.105) * (0.7 + 0.6 * n2), 0.55 * smoothstep(w, 0.0, abs(t - 0.9)) * smoothstep(3.0, 0.8, a)); diffuseColor.rgb = c; }`)
+        .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\nreflectedLight.directDiffuse *= cloudShade(vCw.xz); reflectedLight.indirectDiffuse += diffuseColor.rgb * uWx[${S0 + 3}].rgb * (0.38 + 0.62 * gWx) * vec3(0.12, 0.16, 0.22);`);
+    };
+    G.sunShadow(m); m.customProgramCacheKey = () => 'crop|' + !!ring; return m;
   };
 
   // ---------- what is only drawn close by
