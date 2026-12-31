@@ -115,14 +115,14 @@
     ud.baseColor = paint && paint.cols ? paint.cols[0].clone() : sch ? new T.Color(sch.under) : prim.clone(); // the colour of the gear doors
     m.traverse((o) => {
       if (!o.isMesh) return; const bm = o.material; if (!bm.isMeshStandardMaterial || bm.transparent || bm === ud.brakeMat || bm === ud.abMat) return;
-      const metric = o.geometry.userData.k === 'm', key = bm.uuid + metric; let mat = local.get(key);
+      const metric = o.geometry.userData.k === 'm', own = o.geometry.userData.skin, key = bm.uuid + metric + (own || ''); let mat = local.get(key);
       if (!mat) {
         mat = bm.clone(); const skin = !bm.map && !bm.userData.noPaint; mat.userData = { noPaint: true };
         if (skin && !spec.rocket) {
-          const r = clamp(lum(bm.color) / Lp, 0.5, 1.3), own = sch && !bm.userData.own;
-          if (own) mat.color.setScalar(r > 0.99 ? 1 : 0.5 + r * 0.5);
+          const r = clamp(lum(bm.color) / Lp, 0.5, 1.3), fac = sch && !bm.userData.own;
+          if (fac) mat.color.setScalar(r > 0.99 ? 1 : 0.5 + r * 0.5);
           if (paint && paint.cols) { if (paint.pat === 'solid' || !metric) mat.color.copy(paint.cols[0]).multiplyScalar(r); else { mat.color.setScalar(Math.min(1, r)); mat.map = paintTex(paint, big ? 18 : 10); } }
-          K.coat(mat, { kind: 'paint', metric, sch: own ? sch : null, dirt, ex: jets, tile2: look, edge });
+          K.coat(mat, { kind: 'paint', metric, sch: fac ? sch : null, dirt, ex: jets, tile2: look, edge, skin: own && G.Blend.skin(own) });
         } else if (spec.rocket) { K.coat(mat, { kind: 'trim' }); }
         else if (bm.userData.coat) K.coat(mat, Object.assign({ ex: jets, nz: ud.nz }, bm.userData.coat));
         else K.coat(mat, bm === M.nozzle ? { kind: 'heat', ex: jets, flat: spec.id === 'f22' || spec.id === 'b2' } : { kind: 'trim' });
@@ -279,7 +279,7 @@
     K.full = !opt.noCockpit || !!opt.detail;
     K.glass = glassMat(defGlass(spec));
     if (spec.id === 'a320' && pt.livery != null && opt.livery == null) opt = Object.assign({}, opt, { livery: pt.livery });
-    K.id = spec.id; K.pit = false; K.wicks = STEALTH.indexOf(spec.id) >= 0 || spec.id === 'sr71' || spec.rocket ? 0 : clamp(spec.span / 11, 1, 3); const info = builders[spec.id](spec, opt), m = info.m, nav = Object.values(G.navMats), ud = m.userData;
+    K.id = spec.id; K.pit = false; K.wicks = STEALTH.indexOf(spec.id) >= 0 || spec.id === 'sr71' || spec.rocket ? 0 : clamp(spec.span / 11, 1, 3); const info = builders[spec.id](spec, opt), m = info.m; if (K.full && G.Blend && !opt.plain) m.userData.plain = !G.Blend.dress(m, spec) && G.Blend.has(spec.id); const nav = Object.values(G.navMats), ud = m.userData;
     if (info.gear) K.gear(m, spec, info.gear); if (ud.gear) m.remove(ud.gear);
     if (ud.tipAft) ud.tips = [1, -1].map((sd) => [ud.tipAft.x * sd, ud.tipAft.y, ud.tipAft.z]); else ud.tips = [];
     decorate(m, spec, opt, info);

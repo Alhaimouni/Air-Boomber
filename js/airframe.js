@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const T = THREE, clamp = G.clamp, V3 = T.Vector3, XA = new V3(1, 0, 0), YA = new V3(0, 1, 0);
-  const K = G.AF = { full: true, glass: null };
+  const K = G.AF = { full: true, glass: null, res: 1 }; // res: how many times finer than usual bodies and wings are laid out (tools/fleet, for Blender)
 
   function std(color, metal, rough, o) { return new T.MeshStandardMaterial(Object.assign({ color, metalness: metal, roughness: rough, side: T.DoubleSide }, o)); }
   const M = K.M = {
@@ -33,7 +33,7 @@
   // A body is a row of cross-sections: [z, halfWidth, top, bottom, waterline?, nTop?, nBottom?, xCentre?]. The upper and lower halves are separate
   // superellipses that meet on the waterline (n = 2 round, 4+ boxy, near 1 a sharp chine). Sections are joined by a monotone cubic, so
   // the lines run smooth without overshooting.
-  const norm = (r, o) => [r[0], Math.max(r[1], 0.004), r[2], r[3], r[4] == null ? (r[2] + r[3]) / 2 : r[4], r[5] || o.nt || o.n || 2.2, r[6] || o.nb || o.n || 2.2, r[7] == null ? o.x || 0 : r[7]];
+  const norm = (r, o) => [r[0], Math.max(r[1], 0.004), r[2], r[3], r[4] == null ? (r[2] + r[3]) / 2 : r[4], r[5] || o.nt || o.n || 2.2, r[6] || o.nb || o.n || 2.2, r[7] == null ? o.x || 0 : r[7], r[8] || 0];
   function smooth(rows, sub) {
     const n = rows.length, out = []; if (sub < 2 || n < 3) return rows;
     const C = rows[0].length, tan = [];
@@ -48,13 +48,13 @@
     }
     out.push(rows[n - 1]); return out;
   }
-  const dense = (rows, o) => smooth(rows.map((r) => norm(r, o)), o.sub || (K.full ? 4 : 2));
+  const dense = (rows, o) => smooth(rows.map((r) => norm(r, o)), (o.sub || (K.full ? 4 : 2)) * K.res);
   const sec = (rows, z) => { let i = 0; while (i < rows.length - 2 && rows[i + 1][0] < z) i++; const A = rows[i], B = rows[i + 1], t = clamp((z - A[0]) / Math.max(1e-6, B[0] - A[0]), 0, 1); return A.map((v, c) => (c ? v + (B[c] - v) * t : z)); };
   const pw = (v, e) => Math.sign(v) * Math.pow(Math.abs(v), e);
-  const ringPt = (q, a) => { const c = Math.cos(a), s = Math.sin(a), up = a <= Math.PI + 1e-6, e = 2 / (up ? q[5] : q[6]); return [q[7] + pw(c, e) * q[1], q[4] + pw(Math.abs(s) < 1e-9 ? 0 : s, e) * (up ? q[2] - q[4] : q[4] - q[3])]; };
+  const ringPt = (q, a) => { const c = Math.cos(a), s = Math.sin(a), up = a <= Math.PI + 1e-6, e = 2 / (up ? q[5] : q[6]); const h = pw(Math.abs(s) < 1e-9 ? 0 : s, e) * (up ? q[2] - q[4] : q[4] - q[3]); return [q[7] + pw(c, e) * q[1] + (q[8] || 0) * h, q[4] + h]; }; // q[8]: how far the section leans outwards with height
   // o: { n, nt, nb, x, seg, sub, open: 'f'|'a'|'fa', half, rake: [dz/dy, dz/d|x|, blend length], unit: uv 0..1, dense }
   function skinGeo(rows, o) {
-    const D = o.dense ? rows : dense(rows, o), H = Math.max(6, (o.seg || (K.full ? 36 : 16)) >> 1), W = H + 1, N = D.length, pos = [], uv = [], idx = [], rk = o.rake, z0 = D[0][0], zL = D[N - 1][0] - z0, q0 = D[0];
+    const D = o.dense ? rows : dense(rows, o), H = Math.max(6, (o.seg || (K.full ? 36 : 16)) >> 1) * K.res, W = H + 1, N = D.length, pos = [], uv = [], idx = [], rk = o.rake, z0 = D[0][0], zL = D[N - 1][0] - z0, q0 = D[0];
     const halves = o.half ? 1 : 2;
     for (let h = 0; h < halves; h++) D.forEach((q) => {
       const P = []; for (let j = 0; j <= H; j++) P.push(ringPt(q, (h + j / H) * Math.PI));
@@ -89,7 +89,7 @@
   };
   // a panel lying on a lofted body between z0..z1 and angles a0..a1 (degrees, 0 = right side, 90 = top, 270 = belly), lifted a few millimetres
   const patch = K.patch = function (body, z0, z1, a0, a1, mat, o) {
-    o = o || {}; const D = body.userData ? body.userData.loft.rows : body, lf = o.lift || 0.008, NZ = o.nz || (K.full ? 10 : 4), NA = o.na || (K.full ? 14 : 6), pos = [], uv = [], idx = [];
+    o = o || {}; const D = body.userData ? body.userData.loft.rows : body, lf = o.lift || 0.008, NZ = (o.nz || (K.full ? 10 : 4)) * K.res, NA = (o.na || (K.full ? 14 : 6)) * K.res, pos = [], uv = [], idx = [];
     for (let i = 0; i <= NZ; i++) { const f = i / NZ; for (let j = 0; j <= NA; j++) { const g = j / NA, z = (o.z0b != null ? z0 + (o.z0b - z0) * g : z0) * (1 - f) + (o.z1b != null ? z1 + (o.z1b - z1) * g : z1) * f, q = sec(D, z), a = (a0 + (a1 - a0) * g) * Math.PI / 180, aa = ((a % 6.283185) + 6.283185) % 6.283185, p = ringPt(q, aa);
       pos.push(p[0] + Math.cos(a) * lf, p[1] + Math.sin(a) * lf, z - (o.lz || 0)); if (o.unit) uv.push(o.fu ? 1 - f : f, o.fv ? 1 - g : g); else uv.push(a * q[1], z); } }
     for (let i = 0; i < NZ; i++) for (let j = 0; j < NA; j++) { const a = i * (NA + 1) + j, b = a + 1, c = a + NA + 1, d = c + 1; idx.push(a, b, c, b, d, c); }
@@ -205,11 +205,11 @@
   // poly: the outline of this piece, full: the outline of the whole surface it was cut from (sets the thickness, so pieces stay flush)
   // zi: 1 for wings ([x, z] points), 0 for fins ([z, y] points); half: +1/-1 keeps only the upper/lower skin
   function foil(poly, full, zi, t, half, main) {
-    const si = 1 - zi, H = thick(full, si, zi, t), S = [...new Set(poly.map((p) => +p[si].toFixed(5)))].sort((a, b) => a - b), MC = K.full ? 12 : 6, pos = [], uv = [], idx = [], edg = [], lo_ = Math.min(...full.map((p) => p[si])), hi_ = Math.max(...full.map((p) => p[si])), whole = (s) => span(full, si, zi, clamp(s, lo_ + 1e-4 * (hi_ - lo_), hi_ - 1e-4 * (hi_ - lo_))) || [0, 1], v0 = whole(lo_), lie = (v) => v[0] + (v[1] - v[0]) * 0.7, va = lie(v0);
+    const si = 1 - zi, H = thick(full, si, zi, t), S = [...new Set(poly.map((p) => +p[si].toFixed(5)))].sort((a, b) => a - b), MC = (K.full ? 12 : 6) * K.res, pos = [], uv = [], idx = [], edg = [], lo_ = Math.min(...full.map((p) => p[si])), hi_ = Math.max(...full.map((p) => p[si])), whole = (s) => span(full, si, zi, clamp(s, lo_ + 1e-4 * (hi_ - lo_), hi_ - 1e-4 * (hi_ - lo_))) || [0, 1], v0 = whole(lo_), lie = (v) => v[0] + (v[1] - v[0]) * 0.7, va = lie(v0);
     // edg: metres behind the leading edge of the whole surface, behind this piece's own front edge, ahead of its own rear edge (9 where that edge is no hinge).
     // Joints and rows of rivets follow the spars, not the airflow: the pattern is laid along the line at 70% of the chord
     const put = (s, y, z, q) => { const F = whole(s); edg.push(z - F[0], q && q[0] - F[0] > 0.02 ? z - q[0] : 9, q && F[1] - q[1] > 0.02 ? q[1] - z : 9); if (zi) pos.push(s, y, z); else pos.push(-y, s, z); uv.push(s, z - lie(F) + va); return pos.length / 3 - 1; };
-    const strips = []; for (let i = 0; i < S.length - 1; i++) if (S[i + 1] - S[i] > 1e-4) { const n = Math.max(1, Math.min(6, Math.ceil((S[i + 1] - S[i]) / (K.full ? 1.6 : 6)))); for (let k = 0; k < n; k++) strips.push([S[i] + (S[i + 1] - S[i]) * k / n, S[i] + (S[i + 1] - S[i]) * (k + 1) / n, S[i], S[i + 1]]); }
+    const strips = []; for (let i = 0; i < S.length - 1; i++) if (S[i + 1] - S[i] > 1e-4) { const n = Math.max(1, Math.min(6 * K.res, Math.ceil((S[i + 1] - S[i]) / (K.full ? 1.6 / K.res : 6)))); for (let k = 0; k < n; k++) strips.push([S[i] + (S[i + 1] - S[i]) * k / n, S[i] + (S[i + 1] - S[i]) * (k + 1) / n, S[i], S[i + 1]]); }
     let prev = null;
     strips.forEach((st, n) => {
       const e = (st[3] - st[2]) * 1e-4, qa = span(poly, si, zi, Math.max(st[0], st[2] + e)), qb = span(poly, si, zi, Math.min(st[1], st[3] - e)); if (!qa || !qb) return;
@@ -224,7 +224,7 @@
       const jump = !prev || Math.abs(prev.q[0] - qa[0]) + Math.abs(prev.q[1] - qa[1]) > 0.02; if (jump) { end(A, 1, main && prev ? prev.q : null); if (prev) end(prev, 0, main ? qa : null); }
       prev = B; if (n === strips.length - 1) end(B, 0);
     });
-    const g = quads(pos, uv, idx, 'm'); g.setAttribute('edg', new T.Float32BufferAttribute(edg, 3)); return g;
+    const g = quads(pos, uv, idx, 'm'); g.setAttribute('edg', new T.Float32BufferAttribute(edg, 3)); g.userData.foil = full; g.userData.fin = !zi; return g;
   }
   K.wing = (pts, t, mat) => new T.Mesh(foil(pts, pts, 1, t), mat);
   K.fin = (pts, t, mat) => new T.Mesh(foil(pts, pts, 0, t), mat);
@@ -309,6 +309,9 @@
     frames.forEach((f) => { hide(patch(gl, f - 0.034, f + 0.034, 0, 180, F, { lift: 0.012, nz: 1, na: 30 })); hide(patch(gl, f - 0.05, f + 0.05, 0, 180, line, { lift: 0.005, nz: 1, na: 30 })); });
     return gl;
   };
+
+  // the painted pieces of an aircraft fresh from its builder, in a fixed order; a list for each shape, as a mirrored piece uses the shape twice. tools/fleet and js/blend.js count on this order
+  K.skins = (m) => { const L = new Map(); m.traverse((o) => { if (!o.isMesh || !o.material.isMeshStandardMaterial || o.material.transparent || o.material.map || o.material.userData.noPaint || o.geometry.userData.k !== 'm' || !o.geometry.index) return; const e = L.get(o.geometry); if (e) e.push(o); else L.set(o.geometry, [o]); }); return Array.from(L.values()); };
 
   // ---------- probing the finished skin, so that everything bolted to it really touches it
   const RC = new T.Raycaster(), _o = new V3(), _d = new V3();
