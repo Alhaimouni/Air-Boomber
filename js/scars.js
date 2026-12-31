@@ -55,7 +55,7 @@
     // a weapon has gone off at p: R = how far it does damage
     hit(p, R, nuke) {
       const w = this.w, g = w.groundHeight(p.x, p.z); if (!nuke && p.y - g > R * 0.6) return; const h = { x: p.x, z: p.z, R: nuke ? R : R * 0.85, t: w.now, nuke, n: ++this.ver }; this.hits.push(h); if (this.hits.length > MAXH) this.hits.shift(); this.t = 0;
-      if (w.street) { w.street.at.x = 1e9; if (!nuke) this._burn(h); } if (w.crowd) w.crowd.alarm(h); if (w.trees) this._trees(h);
+      if (w.street) { w.street.at.x = 1e9; if (!nuke) this._burn(h); } if (w.crowd) w.crowd.alarm(h); if (w.trees) this._trees(h); if (G.Flora.grass) G.Flora.grass.clear(p.x, p.z, h.R);
     }
     // the hits that can matter within r of a place
     near(x, z, r) { return this.hits.filter((h) => Math.hypot(h.x - x, h.z - z) < h.R + r); }

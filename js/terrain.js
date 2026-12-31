@@ -189,7 +189,7 @@
   }
   // Every tree stands still: two upright pictures crossed at right angles and one lying flat at the height of the crown, all fixed to
   // the ground. Whichever of them is seen edge-on fades away, so nothing ever turns to follow the camera.
-  const VS = `attribute float iRow; uniform highp sampler2D tPos; uniform float uFar; varying vec2 vT; varying vec2 vQ; varying float vSeen; varying float vShade; varying vec3 vN; varying vec3 vW;
+  const VS = `attribute float iRow; uniform highp sampler2D tPos; uniform float uFar; uniform float uNear; varying float vDist; varying vec2 vT; varying vec2 vQ; varying float vSeen; varying float vShade; varying vec3 vN; varying vec3 vW;
     #include <common>
     #include <fog_pars_vertex>
     #include <logdepthbuf_pars_vertex>
@@ -201,33 +201,38 @@
       if (flatP > 0.5) { p = c + vec3(cy * position.x - sy * position.y * 0.5, 0.56 - 0.18 * dot(position.xy, position.xy), sy * position.x + cy * position.y * 0.5) * s; vSeen = smoothstep(0.36, 0.56, e.y); } // seen from above: the crowns
       else { p = c + rt * position.x * s; p.y += (position.y + 0.985) * s * 0.5; vSeen = smoothstep(0.16, 0.46, face) * smoothstep(0.84, 0.64, e.y); }
       vT = vec2((iVar.x + vQ.x * 0.98 + 0.5) / 8.0, (flatP > 0.5 ? 0.75 : 0.25) - position.y * 0.245); vShade = 0.78 + 0.44 * fract(iVar.y * 7.3); vW = p;
-      vN = normalize(vec3(p.x - c.x, (p.y - c.y - s * 0.42) * 0.9, p.z - c.z) / max(s, 0.01) * 2.0 + e * 0.35 + vec3(0.0, 0.35, 0.0)); if (vSeen < 0.3) s = 0.0;
+      vN = normalize(vec3(p.x - c.x, (p.y - c.y - s * 0.42) * 0.9, p.z - c.z) / max(s, 0.01) * 2.0 + e * 0.35 + vec3(0.0, 0.55, 0.0)); vDist = d; if (vSeen < 0.3 || d < uNear - 46.0) s = 0.0;
       vec4 mvPosition = viewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mvPosition; if (s <= 0.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
       #include <logdepthbuf_vertex>
       #include <fog_vertex>
     }`;
-  const FS = `uniform sampler2D tTree; uniform sampler2D tDet; uniform float uCloudT; uniform vec3 uSun; varying vec2 vT; varying float vSeen; varying float vShade; varying vec3 vN; varying vec3 vW;
+  // near and far trees are lit alike
+  TR.LIT = `vec3 treeLit(vec3 vN, vec3 vW, vec3 d){ vec3 n = normalize(vN); float l = max(dot(n, uSun) * 0.66 + 0.34, 0.06) * cloudShade(vW.xz), ws = 1.0; if (uWx[0].x > 0.5) ws = wxGet(d).w; l *= ws;
+      return vec3(0.85, 0.83, 0.92) * 1.75 * (uWx[${G.WX.S0 + 4}].rgb * vec3(1.02, 0.94, 0.82) * l * 1.25 + uWx[${G.WX.S0 + 3}].rgb * mix(vec3(0.27, 0.28, 0.22), vec3(0.42, 0.52, 0.66), n.y * 0.5 + 0.5) * (0.38 + 0.62 * ws)); }`;
+  TR.treeLight = (pars, look, lit) => `uniform sampler2D tDet; uniform float uCloudT; uniform vec3 uSun; ${pars} varying float vSeen; varying float vShade; varying vec3 vN; varying vec3 vW;
     #include <common>
     #include <fog_pars_fragment>
     #include <logdepthbuf_pars_fragment>
-    ${TR.CLOUDS}
+    ${TR.CLOUDS} ${TR.LIT}
     void main(){
-      vec4 t = texture2D(tTree, vT); vec2 px = fwidth(vT * vec2(2048.0, 512.0)); float a = t.a * (1.0 + 0.3 * max(0.0, log2(max(px.x, px.y)))); if (a * vSeen < 0.42) discard;
+      ${look}
       #include <logdepthbuf_fragment>
-      vec3 n = normalize(vN); float l = max(dot(n, uSun) * 0.75 + 0.25, 0.0) * cloudShade(vW.xz), ws = 1.0; if (uWx[0].x > 0.5) { gWv = wxGet(vFogW); gWd = true; ws = gWv.w; } l *= ws;
-      gl_FragColor = vec4(t.rgb * vShade * 1.75 * (uWx[${G.WX.S0 + 4}].rgb * vec3(1.02, 0.94, 0.82) * l * 1.25 + uWx[${G.WX.S0 + 3}].rgb * mix(vec3(0.2, 0.2, 0.16), vec3(0.36, 0.45, 0.6), n.y * 0.5 + 0.5) * (0.38 + 0.62 * ws)), 1.0);
+      gl_FragColor = vec4(t.rgb * ${lit || 'treeLit(vN, vW, vFogW) * vShade'}, 1.0);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
       #include <fog_fragment>
     }`;
+  const FS = TR.treeLight('uniform sampler2D tTree; uniform vec2 uAtlas; uniform float uNear; varying vec2 vT; varying float vDist;', `vec4 t = texture2D(tTree, vT); vec2 px = fwidth(vT * uAtlas); float a = t.a * (1.0 + 0.3 * max(0.0, log2(max(px.x, px.y)))); if (a * vSeen < 0.42) discard;
+      if (vDist < uNear && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) <= smoothstep(uNear, uNear - 45.0, vDist)) discard; /* js/flora.js draws it there */`);
   const CELL = 500, GRID = 20, SIDE = 12, PER = SIDE * SIDE; // 20 x 20 squares of 500 m, each with room for 144 clumps
   // Each square is a row of a small picture that holds its trees (x, y, z, size + 100 * picture). One vertex buffer holds the shape of
   // a whole square and is drawn once for every square the camera can see, nearest first, so trees behind it cost nothing.
   class Trees {
     // plant(x, z, rnd) returns null or [size in metres, picture 0-7]
     constructor(scene, heightAt, plant, fixed) {
-      this.heightAt = heightAt; this.plant = plant; this.scene = scene; this.far = { value: 4600 }; this.fr = new T.Frustum(); this.pm = new T.Matrix4(); this.ball = new T.Sphere(); this.has = new Float64Array(GRID * GRID).fill(NaN); this.hasZ = new Float64Array(GRID * GRID).fill(NaN); this.live = 0; this.vis = [];
-      this.mat = new T.ShaderMaterial({ side: T.DoubleSide, vertexShader: VS, fragmentShader: FS, fog: true, uniforms: Object.assign(T.UniformsUtils.clone(T.UniformsLib.fog), { tTree: { value: treeAtlas() }, tDet: TR.U.tDet, uCloudT: TR.U.uCloudT, uSun: { value: G.SUN }, uFar: this.far }) });
+      this.heightAt = heightAt; this.plant = plant; this.scene = scene; this.far = { value: 4600 }; this.near = { value: 0 }; this.per = PER; // near: within this many metres js/flora.js draws the trees
+      this.fr = new T.Frustum(); this.pm = new T.Matrix4(); this.ball = new T.Sphere(); this.has = new Float64Array(GRID * GRID).fill(NaN); this.hasZ = new Float64Array(GRID * GRID).fill(NaN); this.live = 0; this.vis = [];
+      this.mat = new T.ShaderMaterial({ side: T.DoubleSide, vertexShader: VS, fragmentShader: FS, fog: true, uniforms: Object.assign(T.UniformsUtils.clone(T.UniformsLib.fog), { tTree: { value: treeAtlas() }, tDet: TR.U.tDet, uCloudT: TR.U.uCloudT, uSun: { value: G.SUN }, uFar: this.far, uNear: this.near, uAtlas: { value: new T.Vector2(2048, 512) } }) });
       // the shadow each tree throws: its own outline laid on the ground, away from the sun
       this.shMat = new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.CustomBlending, blendSrc: T.ZeroFactor, blendDst: T.SrcColorFactor, uniforms: { tTree: this.mat.uniforms.tTree, uSun: { value: G.SUN } },
         vertexShader: `attribute float iRow; uniform highp sampler2D tPos; uniform vec3 uSun; varying vec2 vT; varying float vK;
@@ -274,6 +279,8 @@
       const put = (m, lim) => { const g = m.geometry, a = g.attributes.iRow; let n = 0; for (; n < V.length && V[n][0] < lim; n++) a.array[n] = V[n][1]; g.instanceCount = n; m.visible = n > 0; if (n) { a.clearUpdateRanges(); a.addUpdateRange(0, n); a.needsUpdate = true; } };
       put(this.m, 1e9); put(this.sh, G.SUN.y > 0.08 ? 1500 : -1e9);
     }
+    // pictures of the trees of js/flora.js instead of the simple ones
+    useAtlas(tex, S) { const u = this.mat.uniforms; u.tTree.value.dispose(); u.tTree.value = tex; u.uAtlas.value.set(S * 8, S * 2); }
     // squares that come into reach replace the ones left behind; a few a frame, or all at once after a jump
     update(cam) {
       this.on = cam.y - Math.max(0, this.heightAt(cam.x, cam.z)) < this.far.value; if (!this.on) return;

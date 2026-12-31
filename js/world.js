@@ -769,14 +769,16 @@
                 vec4 pf = phG(pl, R1 * p / 151.0); pf.w *= 0.35; c = phTint(c, pf, phF * 0.42); bump += pf.xy * R1 * 0.10 * phF;
                 if (phN > 0.0) { vec4 pn = phG(pl, R3 * p / 17.0); pn.w *= 0.4; c = phTint(c, pn, phN * 0.6); bump += pn.xy * R3 * 0.32 * phN; } }
               if (dst < 340.0) { // tufts, bare patches and stones under a low aircraft or a walker: the picture is bent by the larger ones, so its repeats do not show
-                float k1 = smoothstep(340.0, 70.0, dst), k2 = smoothstep(45.0, 8.0, dst); vec4 dE = texture2D(tDet, R1 * p * 0.27 + dD.rg * 0.9 + dC.rg * 1.7), dF = texture2D(tDet, R2 * p * 1.3 + dE.rg * 0.6); c *= 1.0 + (dE.r - 0.5) * 0.75 * k1 + (dF.r - 0.5) * 0.7 * k2;
-                c = mix(c, mix(vec3(0.20, 0.165, 0.11), vec3(0.42, 0.32, 0.20), des), smoothstep(0.62, 0.8, dE.g * 0.6 + dD.r * 0.45) * 0.4 * k1); bump += ((dE.ba - 0.5) * 0.35 * k1 + (dF.ba - 0.5) * 0.3 * k2); }
+                float k1 = smoothstep(340.0, 70.0, dst), k2 = smoothstep(45.0, 8.0, dst); vec4 dE = texture2D(tDet, R1 * p * 0.27 + dD.rg * 0.10 + dC.rg * 0.5), dF = texture2D(tDet, R2 * p * 1.3 + dE.rg * 0.06); c *= 1.0 + (dE.r - 0.5) * 0.55 * k1 + (dF.r - 0.5) * 0.7 * k2;
+                c = mix(c, mix(vec3(0.20, 0.165, 0.11), vec3(0.42, 0.32, 0.20), des), smoothstep(0.62, 0.8, dE.g * 0.6 + dD.r * 0.45) * 0.4 * k1); if (uPh > 0.0 && dst < 90.0) { vec4 pe = phG(des > 0.5 ? 4.0 : 3.0, R2 * p / 3.1); pe.w *= 0.4; float ke = smoothstep(90.0, 25.0, dst); c = phTint(c, pe, ke * 0.75); bump += pe.xy * R2 * 0.4 * ke; } bump += ((dE.ba - 0.5) * 0.35 * k1 + (dF.ba - 0.5) * 0.3 * k2); }
               // stream beds: greener ground where water gathers
               float wet = smoothstep(0.42, 0.85, cov.a); c = mix(c, mix(vec3(0.05, 0.085, 0.028), vec3(0.42, 0.34, 0.23), des), wet * 0.5);
               // woods
               float fo = smoothstep(0.38, 0.52, cov.r + (dB.r - 0.5) * 0.45 + (dC.r - 0.5) * 0.25);
               if (fo > 0.0) { vec4 cr = texture2D(tCrown, p * 0.0042); vec4 cr2 = texture2D(tCrown, p.yx * 0.00151 + 0.2); vec3 leaf = mix(vec3(0.020, 0.042, 0.014), vec3(0.058, 0.088, 0.026), cr.a * 0.6 + dB.r * 0.5); leaf = mix(leaf, leaf * vec3(0.62, 0.80, 0.85), smoothstep(250.0, 600.0, h));
-                leaf *= (0.35 + 1.0 * cr.b) * (0.75 + 0.5 * cr2.b); c = mix(c, leaf, fo); bump = mix(bump, (cr.rg - 0.5) * 0.95 * clamp(1.4 - dst / 16000.0, 0.35, 1.0) + (cr2.rg - 0.5) * 0.4, fo); }
+                leaf *= (0.35 + 1.0 * cr.b) * (0.75 + 0.5 * cr2.b); float lowK = smoothstep(450.0, 160.0, dst); /* close by one looks at the floor between the trunks: needles, soil and moss */
+                if (lowK > 0.0) { vec3 fl = mix(vec3(0.088, 0.070, 0.042), vec3(0.060, 0.078, 0.030), smoothstep(0.42, 0.62, dD.g * 0.6 + dC.r * 0.4)) * (0.6 + 0.8 * dD.r); if (uPh > 0.0) { vec4 ff = phG(3.0, R2 * p / 3.7); ff.w *= 0.4; fl = phTint(fl, ff, 0.9); } leaf = mix(leaf, fl, lowK); }
+                c = mix(c, leaf, fo); bump = mix(bump, (cr.rg - 0.5) * 0.95 * clamp(1.4 - dst / 16000.0, 0.35, 1.0) + (cr2.rg - 0.5) * 0.4, fo); }
               // rock shows wherever the ground is too steep to hold soil; layered sandstone in the south
               float gul = ${far ? '0.0' : 'smoothstep(0.30, 0.62, cov.a) * smoothstep(0.05, 0.16, steep)'}; // gullies on the slopes: worn debris instead of bare rock
               float rk = smoothstep(0.30, 0.46, slope + smoothstep(700.0, 1700.0, h) * 0.16 + (dB.r - 0.5) * 0.10); 
@@ -1423,7 +1425,7 @@
       const parts = [[box, 0, 2.5, 0, 9, 5, 15, 0xffffff], [flat(prism), 0, 4.95, 0, 10, 3.6, 15.8, 0x77706a], [box, 9, 2, 3, 6, 4, 9, 0xd8d4cc], [flat(prism), 9, 3.95, 3, 7, 1.8, 9.6, 0x8a8580], [new T.CylinderGeometry(1, 1, 1, 10), -8, 5, -4, 2.2, 10, 2.2, 0xd9dcdc], [new T.SphereGeometry(1, 10, 4, 0, 6.2832, 0, 1.5708), -8, 10, -4, 2.2, 1.6, 2.2, 0xb4b8ba],
         [box, 0, 1.9, 7.5, 4, 3.8, 0.24, 0x3a302a], [box, 0, 1.9, -7.5, 4, 3.8, 0.24, 0x3a302a], [box, 9, 1.5, 7.5, 3, 3, 0.24, 0x3a302a], [yard, 1, 0.22, 2, 22, 1, 19, 0x7c715f]], tint = (list) => { const g = merge(list), cl = [], c = new T.Color(); list.forEach((p) => { c.set(p[7]); const q = p[0], n = q.index ? q.index.count : q.attributes.position.count; for (let i = 0; i < n; i++) cl.push(c.r, c.g, c.b); }); g.setAttribute('color', new T.Float32BufferAttribute(cl, 3)); return g; };
       const barn = tint(parts.filter((p) => p[7] === 0xffffff || p[7] === 0xd8d4cc)), rest = tint(parts.filter((p) => p[7] !== 0xffffff && p[7] !== 0xd8d4cc)); // walls take each farm's colour, roofs, silo and yard do not
-      const farms = [];
+      const farms = this.farmyards = [];
       for (let i = 0; i < 16000 && farms.length < 1400; i++) {
         let x = r.range(-70000, 6500), z = r.range(-60000, 20000); const f = G.Fields.at(x, z), off = Math.sign(f.s || 1) * 20 - f.s; if (Math.abs(off) > 190) continue; if (f.ax) z += off; else x += off; const ry = f.ax ? 0 : Math.PI / 2;
         if (farmF(x, z, forestF(x, z)) < 0.6 || this.surfaceAt(x, z) !== 'grass' || this.rawHeight(x, z) < -0.2 || this._keepOff(x, z)) continue;
@@ -1636,10 +1638,10 @@
     }
 
     // last thing before a frame is drawn: choose the ground patches this camera needs
-    view(camera, dens) { const y = Math.max(camera.position.y, 1), far = 3.3 / dens / G.airK(y, 0); this.land.update(camera, far); this.abroad.update(camera, far); this.trees.view(camera); (this.street || (this.street = new G.Street(this))).view(camera); (this.fittings || (this.fittings = new G.Fittings(this))).view(camera.position); (this.rocks || (this.rocks = new G.Rocks(this))).view(camera.position); (this.crowd || (this.crowd = new G.Crowd(this))).view(camera); }
+    view(camera, dens) { const y = Math.max(camera.position.y, 1), far = 3.3 / dens / G.airK(y, 0); this.land.update(camera, far); this.abroad.update(camera, far); this.trees.view(camera); (this.street || (this.street = new G.Street(this))).view(camera); (this.fittings || (this.fittings = new G.Fittings(this))).view(camera.position); (this.rocks || (this.rocks = new G.Rocks(this))).view(camera.position); (this.crowd || (this.crowd = new G.Crowd(this))).view(camera); G.Flora.view(this, camera); }
     desertAt(x, z) { return desertF(x, z); }
     // how far the finest ground and the trees reach, from the graphics settings
-    setDetail(viewKm, fx) { this.abroad.range = clamp(viewKm / 46, 0.6, 1.4) * 8000; this.land.range = this.abroad.range / 2; this.trees.far.value = clamp(2200 + 2400 * fx, 2800, 4700); }
+    setDetail(viewKm, fx) { G.Flora.fine = clamp(fx, 0, 1); this.abroad.range = clamp(viewKm / 46, 0.6, 1.4) * 8000; this.land.range = this.abroad.range / 2; this.trees.far.value = clamp(2200 + 2400 * fx, 2800, 4700); }
 
     // ---------- minimap
     _map() {
