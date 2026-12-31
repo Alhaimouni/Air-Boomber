@@ -284,6 +284,13 @@
   // so that its wounds travel with it and its remaining windows give way (uLv).
   const HITS = 16, HU = { uHit: { value: Array.from({ length: HITS }, () => new T.Vector4()) }, uHitT: { value: Array.from({ length: HITS }, () => new T.Vector4()) }, uHitN: { value: 0 }, uNow: { value: 0 } };
   G.HU = HU;
+  // names over the shops: 32 of them on one picture, white on nothing, two to a row
+  HU.tSign = { value: null };
+  G.signs = () => { if (HU.tSign.value) return;
+    const c = document.createElement('canvas'); c.width = c.height = 1024; const x = c.getContext('2d'), F = ['700 44px Georgia, serif', '700 42px Arial, sans-serif', 'italic 700 44px Georgia, serif', '400 44px "Arial Narrow", Arial, sans-serif', '700 40px "Trebuchet MS", Verdana, sans-serif'];
+    x.fillStyle = '#000'; x.fillRect(0, 0, 1024, 1024); x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    ['Bakery', 'CAF\u00c9 CENTRAL', 'PHARMACY', 'Old Town Books', 'Florist', 'HARDWARE', 'Corner Deli', 'BARBER', 'GROCERY', 'Shoes & Leather', 'OPTICIAN', 'Pizzeria', 'JEWELLER', 'Tailor', 'MUSIC SHOP', 'Toys', 'BICYCLES', 'LAUNDRY', 'ELECTRONICS', 'Travel', 'FURNITURE', 'Stationery', 'SPORTS', 'Fish Market', 'BUTCHER', 'Kitchens', 'PHOTO STUDIO', 'Ice Cream', 'Tea House', 'ANTIQUES', 'FABRICS', 'Garden & Home'].forEach((t, i) => { x.font = F[i % 5]; x.fillText(t, (i % 2) * 512 + 256, (i >> 1) * 64 + 34, 480); });
+    const t = HU.tSign.value = new T.CanvasTexture(c); t.anisotropy = 8; t.minFilter = T.LinearMipmapLinearFilter; };
   // look through the window into a box-shaped room
   G.ROOM = `vec3 room(vec2 p, vec3 d, float h, float far){
           vec3 base = mix(vec3(0.16,0.155,0.15), vec3(0.3,0.28,0.25), h); if (far > 0.99) return base * 0.42;
@@ -299,7 +306,7 @@
       float k = fract(h * 7.31); vec3 c = k < 0.34 ? vec3(0.62, 0.63, 0.63) : k < 0.52 ? vec3(0.27, 0.28, 0.3) : k < 0.72 ? vec3(0.025, 0.027, 0.03) : k < 0.8 ? vec3(0.32, 0.03, 0.025) : k < 0.9 ? vec3(0.03, 0.08, 0.2) : vec3(0.34, 0.27, 0.17);
       float gl = aab(q.x, -0.74, 0.74, w) * (aab(q.y, 0.35, 1.05, w) + aab(q.y, -1.75, -1.2, w)); return vec4(mix(c * (0.8 + 0.25 * step(q.y, 0.3) * step(-1.2, q.y)), vec3(0.02, 0.025, 0.03), min(gl, 1.0) * 0.85), b); }`;
   const cityPatch = function (sh) {
-    Object.assign(sh.uniforms, HU, G.Photo.U, this.userData.own || (this.userData.own = { uOrg: { value: new T.Vector3() }, uMv: { value: 0 }, uLv: { value: 0 }, uCr: { value: 0 } }));
+    G.signs(); Object.assign(sh.uniforms, HU, G.Photo.U, this.userData.own || (this.userData.own = { uOrg: { value: new T.Vector3() }, uMv: { value: 0 }, uLv: { value: 0 }, uCr: { value: 0 } }));
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec2 fuv;\nattribute vec4 facade;\nuniform vec3 uOrg; uniform float uMv;\nvarying vec2 vFuv;\nvarying vec4 vFacade; varying vec3 vWp; varying vec3 vWo;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFuv = fuv; vFacade = facade; vWp = (modelMatrix * vec4(position, 1.0)).xyz; vWo = uMv > 0.5 ? position + uOrg : vWp;');
@@ -307,7 +314,7 @@
       .replace('#include <common>', `#include <common>
         varying vec2 vFuv; varying vec4 vFacade; varying vec3 vWp; varying vec3 vWo; vec2 gWb = vec2(0.0); vec3 gWt = vec3(1.0, 0.0, 0.0), gWu = vec3(0.0, 1.0, 0.0);
         ${G.Photo.PARS}
-        uniform vec4 uHit[${HITS}]; uniform vec4 uHitT[${HITS}]; uniform int uHitN; uniform float uNow; uniform float uLv; uniform float uCr;
+        uniform vec4 uHit[${HITS}]; uniform vec4 uHitT[${HITS}]; uniform int uHitN; uniform float uNow; uniform float uLv; uniform float uCr; uniform sampler2D tSign;
         float fhash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
         float fnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(fhash(i), fhash(i+vec2(1,0)), f.x), mix(fhash(i+vec2(0,1)), fhash(i+vec2(1,1)), f.x), f.y); }
         float aab(float x, float a, float b, float w){ w = max(w, 1e-4); return clamp((x - a) / w + 0.5, 0.0, 1.0) * clamp((b - x) / w + 0.5, 0.0, 1.0); }
@@ -349,20 +356,21 @@
               if (dist < 2600.0) { float far3 = 1.0 - smoothstep(0.3, 0.8, max(fw.x, fw.y)); if (hasBalcony(ci, si)) { balc = aab(f.x, 0.03, 0.97, fw.x) * aab(f.y, -0.03, 0.3, fw.y) * far3; wm = max(wm, aab(f.x, 0.22, 0.78, fw.x) * aab(f.y, 0.0, 0.78, fw.y) * step(0.3, 1.0)); }
                 if (hasBalcony(ci + ivec2(0, 1), si)) shade = max(shade, aab(f.x, 0.03, 0.97, fw.x) * smoothstep(0.55, 1.0, f.y) * 0.55 * far3);
                 if (hasUnit(ci, si)) box = aab(f.x, 0.5, 0.82, fw.x) * aab(f.y, 0.04, 0.2, fw.y) * far3; wm *= 1.0 - max(balc, box); } }
-            float hsh = fhash(id + vFacade.w), h2 = fhash(id.yx + vFacade.w * 1.7), h3 = fhash(floor(vec2(id.x * 0.5, id.y)) + vFacade.w);
+            float sW = floor(vFacade.w * 64.0 + 0.5) / 64.0; /* rounded: a value handed across a triangle is never quite constant, and the hashes would turn that into specks */
+            float hsh = fhash(id + sW), h2 = fhash(id.yx + sW * 1.7), h3 = fhash(floor(vec2(id.x * 0.5, id.y)) + sW);
             float lod = 1.0 - smoothstep(0.35, 1.0, max(fw.x, fw.y)); gLod = lod;
             float wmA = mix(avg, wm, lod);
             vec3 tint = diffuseColor.rgb, wall = curtain ? mix(vec3(0.2), tint, 0.3) * 0.5 : tint * (0.84 + 0.2 * big + 0.14 * (tex - 0.5));
             if (uPh > 0.0 && !curtain) { // what the wall is made of follows from its colour: red is brick, yellow is cut stone, dark is concrete, the rest is plaster
               float wl = tint.r > tint.g * 1.9 ? 1.0 : tint.b < tint.r * 0.66 ? 3.0 : tint.r < 0.36 ? 2.0 : 0.0, wm2 = wl > 2.5 ? 3.4 : wl > 1.5 ? 4.6 : wl > 0.5 ? 1.7 : 3.1;
-              vec4 w2 = phW(2.0, vFuv / vec2(17.0, 23.0) + vFacade.w * 0.13); w2.w *= 0.4; wall = phTint(wall, w2, (wl < 0.5 ? 0.3 : 0.5) * uPh); // rain streaks and stains over the whole front
+              vec4 w2 = phW(2.0, vFuv / vec2(17.0, 23.0) + sW * 0.13); w2.w *= 0.4; wall = phTint(wall, w2, (wl < 0.5 ? 0.3 : 0.5) * uPh); // rain streaks and stains over the whole front
               if (dist < 900.0) { float k = uPh * smoothstep(900.0, 300.0, dist); vec4 w1 = phW(wl, vFuv / wm2); float wk = wl < 0.5 ? 0.35 : 1.0; w1.w *= wk; wall = phTint(wall, w1, k * wk); gWb = w1.xy * 0.7 * k * wk; } }
             wall = mix(wall, wall * 1.22 + 0.035, ledge); wall *= 1.0 - shade; wall = mix(wall, tint * 0.95 * (0.72 + 0.28 * smoothstep(0.02, 0.06, f.y)), balc); wall = mix(wall, vec3(0.5, 0.5, 0.48) * (0.7 + 0.3 * step(0.5, fract(f.x * 24.0))), box);
             if (clad > 0.0) wall = mix(wall, mix(cladC, tint, 0.18) * (0.84 + 0.2 * big + 0.14 * (tex - 0.5)), clamp(clad / max(1.0 - wmA, 0.02), 0.0, 1.0));
             wall *= mix(0.62, 1.0, smoothstep(0.0, 9.0, vWo.y));                                   // ground-level grime and shade
             float span = curtain ? 1.0 - smoothstep(0.2 - fw.y * 0.5, 0.2 + fw.y * 0.5, f.y) : 0.0; span = mix(0.2, span, lod);            // the opaque band that hides each floor slab
             // which panes have gone, and which are only cracked
-            float pr = fhash(id * 1.31 + vFacade.w + 3.7), br = max(dmg * 1.5 - pr * 0.75 - 0.12, uLv > pr * 0.98 ? 1.0 : 0.0), gone = step(0.22, br), crack = step(0.02, br) * (1.0 - gone), rem = 0.0, lines = 0.0;
+            float pr = fhash(id * 1.31 + sW + 3.7), br = max(dmg * 1.5 - pr * 0.75 - 0.12, uLv > pr * 0.98 ? 1.0 : 0.0), gone = step(0.22, br), crack = step(0.02, br) * (1.0 - gone), rem = 0.0, lines = 0.0;
             if (br > 0.0 && lod > 0.02) {
               vec2 c = wf - 0.5 - (vec2(hsh, h2) - 0.5) * 0.35; float an = atan(c.y, c.x), r = max(abs(wf.x - 0.5), abs(wf.y - 0.5)) * 2.0;
               float saw = abs(fract(an * 1.75 + hsh * 7.0) - 0.5) * 2.0, saw2 = abs(fract(an * 4.1 + h2 * 9.0) - 0.5) * 2.0;
@@ -370,29 +378,46 @@
               float ra = length(c); lines = (smoothstep(0.09, 0.0, abs(fract(an * 2.2 + hsh * 5.0 + ra) - 0.5) * ra * 1.5) + smoothstep(0.05, 0.0, abs(fract(ra * 3.1 + 0.12 * sin(an * 9.0)) - 0.5) * 0.35)) * crack * lod; }
             float open = gone * (1.0 - rem * lod);
             vec3 inside = vec3(0.05);
-            vec3 V = (vWp - cameraPosition) / max(dist, 0.01), N = normalize(cross(dFdx(vWp), dFdy(vWp))); if (dot(N, V) > 0.0) N = -N;
+            vec3 V = (vWp - cameraPosition) / max(dist, 0.01), N = normalize((vec4(vNormal, 0.0) * viewMatrix).xyz); if (dot(N, V) > 0.0) N = -N;
             float near = clamp(dist / 420.0 - 0.35, 0.0, 1.0);
             vec3 Tn = cross(vec3(0.0,1.0,0.0), N); float tl = length(Tn);
+            float along = dot(dFdx(vWp), Tn) * dFdx(vFuv.x) + dot(dFdy(vWp), Tn) * dFdy(vFuv.x);
             if (tl > 0.3) { Tn /= tl; vec2 rs = vec2(cw.x * 2.0, cw.y); inside = room(fract(vFuv / rs), vec3(dot(V, Tn) / rs.x * 5.0, V.y / rs.y * 5.0, max(-dot(V, N), 0.02)), h3, near); }
+            float cloth = 0.0; vec3 clothC = vec3(0.0);
+            if (lod > 0.02 && br < 0.02) { float pull = fract(h2 * 7.7);
+              if (st < 1.5) { float half2 = abs(wf.x - 0.5) * 2.0, drawn = h2 < 0.18 ? 0.0 : h2 < 0.75 ? 0.62 + 0.12 * sin(wf.y * 3.0) : 1.1; cloth = aab(half2, drawn, 9.0, fw.x / 0.28); clothC = mix(vec3(0.42, 0.39, 0.33), h3 < 0.5 ? vec3(0.45, 0.44, 0.42) : h3 < 0.75 ? vec3(0.30, 0.22, 0.16) : vec3(0.22, 0.27, 0.30), step(0.4, pull)) * (0.78 + 0.22 * sin(wf.x * 62.0) * clamp(1.0 - fw.x * 40.0, 0.0, 1.0));
+                float roll = h2 > 0.84 ? 1.0 - pull * 0.9 : 2.0; if (h2 > 0.84) { cloth = aab(wf.y, roll, 9.0, fw.y / 0.56); clothC = vec3(0.40, 0.38, 0.33); } cloth *= 0.85; }
+              else { float roll = h2 > 0.45 ? 1.0 - 0.75 * pull * pull : 2.0; cloth = aab(wf.y, roll, 9.0, fw.y) * 0.7; clothC = vec3(0.34, 0.34, 0.32) * (0.86 + 0.14 * step(0.4, fract(vFuv.y * 9.0)) * clamp(1.0 - fw.y * 30.0, 0.0, 1.0)); } }
+            inside = mix(inside, clothC * 0.62, cloth * lod);
+            float reveal = st < 1.5 ? (1.0 - smoothstep(0.0, 0.10, 1.0 - wf.y)) * 0.6 + (1.0 - smoothstep(0.0, 0.07, min(wf.x, 1.0 - wf.x))) * 0.35 : curtain ? (1.0 - smoothstep(0.0, 0.07, 1.0 - wf.y)) * 0.4 : 0.0; reveal *= lod;
             float glassA = wmA * (1.0 - open);
             // intact glass: a tinted, partly mirrored coating over the room behind
             vec3 g = mix(inside * mix(vec3(0.75), tint * 2.2, 0.7), tint * 0.3 + 0.01, span);
             vec3 refl = curtain ? mix(vec3(0.42), tint * 1.5, 0.6) * 0.95 + 0.06 : vec3(0.16, 0.18, 0.2);
             vec3 voidC = inside * 0.42 * (1.0 - 0.6 * soot); voidC = mix(voidC, vec3(0.2,0.195,0.185) * (0.7 + 0.5 * tex), step(f.y, 0.09) * lod * step(st, 3.5)); // floor slab showing in an empty frame
-            g = mix(g, vec3(0.5, 0.49, 0.46), clamp(bars, 0.0, 1.0) * lod * 0.85); g *= 1.0 - shade * 0.8; vec3 c = mix(wall, g, wmA); c = mix(c, voidC, wmA * open); c += vec3(0.55,0.62,0.64) * lines * wm;
+            g = mix(g, vec3(0.5, 0.49, 0.46), clamp(bars, 0.0, 1.0) * lod * 0.85); g *= (1.0 - shade * 0.8) * (1.0 - reveal); vec3 c = mix(wall, g, wmA); c = mix(c, voidC, wmA * open); c += vec3(0.55,0.62,0.64) * lines * wm;
             vec3 shopGlow = vec3(0.0);
-            float shopK = floor(st * 4.0 + 0.5) * 0.25; shopK -= floor(shopK); float shopS = floor(vFacade.w + 0.5);
+            float shopK = floor(st * 4.0 + 0.5) * 0.25; shopK -= floor(shopK); float shopS = floor(sW + 0.5);
             if (shopK > 0.2 && vWo.y < 4.6 && tl > 0.3) { // the ground floor of the bigger buildings: shop windows, doors and signs
               float bw = 8.5, bi = floor(vFuv.x / bw), bx = fract(vFuv.x / bw) * bw, hs = fhash(vec2(bi, shopS)), hs2 = fract(hs * 17.3), pw = max(fwidth(vFuv.x), fwidth(vWo.y)), nt = uWx[${G.WX.S0}].y, y = vWo.y;
               vec3 stone = mix(vec3(0.24, 0.23, 0.215), tint, 0.3) * (0.8 + 0.3 * tex), sign = hs2 < 0.2 ? vec3(0.35, 0.03, 0.03) : hs2 < 0.4 ? vec3(0.03, 0.10, 0.26) : hs2 < 0.55 ? vec3(0.03, 0.17, 0.08) : hs2 < 0.7 ? vec3(0.42, 0.29, 0.04) : hs2 < 0.85 ? vec3(0.05) : vec3(0.42, 0.40, 0.36);
               vec2 rs = vec2(bw, 3.4); vec3 rm = tl > 0.3 ? room(vec2(bx / bw, clamp(y / 3.4, 0.0, 1.0)), vec3(dot(V, Tn) / rs.x * 5.0, V.y / rs.y * 5.0, max(-dot(V, N), 0.02)), hs, clamp(dist / 260.0 - 0.3, 0.0, 1.0)) : vec3(0.05);
               float pane = aab(bx, 0.45, bw - 0.45, pw) * aab(y, 0.45, 3.15, pw), frame = 0.0; frame = aab(abs(fract((bx - 0.45) / 1.9 + 0.5) - 0.5) * 1.9, -1.0, 0.05, pw); float door = aab(bx, 3.3, 5.2, pw) * aab(y, -1.0, 2.6, pw); pane = max(pane, door); pane *= 1.0 - frame * 0.85;
-              float band = aab(y, 3.25, 4.15, pw) * aab(bx, 0.2, bw - 0.2, pw), let2 = band * aab(y, 3.5, 3.9, pw) * aab(bx, 1.6, bw - 1.6, pw) * step(0.35, fhash(vec2(floor(bx * 2.6), bi + shopS))) * clamp(1.5 - pw * 5.0, 0.0, 1.0);
-              vec3 sc = mix(stone, rm * (0.9 + hs) + 0.015, pane); sc = mix(sc, sign, band); sc = mix(sc, vec3(0.6), let2 * step(hs2, 0.85)); float shut = step(0.86, hs); sc = mix(sc, vec3(0.2, 0.2, 0.19) * (0.8 + 0.25 * step(0.5, fract(y * 6.0)) * clamp(1.0 - pw * 8.0, 0.0, 1.0)), shut * aab(bx, 0.45, bw - 0.45, pw) * aab(y, -1.0, 3.15, pw));
+              float band = aab(y, 3.25, 4.15, pw) * aab(bx, 0.2, bw - 0.2, pw), let2 = 0.0;
+              { float sx = (along < 0.0 ? bw - bx : bx) - bw * 0.5, nm = floor(fract(hs * 71.3) * 32.0); vec2 su = vec2(sx / 5.12 + 0.5, (y - 3.38) / 0.64); if (band > 0.0 && su.x > 0.0 && su.x < 1.0 && su.y > 0.0 && su.y < 1.0) let2 = textureLod(tSign, vec2((mod(nm, 2.0) + su.x) * 0.5, 1.0 - (floor(nm * 0.5) + 1.0 - su.y) / 16.0), log2(max(pw * 100.0, 1.0))).r; }
+              /* what stands in the window: goods on a low stage, a poster or two on the glass, all of it lit from above */
+              { float nw = clamp(1.6 - pw * 9.0, 0.0, 1.0), gi = floor(bx / 0.62), gh = fhash(vec2(gi + bi * 13.0, shopS + 2.0)), gf = fract(bx / 0.62), tall2 = 1.05 + 1.0 * gh * gh + 0.4 * fract(gh * 9.0); vec3 gc = gh < 0.2 ? vec3(0.34, 0.07, 0.05) : gh < 0.36 ? vec3(0.07, 0.13, 0.24) : gh < 0.5 ? vec3(0.42, 0.33, 0.14) : gh < 0.64 ? vec3(0.09, 0.19, 0.10) : gh < 0.82 ? vec3(0.40, 0.38, 0.34) : vec3(0.05);
+                float gd = aab(gf, 0.12 + 0.2 * fract(gh * 31.0), 0.88, pw / 0.62) * aab(y, 0.75, tall2, pw) * step(0.12, fract(gh * 57.0)); rm = mix(rm, gc * (0.55 + 0.45 * smoothstep(0.7, tall2, y)) * (0.8 + 0.4 * step(0.5, fract(y * 5.0 + gh * 3.0))), gd * nw * 0.9);
+                rm = mix(rm, vec3(0.17, 0.14, 0.11), aab(y, 0.45, 0.75, pw) * 0.85); rm *= vec3(1.06, 0.96, 0.82) * (0.45 + 0.65 * smoothstep(0.6, 3.0, y));
+                float pi2 = fract(hs * 23.0) * (bw - 3.0) + 1.0; if (hs2 > 0.45) rm = mix(rm, mix(sign * 1.5 + 0.08, vec3(0.5, 0.48, 0.42), step(0.5, fract(y * 3.1))), aab(bx, pi2, pi2 + 0.7, pw) * aab(y, 1.5, 2.45, pw) * 0.85); }
+              vec3 joinery = mix(sign * 0.55 + 0.02, vec3(0.035, 0.035, 0.035), step(0.6, fract(hs * 41.0))); vec3 riser = joinery * (0.8 + 0.35 * tex);
+              stone = mix(stone, joinery, aab(bx, 0.22, bw - 0.22, pw) * aab(y, 0.0, 3.25, pw)); stone *= 1.0 - 0.45 * aab(bx, 0.36, 0.45, pw) - 0.45 * aab(bx, bw - 0.45, bw - 0.36, pw);
+              vec3 sc = mix(mix(stone, riser, frame * aab(bx, 0.45, bw - 0.45, pw)), rm * (0.9 + hs) + 0.012, pane); sc = mix(sc, vec3(0.45, 0.42, 0.34), aab(abs(bx - 4.98), -1.0, 0.035, pw) * aab(y, 0.95, 1.45, pw) * door);
+              sc = mix(sc, sign * (0.9 + 0.2 * tex), band); sc *= 1.0 - 0.4 * aab(y, 3.12, 3.25, pw) - 0.3 * band * aab(y, 3.25, 3.29, pw); sc = mix(sc, hs2 < 0.85 ? vec3(0.62, 0.59, 0.50) : vec3(0.04), let2); float shut = step(0.86, hs); sc = mix(sc, vec3(0.2, 0.2, 0.19) * (0.8 + 0.25 * step(0.5, fract(y * 6.0)) * clamp(1.0 - pw * 8.0, 0.0, 1.0)), shut * aab(bx, 0.45, bw - 0.45, pw) * aab(y, -1.0, 3.15, pw));
               float mid2 = 1.0 - smoothstep(4.25, 4.6, y); c = mix(c, sc, mid2 * (1.0 - open)); glassA = mix(glassA, pane * (1.0 - shut) * 0.75, mid2); if (nt > 0.0 && dmg < 0.1) shopGlow = nt * mid2 * (1.0 - shut) * (vec3(1.0, 0.78, 0.5) * pane * (0.25 + rm * 2.2) * step(0.3, hs2 + 0.15) + (sign * 1.6 + let2 * 0.7) * band * step(0.25, fract(hs * 5.0))); }
-            diffuseColor.rgb = c * (0.70 + 0.30 * smoothstep(0.0, 7.0, vFuv.y)); gGlass = glassA; /* less sky reaches the foot of a wall */
+            diffuseColor.rgb = c * (0.82 + 0.18 * smoothstep(0.0, 7.0, vFuv.y)); gGlass = glassA; /* less sky reaches the foot of a wall */
             { // rooms with the lights on after dark: single windows in houses, whole stretches of floor in offices
-              vec4 sk = uWx[${G.WX.S0}]; if (sk.z > 0.0) { float who = curtain || st > 2.5 ? fhash(floor(vec2(id.x / 5.0 + h3 * 0.7, id.y)) + vFacade.w * 2.3) * 0.75 + hsh * 0.25 : hsh; float grp = fhash(floor(id / vec2(7.0, 3.0)) + vFacade.w * 3.1), far2 = 1.0 - smoothstep(0.12, 0.3, max(fw.x / 7.0, fw.y / 3.0)); float lit = mix(sk.z * mix(0.45, 0.25 + 1.1 * grp * grp, far2), step(who, sk.z), lod); vec3 lamp = mix(vec3(1.0, 0.62, 0.30), curtain ? vec3(0.86, 0.94, 1.0) : vec3(1.0, 0.80, 0.55), curtain ? step(0.35, h2) : h2);
+              vec4 sk = uWx[${G.WX.S0}]; if (sk.z > 0.0) { float who = curtain || st > 2.5 ? fhash(floor(vec2(id.x / 5.0 + h3 * 0.7, id.y)) + sW * 2.3) * 0.75 + hsh * 0.25 : hsh; float grp = fhash(floor(id / vec2(7.0, 3.0)) + sW * 3.1), far2 = 1.0 - smoothstep(0.12, 0.3, max(fw.x / 7.0, fw.y / 3.0)); float lit = mix(sk.z * mix(0.45, 0.25 + 1.1 * grp * grp, far2), step(who, sk.z), lod); vec3 lamp = mix(vec3(1.0, 0.62, 0.30), curtain ? vec3(0.86, 0.94, 1.0) : vec3(1.0, 0.80, 0.55), curtain ? step(0.35, h2) : h2);
                 gWin = lamp * lit * glassA * (1.0 - span) * (1.0 - min(1.0, dmg * 1.6)) * step(uLv, 0.01) * mix(0.34 + inside * 2.6, vec3(0.62), near) * (curtain ? 0.5 : 0.95) * (0.65 + 0.7 * fhash(id.yx + 5.5)); } } gWin = mix(gWin, shopGlow, shopK > 0.2 && vWo.y < 4.4 && tl > 0.3 ? 1.0 : 0.0); gSpec = refl * (1.0 - 0.35 * span) ; gRough = mix(0.17, 0.07, lod) + crack * 0.2;
             gWt = Tn; gWb *= 1.0 - wmA;
             gTilt = ((vec2(hsh, h2) - 0.5) * 0.011 + (wf - 0.5) * vec2(0.004, 0.006) + crack * (vec2(fhash(id + floor(wf * 3.0)), pr) - 0.5) * 0.16) * lod;
@@ -465,16 +490,16 @@
       ${G.STREET.MOVING} if (!runs || gScar || (ln > 0.5 && minor(int(ns ? id.x : id.y)))) return; carLights(qm, w, nl, up); if (up <= 0.0) return; vec4 k = carTop(qm, hm, w); c = mix(c * (1.0 - 0.4 * up * aab(qm.x, -1.2, 1.2, 0.6) * aab(qm.y, -2.6, 2.6, 0.6)), k.rgb, k.a * up); }`;
   const LIGHTS = `void carLights(vec2 q, float w, float nl, float up){ if (nl <= 0.0) return; gGlow += nl * (vec3(1.0, 0.9, 0.7) * (0.9 * up * aab(q.y, 2.0, 2.7, w) * aab(abs(q.x), 0.4, 1.0, w) + 0.10 * aab(abs(q.x), -1.0, 1.7, 1.5) * smoothstep(17.0, 3.0, q.y) * step(2.2, q.y)) + vec3(0.9, 0.03, 0.01) * up * aab(q.y, -2.6, -2.0, w) * aab(abs(q.x), 0.45, 1.0, w)); }\n`;
   // worn asphalt under foot: grain, patches where the road was dug up, cracks, all gone before they could shimmer
-  const ASPHALT = `vec3 asphalt(vec3 c, vec2 p, float w){ if (uPh > 0.0) { float far = uPh * smoothstep(3.0, 1.0, w); if (far > 0.0) c = phTint(c, phW(5.0, p / 29.0), far * 0.9); if (w < 0.3) c = phTint(c, phW(6.0, p.yx / 5.0), uPh * (1.0 - w / 0.3) * 0.9); }
+  const ASPHALT = `vec3 asphalt(vec3 c, vec2 p, float w){ if (uPh > 0.0) { float far = uPh * smoothstep(3.0, 1.0, w); if (far > 0.0) c = phTint(c, phW(5.0, p / 29.0), far * 0.9); if (w < 0.3) c = phTint(c, phW(6.0, p.yx / 5.0), uPh * (1.0 - w / 0.3) * 0.6); }
       float k = clamp(1.4 - w * 14.0, 0.0, 1.0); if (k <= 0.0) return c; float n = fnoise(p * 1.7), g = fnoise(p * 23.0 + n * 5.0) * 0.6 + fnoise(p.yx * 41.0 - n * 7.0) * 0.4, crack = abs(fnoise(p * 0.55 + n * 0.5) - 0.5);
-      c *= 1.0 + ((g - 0.5) * 0.9 * clamp(1.0 - w * 30.0, 0.0, 1.0) + (n - 0.5) * 0.3 + (fnoise(p * 6.0) - 0.5) * 0.25) * k; c *= 1.0 - 0.3 * k * smoothstep(0.007, 0.002, crack) * smoothstep(0.55, 0.7, fnoise(p * 0.09)); return c; }\n`;
+      c *= 1.0 + ((g - 0.5) * 0.55 * clamp(1.0 - w * 30.0, 0.0, 1.0) + (n - 0.5) * 0.16 + (fnoise(p * 6.0) - 0.5) * 0.14) * k; c *= 1.0 - 0.3 * k * smoothstep(0.007, 0.002, crack) * smoothstep(0.55, 0.7, fnoise(p * 0.09)); return c; }\n`;
   G.streetMaterial = (hex) => paintGround(new T.MeshStandardMaterial({ color: hex, roughness: 0.93 }), 'street', LIGHTS + ASPHALT + TRAFFIC(), `
       vec2 r = mod(p, 170.0) - 85.0, s = abs(r), id = floor(p / 170.0); float n1 = fnoise(p * 0.07), n2 = w < 1.0 ? fnoise(p * 0.9) : 0.5, nl = uWx[S0].y; gScar = uScarN > 0 && scarred(vLp.xz); bool mnx = minor(int(id.x)), mnz = minor(int(id.y)); vec3 verge = (diffuseColor.r > diffuseColor.b * 1.15 ? vec3(0.20, 0.175, 0.11) : vec3(0.095, 0.145, 0.05)) * (0.7 + 0.35 * n1 + 0.3 * n2); // dry in the desert cities
-      c *= 0.82 + 0.3 * n1 + 0.16 * (n2 - 0.5) * clamp(1.0 - w, 0.0, 1.0); c = asphalt(c, p, w);
+      c = mix(c, vec3(dot(c, vec3(0.3333))) * vec3(1.03, 1.0, 0.95), 0.75) * 1.7; c *= 0.82 + 0.3 * n1 + 0.16 * (n2 - 0.5) * clamp(1.0 - w, 0.0, 1.0); c = asphalt(c, p, w);
       bool ns = s.x < 17.2 && s.y >= 17.2, ew = s.y < 17.2 && s.x >= 17.2; float up = smoothstep(${(G.STREET.NEAR * 0.8).toFixed(1)}, ${(G.STREET.NEAR * 0.98).toFixed(1)}, dist) * step(w, 3.0); // nearer than that the cars are real (street.js)
       if (ns || ew) {
         float a = ns ? r.x : r.y, l = ns ? p.y : p.x, dI = ns ? s.y : s.x, aa = abs(a), open = smoothstep(24.0, 25.0, dI); bool mn = ns ? mnx : mnz; float po = mn ? 9.1 : 14.95, kb = mn ? 10.5 : 15.9; vec3 paint = vec3(0.55), yel = vec3(0.5, 0.34, 0.05); if (w < 0.23) { float worn = 1.0 - 0.55 * smoothstep(0.45, 0.8, fnoise(p * 2.3)) * clamp(1.4 - w * 6.0, 0.0, 1.0); paint = mix(c, paint, worn); yel = mix(c, yel, worn); }
-        c *= 1.0 - 0.13 * (aab(aa, 2.2, 4.4, 0.8) + (mn ? 0.0 : aab(aa, 8.8, 11.0, 0.8)));                                        // tyre-polished lanes
+        { float ln = mn ? 3.4 : 3.4 + 6.6 * step(6.6, aa), off = abs(aa - ln); c *= 1.0 + 0.10 * exp(-pow((off - 0.8) / 0.42, 2.0)) - 0.17 * exp(-off * off / 0.16) * (0.6 + 0.8 * n1); if (w < 0.25) c *= 1.0 - 0.35 * smoothstep(0.70, 0.86, fnoise(vec2(a, l) * vec2(1.9, 1.1) + 40.0)) * exp(-off * off / 0.9) * (1.0 - w * 4.0); }                                        // tyre-polished lanes
         if (w < 0.4) { vec2 mh = vec2(aa - 9.9, mod(l + ihash(int(id.x), int(id.y), 3) * 60.0, 57.0) - 28.0); float mr = length(mh); c = mix(c, vec3(0.055, 0.05, 0.045) * (0.8 + 0.5 * step(0.5, fract(mh.y * 7.0))), aab(mr, -1.0, 0.36, w)); } // manholes
         float dug = ihash(int(floor(l / 23.0)), int(id.x) * 31 + int(id.y), a > 0.0 ? 1 : 2); if (dug > 0.8) c = mix(c, c * 0.72, aab(aa - 5.0 * dug, 0.0, 3.2, w) * aab(mod(l, 23.0), 3.0, 9.0 + 60.0 * (dug - 0.8), w));
         c = mix(c, yel, (aab(aa, 0.14, 0.3, w)) * open * 0.85);

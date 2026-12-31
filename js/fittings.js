@@ -34,11 +34,12 @@
   };
   // balconies and wall units of one building, made the first time someone comes near
   function walls(b) {
-    const L = [[], []]; b.walls.forEach((q) => {
+    const L = [[], [], []]; b.walls.forEach((q) => {
       const cw = q.f[0], ch = q.f[1], s = Math.floor(q.f[3] + 0.5), P = q.P, y0 = q.y0, shop = q.f[2] > 1.1; let per = 0; if (L[0].length > 8 * 420) return;
       for (let e = 0; e < P.length; e++) { const A = P[e], B = P[(e + 1) % P.length], len = Math.hypot(B[0] - A[0], B[1] - A[1]), ux = (B[0] - A[0]) / len, uz = (B[1] - A[1]) / len, yaw = Math.atan2(uz, ux);
         for (let i = Math.ceil(per / cw - 0.001); (i + 1) * cw <= per + len + 0.01; i++) for (let j = Math.max(1, Math.ceil(y0 / ch - 0.001)); (j + 1) * ch <= q.y1 + 0.05; j++) { if (shop && j * ch < 4.4) continue; const m = (i + 0.5) * cw - per, x = A[0] + ux * m, z = A[1] + uz * m;
           if (balcony(i, j, s)) L[0].push(x - uz * 0.02, j * ch, z + ux * 0.02, yaw, cw * 0.94, 1, 1, q.c); else if (unit(i, j, s)) L[1].push(x + ux * cw * 0.16 - uz * 0.2, j * ch + ch * 0.05, z + uz * cw * 0.16 + ux * 0.2, yaw, 0.85, 0.5, 0.4, 0xc9cac6); }
+        if (shop && y0 < 1) for (let i = Math.ceil(per / 8.5 - 0.001); (i + 1) * 8.5 <= per + len + 0.01; i++) if (ih(i, s, 41) > 0.52) { const m = (i + 0.5) * 8.5 - per; L[2].push(A[0] + ux * m, 3.24, A[1] + uz * m, yaw, 7.9, 1, 1, AWN[(ih(i, s, 42) * 6) | 0]); }
         per += len; } });
     return L.map((l) => new Float32Array(l));
   }
@@ -48,15 +49,26 @@
     B.forEach((q) => { const g = new T.BoxGeometry(q[1] - q[0], q[3] - q[2], q[5] - q[4]).toNonIndexed(); g.translate((q[0] + q[1]) / 2, (q[2] + q[3]) / 2, (q[4] + q[5]) / 2); p.push(...g.attributes.position.array); n.push(...g.attributes.normal.array); for (let i = 0; i < 36; i++) c.push(q[6], q[6], q[6]); });
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(n, 3)); g.setAttribute('color', new T.Float32BufferAttribute(c, 3)); return g;
   }
+  // a sloping awning, one metre wide, a metre and a half out from the wall, with its loose front edge and open ends
+  function awningShape() {
+    const p = [], n = [], c = [], q = (a, b, d, e, k) => { const u = new T.Vector3().subVectors(new T.Vector3(...b), new T.Vector3(...a)), v = new T.Vector3().subVectors(new T.Vector3(...e), new T.Vector3(...a)), m = u.cross(v).normalize(); [a, b, d, a, d, e].forEach((w) => { p.push(...w); n.push(m.x, m.y, m.z); c.push(k, k, k); }); };
+    for (let i = 0; i < 10; i++) { const x0 = -0.5 + i / 10, x1 = x0 + 0.1, k = i % 2 ? 2.2 : 1; q([x0, -0.62, 1.45], [x1, -0.62, 1.45], [x1, 0, 0], [x0, 0, 0], k); q([x0, 0, 0], [x1, 0, 0], [x1, -0.62, 1.45], [x0, -0.62, 1.45], k * 0.45); q([x0, -0.84, 1.45], [x1, -0.84, 1.45], [x1, -0.62, 1.45], [x0, -0.62, 1.45], k * 0.9); q([x1, -0.84, 1.445], [x0, -0.84, 1.445], [x0, -0.62, 1.445], [x1, -0.62, 1.445], k * 0.4); }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(n, 3)); g.setAttribute('color', new T.Float32BufferAttribute(c, 3)); return g;
+  }
+  const AWN = [0x6a1f1c, 0x1f3a2a, 0x22304e, 0x6b5a34, 0x3a3a3a, 0x7a3b1e];
   const _c = new T.Color();
   class Fittings {
     constructor(world) {
       this.w = world; this.at = new T.Vector3(1e9, 0, 0); this.near = new T.Vector3(1e9, 0, 0); const box = new T.BoxGeometry(1, 1, 1); box.translate(0, 0.5, 0); const drum = new T.CylinderGeometry(0.5, 0.5, 1, 10, 1); drum.translate(0, 0.5, 0);
-      const mk = (g, max, fade, col) => { const mat = new T.MeshStandardMaterial({ roughness: 0.85, metalness: 0, vertexColors: !!col });
-        mat.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\nfloat away = distance(cameraPosition, instanceMatrix[3].xyz); transformed *= smoothstep(${fade.toFixed(1)}, ${(fade * 0.9).toFixed(1)}, away);`); };
-        G.sunShadow(mat); mat.customProgramCacheKey = () => 'fit|' + fade + !!col;
+      const mk = (g, max, fade, col, rail) => { const mat = new T.MeshStandardMaterial({ roughness: 0.85, metalness: 0, vertexColors: !!col });
+        mat.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\nfloat away = distance(cameraPosition, instanceMatrix[3].xyz); transformed *= smoothstep(${fade.toFixed(1)}, ${(fade * 0.9).toFixed(1)}, away);`);
+          // on two houses in three the balcony has iron railings: the plain sides are cut into bars; where those get thinner than a pixel, every third pixel stands for them
+          if (rail) { sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRl; varying float vRk;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRl = vec3(position.x * length(instanceMatrix[0].xyz), position.yz); vRk = step(0.36, fract(dot(instanceColor, vec3(13.7, 31.1, 57.3))));');
+            sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vRl; varying float vRk;').replace('#include <color_fragment>', `#include <color_fragment>
+              if (vRk > 0.5 && vRl.y > 0.075) { float u = vRl.z > 1.07 ? vRl.x : vRl.z, w = max(fwidth(u), 1e-4), bars = mod(floor(gl_FragCoord.x), 3.0); if (vRl.y < 0.92 && vRl.y > 0.12 && (w < 0.03 ? fract(u / 0.12) > 0.24 : bars > 0.5)) discard; diffuseColor.rgb = vec3(0.035, 0.037, 0.04); }`); } };
+        G.sunShadow(mat); mat.customProgramCacheKey = () => 'fit|' + fade + !!col + !!rail;
         const m = new T.InstancedMesh(g, mat, max); m.instanceMatrix.setUsage(T.DynamicDrawUsage); m.instanceColor = new T.InstancedBufferAttribute(new Float32Array(max * 3), 3); m.instanceColor.setUsage(T.DynamicDrawUsage); m.frustumCulled = false; m.receiveShadow = true; m.matrixAutoUpdate = false; m.count = 0; m.visible = false; m.max = max; world.scene.add(m); return m; };
-      this.box = mk(box, 16000, ROOF); this.drum = mk(drum, 6000, ROOF); this.bal = mk(balconyShape(), 5000, WALL, true); this.unit = mk(box, 1500, WALL); this.all = [this.box, this.drum, this.bal, this.unit];
+      this.box = mk(box, 16000, ROOF); this.drum = mk(drum, 6000, ROOF); this.bal = mk(balconyShape(), 5000, WALL, true, true); this.unit = mk(box, 1500, WALL); this.awn = mk(awningShape(), 1500, WALL, true); this.all = [this.box, this.drum, this.bal, this.unit, this.awn];
     }
     add(m, L, b) {
       const M = m.instanceMatrix.array, K = m.instanceColor.array, bc = b.rc, bs = b.rs; let n = m.count; for (let i = 0; i < L.length && n < m.max; i += 8, n++) {
@@ -69,7 +81,7 @@
       const w = this.w, up = cam.y - Math.max(0, w.rawHeight(cam.x, cam.z)); if (up > ROOF + 250) { if (this.on) { this.on = false; this.all.forEach((m) => { m.visible = false; }); this.at.x = this.near.x = 1e9; } return; } this.on = true;
       const far = this.at.distanceToSquared(cam) > 3600 || w.fitDirty, close = this.near.distanceToSquared(cam) > 400 || w.fitDirty; if (!far && !close) return; w.fitDirty = false;
       if (far) { this.at.copy(cam); const L = []; w.forNear(cam.x, cam.z, ROOF, (b) => { if (!b.fit || b.mesh || !b.alive) return; const d = Math.hypot(b.x - cam.x, b.z - cam.z, b.h - cam.y); if (d < ROOF + 80) L.push([d, b]); }); L.sort((a, b) => a[0] - b[0]); this.box.count = this.drum.count = 0; L.forEach((e) => { this.add(this.box, e[1].fit[0], e[1]); this.add(this.drum, e[1].fit[1], e[1]); }); this.done(this.box); this.done(this.drum); }
-      if (close) { this.near.copy(cam); const L = []; if (up < 600) w.forNear(cam.x, cam.z, WALL, (b) => { if (!b.walls || b.mesh || !b.alive) return; const d = Math.hypot(b.x - cam.x, b.z - cam.z, Math.max(0, cam.y - b.h)) - Math.max(b.hw, b.hd); if (d < WALL + 20) L.push([d, b]); }); L.sort((a, b) => a[0] - b[0]); this.bal.count = this.unit.count = 0; L.forEach((e) => { const b = e[1], q = b.hang || (b.hang = walls(b)); this.add(this.bal, q[0], b); this.add(this.unit, q[1], b); }); this.done(this.bal); this.done(this.unit); }
+      if (close) { this.near.copy(cam); const L = []; if (up < 600) w.forNear(cam.x, cam.z, WALL, (b) => { if (!b.walls || b.mesh || !b.alive) return; const d = Math.hypot(b.x - cam.x, b.z - cam.z, Math.max(0, cam.y - b.h)) - Math.max(b.hw, b.hd); if (d < WALL + 20) L.push([d, b]); }); L.sort((a, b) => a[0] - b[0]); this.bal.count = this.unit.count = this.awn.count = 0; L.forEach((e) => { const b = e[1], q = b.hang || (b.hang = walls(b)); this.add(this.bal, q[0], b); this.add(this.unit, q[1], b); this.add(this.awn, q[2], b); }); this.done(this.bal); this.done(this.unit); this.done(this.awn); }
     }
   }
   G.Fittings = Fittings;
