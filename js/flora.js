@@ -88,7 +88,7 @@
   }
 
   // ---------- grass
-  const C = 10, REACH = 96, MOST = 20000, CELLS = Math.ceil(REACH / C);
+  const C = 10, REACH = 96, MOST = 20000, CELLS = Math.ceil(REACH / C), BINS = 256, src = [], from = new Uint16Array(MOST), bin = new Uint8Array(MOST), at = new Uint16Array(BINS);
   class Grass {
     constructor(world) {
       this.w = world; this.cells = new Map(); const S0 = G.WX.S0, P = [], N = [], UV = [], I = []; // three upright pictures crossed at the root
@@ -139,12 +139,15 @@
     clear(x, z, r) { for (const k of [...this.cells.keys()]) { const j = ((k % 65536) + 65536) % 65536 - 32768, i = (k - j - 32768) / 65536; if (Math.abs((i + 0.5) * C - x) < r + C && Math.abs((j + 0.5) * C - z) < r + C) this.cells.delete(k); } }
     view(cam) {
       const w = this.w, p = cam.position, up = p.y - Math.max(0, w.rawHeight(p.x, p.z)); if (up > REACH * 0.9 || up < -5) { this.m.visible = false; return; } if (this.cells.size > 3000) this.cells.clear();
-      this.fr.setFromProjectionMatrix(this.pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); const ci = Math.floor(p.x / C), cj = Math.floor(p.z / C), a = this.g.attributes.ga.array, b = this.g.attributes.gb.array; U.uReach.value = 0.5 + 0.5 * F.fine; let n = 0, fresh = Math.abs(p.x - this.lx) + Math.abs(p.z - this.lz) < 60 ? 12 : 1e9; this.lx = p.x; this.lz = p.z; // all at once only after a jump
+      this.fr.setFromProjectionMatrix(this.pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); const ci = Math.floor(p.x / C), cj = Math.floor(p.z / C), a = this.g.attributes.ga.array, b = this.g.attributes.gb.array; U.uReach.value = 0.5 + 0.5 * F.fine; at.fill(0); let n = 0, fresh = Math.abs(p.x - this.lx) + Math.abs(p.z - this.lz) < 60 ? 12 : 1e9; this.lx = p.x; this.lz = p.z; // all at once only after a jump
      
       if (!this.order) { this.order = []; for (let j = -CELLS; j <= CELLS; j++) for (let i = -CELLS; i <= CELLS; i++) { const d = Math.hypot(i, j); if (d <= CELLS + 0.5) this.order.push([d, i, j]); } this.order.sort((q, r) => q[0] - r[0]); }
       for (const o of this.order) { const i = ci + o[1], j = cj + o[2], X = (i + 0.5) * C, Z = (j + 0.5) * C; this.ball.center.set(X, p.y - up, Z); const key = i * 65536 + j + 32768; let D = this.cells.get(key); if (D === undefined) { if (fresh <= 0) continue; this.ball.radius = C * 2; const seen = this.fr.intersectsSphere(this.ball); this.ball.radius = C * 0.9; if (!seen) continue; fresh--; this.cells.set(key, D = this._cell(i, j)); } if (!D) continue;
         this.ball.center.y = D.y; if (!this.fr.intersectsSphere(this.ball)) continue; const d = Math.hypot(X - p.x, D.y - p.y, Z - p.z) / U.uReach.value - C * 0.75;
-        for (let q = 0; q < D.n && n < MOST; q++) { const s = q * 8; if (D[s + 3] < d) break; const t = n++ * 4; a[t] = D[s]; a[t + 1] = D[s + 1]; a[t + 2] = D[s + 2]; a[t + 3] = D[s + 3]; b[t] = D[s + 4]; b[t + 1] = D[s + 5]; b[t + 2] = D[s + 6]; b[t + 3] = D[s + 7]; } }
+        for (let q = 0; q < D.n && n < MOST; q++) { const s = q * 8; if (D[s + 3] < d) break; const e = Math.min(BINS - 1, Math.hypot(D[s] - p.x, D[s + 1] - p.y, D[s + 2] - p.z) * 2 | 0); src[n] = D; from[n] = s; bin[n++] = e; at[e]++; } }
+      // the nearest first, so that the blades behind them are skipped by the graphics chip and not worked out in full
+      for (let e = 0, o = 0; e < BINS; e++) { const c = at[e]; at[e] = o; o += c; }
+      for (let q = 0; q < n; q++) { const D = src[q], s = from[q], t = at[bin[q]]++ * 4; a[t] = D[s]; a[t + 1] = D[s + 1]; a[t + 2] = D[s + 2]; a[t + 3] = D[s + 3]; b[t] = D[s + 4]; b[t + 1] = D[s + 5]; b[t + 2] = D[s + 6]; b[t + 3] = D[s + 7]; }
       const L = this.L, sun = G.game.sun, hemi = G.game.hemi, sm = sun.shadow.map; L.uSunC.value.set(sun.color.r, sun.color.g, sun.color.b).multiplyScalar(sun.intensity); L.uSkyC.value.set(hemi.color.r, hemi.color.g, hemi.color.b).multiplyScalar(hemi.intensity); L.uNs.value = sm && sun.castShadow ? 1 : 0; L.tNs.value = sm ? sm.texture : null; L.mNs.value = sun.shadow.matrix;
       this.g.instanceCount = n; this.m.visible = n > 0; if (n) ['ga', 'gb'].forEach((k) => { const t = this.g.attributes[k]; t.clearUpdateRanges(); t.addUpdateRange(0, n * 4); t.needsUpdate = true; });
     }

@@ -808,7 +808,7 @@
           .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= (1.0 - cap) * (1.0 - gl.a);')
           .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n{ float cs = cloudShade(vWp.xz); reflectedLight.directDiffuse *= cs; reflectedLight.directSpecular *= cs * cs; }');
       }; return seaMat; };
-      [new T.Mesh(this.land.seaGeometry(SEA + 0.5), makeSea(false)), new T.Mesh(LD.oceanGeometry(), makeSea(true))].forEach((sea) => { sea.position.y = SEA; sea.frustumCulled = false; sea.matrixAutoUpdate = false; sea.updateMatrix(); this.scene.add(sea); });
+      this.seas = [new T.Mesh(this.land.seaGeometry(SEA + 0.5), makeSea(false)), new T.Mesh(LD.oceanGeometry(), makeSea(true))].map((sea, k) => { sea.renderOrder = 82 + k; sea.position.y = SEA; sea.frustumCulled = false; sea.matrixAutoUpdate = false; sea.updateMatrix(); this.scene.add(sea); return sea; });
     }
     // the grass of an airport and the open ground round the space center
     _nearField(x, z) {
@@ -1564,7 +1564,14 @@
     }
 
     // last thing before a frame is drawn: choose the ground patches this camera needs
-    view(camera, dens) { const y = Math.max(camera.position.y, 1), far = 3.3 / dens / G.airK(y, 0); this.land.update(camera, far); this.abroad.update(camera, far); this.trees.view(camera); (this.street || (this.street = new G.Street(this))).view(camera); (this.fittings || (this.fittings = new G.Fittings(this))).view(camera.position); (this.rocks || (this.rocks = new G.Rocks(this))).view(camera.position); (this.crowd || (this.crowd = new G.Crowd(this))).view(camera); G.Flora.view(this, camera); this.close.view(camera.position); this.grove.view(camera.position); }
+    // The sea lies under the land near every shore and river, and the land goes on under the water. Whichever fills more of the picture is drawn first, so that the
+    // graphics chip skips the other one behind it. Looked up at 60 points of the picture
+    _seaOrder(camera) {
+      if (!this.seas) return; const o = camera.position, d = this._sd || (this._sd = new T.Vector3()); let wet = 0, all = 0;
+      for (let j = 0; j < 6; j++) for (let i = 0; i < 10; i++) { d.set(i / 4.5 - 1, j / 2.5 - 1, 0.5).applyMatrix4(camera.projectionMatrixInverse).transformDirection(camera.matrixWorld); if (d.y > -0.004) continue; const t = (o.y - SEA) / -d.y; if (t < 0) continue; all++; if (this.rawHeight(o.x + d.x * t, o.z + d.z * t) < SEA) wet++; }
+      const first = wet > all * 0.35; this.seas.forEach((s, k) => { s.renderOrder = (first ? 78 : 82) + k; });
+    }
+    view(camera, dens) { this._seaOrder(camera); const y = Math.max(camera.position.y, 1), far = 3.3 / dens / G.airK(y, 0); this.land.update(camera, far); this.abroad.update(camera, far); this.trees.view(camera); (this.street || (this.street = new G.Street(this))).view(camera); (this.fittings || (this.fittings = new G.Fittings(this))).view(camera); (this.rocks || (this.rocks = new G.Rocks(this))).view(camera.position); (this.crowd || (this.crowd = new G.Crowd(this))).view(camera); G.Flora.view(this, camera); this.close.view(camera.position); this.grove.view(camera.position); }
     desertAt(x, z) { return desertF(x, z); }
     // how far the finest ground and the trees reach, from the graphics settings
     setDetail(viewKm, fx) { G.Flora.fine = clamp(fx, 0, 1); this.abroad.range = clamp(viewKm / 46, 0.6, 1.4) * 8000; this.land.range = this.abroad.range / 2; this.trees.far.value = clamp(2200 + 2400 * fx, 2800, 4700); }
