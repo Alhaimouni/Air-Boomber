@@ -211,13 +211,13 @@
       if (!S) return false; let hit = false; const sub = S.s && S.s.type === 'sub', near = Math.max(48, R * 0.75); // a near miss is good enough here
       if (S.s && S.s.type === 'destroy') S.targets.forEach((t) => { if (t.alive && hyp(t.x - p.x, t.z - p.z) < near) { g.world.forNear(t.x, t.z, 40, (b) => { if (b.sam === t && b.alive) { g.world.destroy(b, 0, null); hit = true; } }); } });
       if (core && core.alive) {
-        core.gens.forEach((q) => { if (q.alive && hyp(q.x - p.x, q.z - p.z) < Math.max(62, R * 0.85)) { q.alive = false; hit = true; q.orb.visible = false; const v = new V3(q.x, q.y, q.z); G.fx.explosion(v, 90, g.camera.position, {}); G.audio.explosion(g.camera.position.distanceTo(v), 2); G.fx.addEmitter({ x: q.x, y: q.y - 8, z: q.z, size: 11, life: 200, fire: 120 }); api.msg('Power station destroyed', 'big'); } });
+        core.gens.forEach((q) => { if (q.alive && hyp(q.x - p.x, q.z - p.z) < Math.max(62, R * 0.85)) { q.alive = false; hit = true; q.orb.visible = false; const v = new V3(q.x, q.y, q.z); G.fx.explosion(v, 90, g.camera.position, { hull: true }); G.audio.explosion(g.camera.position.distanceTo(v), 2); G.fx.addEmitter({ x: q.x, y: q.y - 8, z: q.z, size: 11, life: 200, fire: 120 }); api.msg('Power station destroyed', 'big'); } });
         if (hyp(p.x - D.core.x, p.z - D.core.z) < 60 + R * 0.7) { hit = true; if (core.up) api.msg('The shield holds. Cut the power stations first', 'bad'); else { core.hp -= def.nuke ? 9 : clamp(def.power, 0.8, 3); this.mid(); G.fx.shake = Math.max(G.fx.shake, 0.5); if (core.hp <= 0) core.alive = false; else { api.msg('Direct hit on the Core', 'big'); G.fx.addEmitter({ x: p.x, y: core.gy + 20, z: p.z, size: 10, life: 90, fire: 60 }); this.show(); } } }
       }
       return hit || (sub && !S.sub.alive);
     },
     dropShield() { if (core) core.up = false; },
-    burnCore(k) { if (!core) return; const x = D.core.x, z = D.core.z, y = core.gy; const q = [[40, 20, 30], [-35, 60, 20], [10, 130, -10], [0, 40, 0]][k], v = new V3(x + q[0], y + q[1], z + q[2]); G.fx.explosion(v, k === 3 ? 260 : 90, g.camera.position, {}); G.audio.explosion(300, 2 + k); core.alive = false; core.beam.visible = false; core.gens.forEach((m) => { m.bm.visible = false; });
+    burnCore(k) { if (!core) return; const x = D.core.x, z = D.core.z, y = core.gy; const q = [[40, 20, 30], [-35, 60, 20], [10, 130, -10], [0, 40, 0]][k], v = new V3(x + q[0], y + q[1], z + q[2]); G.fx.explosion(v, k === 3 ? 260 : 90, g.camera.position, { hull: true }); G.audio.explosion(300, 2 + k); core.alive = false; core.beam.visible = false; core.gens.forEach((m) => { m.bm.visible = false; });
       if (k === 3) { core.o.visible = false; G.fx.megaBlast(v, 520, g.camera.position); G.audio.megaBlast(900); core.gens.forEach((m) => { m.orb.visible = false; }); for (let i = 0; i < 5; i++) G.fx.addEmitter({ x: x + (Math.random() - 0.5) * 120, y: y + 6, z: z + (Math.random() - 0.5) * 120, size: 14, life: 200, fire: 150 }); } },
 
     // ---------- other aircraft: Rook on the wing, and Strake ahead

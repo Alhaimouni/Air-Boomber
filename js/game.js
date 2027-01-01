@@ -478,7 +478,7 @@
       G.fx.megaBlast(p, R, camera.position); G.audio.megaBlast(d, R / 1500);
       res = g.world.wipe(p, R, b.def.power); if (pd < R * 2.6) g.shocks.push({ t: pd / 450, dmg: pd < R * 1.3 ? 200 : 70 });
     } else if (b.def.pen) { // deep under the ground: earth thrown up, and whatever stands above loses its footing
-      G.fx.explosion(p, R, camera.position, {}); for (let i = 0; i < 3; i++) G.fx.dirt(p, _c.set(0, 0, 0), 16 + i * 9); G.audio.explosion(d, R / 40); G.fx.shake = Math.max(G.fx.shake, clamp(900 / (d + 300), 0, 1.5));
+      G.fx.explosion(p, R, camera.position, {}); if (g.world.surfaceAt(p.x, p.z) !== 'water') for (let i = 0; i < 3; i++) G.fx.dirt(p, _c.set(0, 0, 0), 16 + i * 9); G.audio.explosion(d, R / 40); G.fx.shake = Math.max(G.fx.shake, clamp(900 / (d + 300), 0, 1.5));
       res = g.world.blast(p, R, b.def.power);
       if (pd < R * 0.7 && g.state === 'fly') hurt(90 * (1 - pd / (R * 0.7)), 'Caught in your own blast');
     } else {
@@ -515,7 +515,7 @@
       if (D.burst) { const h = b.pos.y - Math.max(gh, G.SEA) - D.burst; if (h > 0) b.armed = true; else if (b.armed) { scene.remove(b.mesh); g.bombs.splice(i, 1); detonate(b, b.pos); continue; } }
       if (D.pen) { // straight through roofs and floors, into the ground
         if (!b.in && g.world.collide(b.pos, 0.5)) { b.in = true; G.fx.explosion(b.pos, 14, camera.position, {}); }
-        if (b.pos.y <= gh) { b.pos.y = gh; b.fuse = 0.45; scene.remove(b.mesh); G.fx.dirt(b.pos, _c.set(0, 0, 0), 5); G.audio.explosion(camera.position.distanceTo(b.pos), 0.3); }
+        if (b.pos.y <= gh) { b.pos.y = gh; b.fuse = 0.45; scene.remove(b.mesh); if (gh > G.SEA + 0.1) G.fx.dirt(b.pos, _c.set(0, 0, 0), 5); else G.fx.splash(b.pos, 3); G.audio.explosion(camera.position.distanceTo(b.pos), 0.3); }
         continue;
       }
       if (b.pos.y <= gh || (b.t > 0.5 && g.world.collide(b.pos, 1.5))) {
@@ -776,7 +776,7 @@
   function hitSubs(p, R) {
     (g.subs || []).forEach((s) => {
       if (!s.alive || s.depth > 0.6 || s.m.position.distanceTo(p) > Math.max(g.mode === 'story' ? 100 : 70, R * 0.8)) return;
-      s.alive = false; G.fx.explosion(s.m.position, 60, camera.position); G.fx.addEmitter({ x: s.m.position.x, y: G.SEA + 2, z: s.m.position.z, size: 9, life: 30, fire: 10 });
+      s.alive = false; G.fx.explosion(s.m.position, 60, camera.position, { hull: true }); G.fx.addEmitter({ x: s.m.position.x, y: G.SEA + 2, z: s.m.position.z, size: 9, life: 30, fire: 10 });
       if (s.friendly) earn(-60000, 'You sank a friendly submarine'); else { G.Story.job('subs', 1); earn(220000, 'Submarine sunk'); msg('Submarine destroyed', 'big'); }
     });
   }
