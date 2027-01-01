@@ -11,6 +11,8 @@
     HADDAD: { name: 'Commander Haddad', tone: 330, col: '#7fc4ff', skin: '#b98260', hair: '#2a1d18', look: 'cap' },
     ROOK: { name: 'Rook', tone: 250, col: '#8dffa6', helmet: '#d9dde0', visor: '#e08a2c', look: 'pilot' },
     OWEIS: { name: 'Dr. Oweis', tone: 290, col: '#ffd98a', skin: '#c99872', hair: '#6d6a66', look: 'doctor' },
+    SALMA: { name: 'Captain Salma', tone: 370, col: '#ffb7c8', skin: '#d0a07c', hair: '#17110e', coat: '#eef1f3', cap: '#12233f', look: 'cap' },
+    LANTERN: { name: 'LANTERN', tone: 90, col: '#ffb46a', look: 'eye' },
     STRAKE: { name: 'Colonel Strake', tone: 130, col: '#ff6a58', helmet: '#1a1b1f', visor: '#c81e1e', look: 'pilot' }
   };
 
@@ -23,7 +25,11 @@
     x.save(); x.translate(jit, bob);
     const E = (cx, cy, rx, ry, f, a, b) => { x.beginPath(); x.ellipse(cx, cy, rx, ry, 0, a === undefined ? 0 : a, b === undefined ? 6.2832 : b); x.fillStyle = f; x.fill(); };
     const P = (f, pts) => { x.beginPath(); pts.forEach((q, i) => (i ? (q.length > 2 ? x.quadraticCurveTo(q[0], q[1], q[2], q[3]) : x.lineTo(q[0], q[1])) : x.moveTo(q[0], q[1]))); x.closePath(); x.fillStyle = f; x.fill(); };
-    if (p.look === 'pilot') {
+    if (p.look === 'eye') { // the machine: rings round a light that follows you
+      const r = 1 + (talk ? Math.abs(Math.sin(t * 11)) * 0.25 : Math.sin(t * 1.4) * 0.04), ex = Math.sin(t * 0.5) * 5, ey = Math.cos(t * 0.37) * 3, good = who === 'LANTERN' && music.mood === 'wonder', c = good ? '150,215,255' : '255,130,50'; E(64, 64, 70, 70, '#050607');
+      for (let i = 0; i < 4; i++) { x.strokeStyle = 'rgba(' + c + ',' + (0.55 - i * 0.11) + ')'; x.lineWidth = 2.5 - i * 0.4; const a = t * (i % 2 ? -0.5 : 0.7) * (1 + i * 0.2); x.beginPath(); x.arc(64, 64, 26 + i * 9, a, a + 4.2 - i * 0.5); x.stroke(); }
+      g = x.createRadialGradient(64 + ex, 64 + ey, 1, 64 + ex, 64 + ey, 24 * r); g.addColorStop(0, '#ffffff'); g.addColorStop(0.25, 'rgba(' + c + ',1)'); g.addColorStop(1, 'rgba(' + c + ',0)'); E(64 + ex, 64 + ey, 24 * r, 24 * r, g); E(64 + ex, 64 + ey, 4, 9, '#0a0502');
+    } else if (p.look === 'pilot') {
       P(bad ? '#23262b' : '#4b5a3c', [[8, 132], [14, 104, 44, 98], [84, 98], [114, 104, 120, 132]]); // flight suit
       P('#15181c', [[44, 98], [64, 112, 84, 98], [80, 112], [64, 122, 48, 112]]);
       P(bad ? '#30343a' : '#9aa07a', [[28, 132], [40, 100], [48, 98], [40, 132]]); P(bad ? '#30343a' : '#9aa07a', [[100, 132], [88, 100], [80, 98], [88, 132]]); // harness
@@ -37,7 +43,7 @@
       E(64, 91, 8, 7, '#0c0d0f'); E(64, 91, 5, 4.4, talk ? '#5a6167' : '#2b2f33'); x.strokeStyle = '#24272b'; x.lineWidth = 7; x.beginPath(); x.moveTo(64, 100); x.quadraticCurveTo(70, 122, 98, 134); x.stroke();
     } else {
       const doc = p.look === 'doctor', sk = p.skin, dk = 'rgba(40,14,6,0.35)';
-      P(doc ? '#dfe4e6' : '#22344c', [[6, 132], [14, 106, 46, 100], [82, 100], [114, 106, 122, 132]]); // coat or uniform
+      P(doc ? '#dfe4e6' : p.coat || '#22344c', [[6, 132], [14, 106, 46, 100], [82, 100], [114, 106, 122, 132]]); // coat or uniform
       if (doc) { P('#48627a', [[48, 100], [64, 126], [80, 100]]); P('#c3cace', [[46, 100], [56, 132], [34, 132]]); P('#c3cace', [[82, 100], [72, 132], [94, 132]]); }
       else { P('#e9edf0', [[52, 100], [64, 122], [76, 100]]); P('#11161d', [[60, 108], [68, 108], [70, 132], [58, 132]]); P('#d9b45a', [[16, 112], [36, 105], [37, 110], [17, 117]]); P('#d9b45a', [[112, 112], [92, 105], [91, 110], [111, 117]]); }
       P(sk, [[52, 82], [76, 82], [78, 104], [64, 114, 50, 104]]); P(dk, [[52, 88], [64, 100, 76, 88], [77, 100], [64, 108, 51, 100]]); // neck
@@ -52,7 +58,7 @@
       x.strokeStyle = 'rgba(120,48,38,0.9)'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(55, 80.5); x.quadraticCurveTo(64, 77.5 - open * 0.3, 73, 80.5); x.stroke();
       if (doc) { P(p.hair, [[39, 52], [34, 20, 64, 16], [94, 20, 89, 52], [86, 36, 74, 32], [54, 32], [42, 36, 39, 52]]); P('rgba(109,106,102,0.75)', [[42, 72], [46, 96, 64, 100], [82, 96, 86, 72], [80, 80, 75, 76], [64, 73, 53, 76], [48, 80, 42, 72]]); E(64, 81, 7.5, open * 0.7 + 0.5, '#4c1512');
         x.strokeStyle = '#1c1f22'; x.lineWidth = 2; [53, 75].forEach((ex) => { x.beginPath(); x.ellipse(ex, 58, 9, 7.5, 0, 0, 7); x.stroke(); }); x.beginPath(); x.moveTo(62, 57); x.lineTo(66, 57); x.stroke(); }
-      else { P('#1a283b', [[33, 40], [30, 18, 64, 12], [98, 18, 95, 40]]); P('#0c1118', [[34, 38], [64, 30, 94, 38], [96, 46], [64, 38, 32, 46]]); E(64, 25, 5, 5, '#d9b45a'); x.strokeStyle = '#22272e'; x.lineWidth = 3; x.beginPath(); x.moveTo(90, 62); x.quadraticCurveTo(92, 82, 74, 86); x.stroke(); E(90, 61, 5, 8, '#15181c'); }
+      else { P(p.cap || '#1a283b', [[33, 40], [30, 18, 64, 12], [98, 18, 95, 40]]); P('#0c1118', [[34, 38], [64, 30, 94, 38], [96, 46], [64, 38, 32, 46]]); E(64, 25, 5, 5, '#d9b45a'); x.strokeStyle = '#22272e'; x.lineWidth = 3; x.beginPath(); x.moveTo(90, 62); x.quadraticCurveTo(92, 82, 74, 86); x.stroke(); E(90, 61, 5, 8, '#15181c'); }
     }
     x.restore();
     // the picture arrives over a radio link: scan lines, a rolling bar, now and then a tear
@@ -68,6 +74,10 @@
     action: { bpm: 138, ch: [[52, 1], [48, 0], [45, 1], [47, 0]], pad: 0.05, arp: 0.028, bass: 0.13, drum: 0.7, step: 1 },
     dark: { bpm: 60, ch: [[49, 1], [50, 1], [49, 1], [44, 0]], pad: 0.075, arp: 0.012, bass: 0.13, drum: 0.12, step: 4 },
     sad: { bpm: 62, ch: [[57, 1], [52, 1], [53, 0], [50, 1]], pad: 0.06, arp: 0.05, bass: 0.04, drum: 0, step: 2 },
+    night: { bpm: 84, ch: [[45, 1], [45, 1], [41, 0], [43, 0]], pad: 0.05, arp: 0.03, bass: 0.08, drum: 0.15, step: 3 },
+    race: { bpm: 152, ch: [[50, 1], [46, 0], [53, 0], [48, 0]], pad: 0.045, arp: 0.034, bass: 0.12, drum: 0.6, step: 1, lead: 0.018 },
+    duel: { bpm: 126, ch: [[49, 1], [49, 1], [45, 0], [44, 0]], pad: 0.06, arp: 0.024, bass: 0.15, drum: 0.75, step: 1 },
+    wonder: { bpm: 66, ch: [[60, 0], [64, 1], [65, 0], [67, 0]], pad: 0.07, arp: 0.055, bass: 0.05, drum: 0, step: 1 },
     hero: { bpm: 96, ch: [[60, 0], [55, 0], [57, 1], [53, 0]], pad: 0.07, arp: 0.045, bass: 0.1, drum: 0.45, step: 1, lead: 0.05 }
   };
   const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
@@ -104,11 +114,20 @@
   const ui = {}; let built = false;
   function build() {
     if (built) return; built = true;
-    ui.root = el('div', 'cine', '<div class="bar top"></div><div class="bar bot"></div><div id="cineFx"></div><div id="cineFade"></div><div id="cineCard"><small></small><h2></h2><p></p></div><div id="cineSub"><canvas width="192" height="192"></canvas><div><b></b><p></p></div></div><button id="cineSkip">Skip film (Esc)</button><span id="cineHint">Enter: next</span>');
+    ui.root = el('div', 'cine', '<div class="bar top"></div><div class="bar bot"></div><div id="cineFx"></div><div id="cineFade"></div><div id="cineCard"><small></small><h2></h2><p></p></div><div id="cineSub"><canvas width="192" height="192"></canvas><div><b></b><p></p></div></div><button id="cineSkip">Skip film (Esc)</button><span id="cineHint">Enter: next</span><div id="cineAsk"></div>'); ui.ask = document.getElementById('cineAsk');
     ui.fx = document.getElementById('cineFx'); ui.fade = document.getElementById('cineFade'); ui.card = document.getElementById('cineCard'); ui.sub = document.getElementById('cineSub'); ui.face = ui.sub.querySelector('canvas'); ui.name = ui.sub.querySelector('b'); ui.text = ui.sub.querySelector('p');
     document.getElementById('cineSkip').onclick = (e) => { e.target.blur(); film.skip(true); };
     ui.radio = el('div', 'radio', '<canvas width="168" height="168"></canvas><div><b></b><p></p></div>'); ui.rface = ui.radio.querySelector('canvas'); ui.rname = ui.radio.querySelector('b'); ui.rtext = ui.radio.querySelector('p');
   }
+  // a question with two answers over a film that waits: 1 and 2, the arrows with Enter, or a click
+  let asked = null;
+  function choose(q, opts) {
+    if (!built) return; if (!q) { asked = null; ui.ask.classList.remove('on'); return; } asked = { n: 0, k: opts.length, at: performance.now() };
+    ui.ask.innerHTML = '<h3>' + q + '</h3><div>' + opts.map((o, i) => '<button data-i="' + i + '"><kbd>' + (i + 1) + '</kbd><b>' + o[0] + '</b><span>' + o[1] + '</span></button>').join('') + '</div>'; ui.ask.classList.add('on'); mark();
+    ui.ask.querySelectorAll('button').forEach((b) => { b.onclick = () => pick(+b.dataset.i); b.onmouseenter = () => { if (asked) { asked.n = +b.dataset.i; mark(); } }; });
+  }
+  const mark = () => ui.ask.querySelectorAll('button').forEach((b, i) => b.classList.toggle('on', i === asked.n)), pick = (i) => { if (!asked || performance.now() - asked.at < 700) return; choose(null); G.audio.beep(700, 0.3, 0.1, 'triangle'); if (G.Cinema.picked) G.Cinema.picked(i); };
+  const key = (code) => { if (!asked) return false; if (code === 'Digit1' || code === 'Digit2') pick(+code.slice(5) - 1); else if (code === 'ArrowLeft' || code === 'ArrowRight') { asked.n = (asked.n + 1) % asked.k; mark(); } else if (code === 'Enter' || code === 'Space') pick(asked.n); return true; };
   const readTime = (s) => 1.3 + s.length * 0.052;
   function type(node, s, t) { const n = Math.min(s.length, Math.floor(t * 48)); if (node._n !== n || node._s !== s) { node._n = n; node._s = s; node.textContent = s.slice(0, n); return n < s.length && n % 3 === 1; } return false; }
   const blip = (who) => { const p = CAST[who]; if (p && p.tone) G.audio.beep(p.tone * (0.94 + Math.random() * 0.12), 0.035, 0.018, 'triangle'); };
@@ -143,7 +162,7 @@
       this.dur = Math.max(s.d || 0, (s.say || []).reduce((n, l) => n + readTime(l[1]), this.lead + (s.say ? 0.5 : 0)));
       (s.act || []).forEach((a) => { if (!this.actors[a.key]) this.spawn(a); else Object.assign(this.actors[a.key], { a }); });
       ui.root.dataset.look = s.look || ''; if (s.look === 'glitch') this.glitch = 0.5; if (s.music) music.play(s.music);
-      ui.sub.classList.remove('on'); ui.card.classList.toggle('on', !!s.card); ui.card.classList.toggle('mega', !!(s.card && s.card.mega));
+      ui.sub.classList.remove('on'); ui.card.classList.toggle('on', !!s.card); ui.card.classList.toggle('long', !!(s.card && s.card.title.length > 16)); ui.card.classList.toggle('credits', !!(s.card && s.card.credits)); ui.card.classList.toggle('mega', !!(s.card && s.card.mega));
       if (s.card) { ui.card.children[0].textContent = s.card.top || ''; ui.card.children[1].textContent = s.card.title || ''; ui.card.children[2]._n = -1; this.cardText = s.card.text || ''; }
       this.g.model.visible = !s.hideMe; this.pose(0);
     },
@@ -204,5 +223,5 @@
     end() { this.stop(); const d = this.done; this.done = null; if (d) d(); },
     stop() { if (!built) return; this.on = false; this.s = null; this.slow = 1; if (this.g) { this.clearActors(); if (this.g.model) this.g.model.visible = true; } document.body.classList.remove('cine'); ui.root.classList.remove('tear'); ui.root.dataset.look = ''; ui.sub.classList.remove('on'); ui.card.classList.remove('on'); }
   };
-  G.Cinema = { film, radio, music, portrait, build, el };
+  G.Cinema = { film, radio, music, portrait, build, el, choose, key, picked: null, get choosing() { return !!asked; } };
 })();

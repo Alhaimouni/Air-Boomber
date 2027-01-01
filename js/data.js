@@ -64,6 +64,7 @@ window.G = {};
     b83:    { name: 'B83 thermonuclear 1.2 Mt', short: 'B83 NUKE', radius: 2400, power: 600, m: 1100, cd: 0.14, len: 3.7, r: 0.23, color: 0xc9ccce, nuke: true, chute: 80, canopy: [1, 5], pay: 0.03, shape: 'slim' },
     b53:    { name: 'B53 thermonuclear 9 Mt', short: 'B53 NUKE', radius: 3800, power: 900, m: 4010, cd: 0.3, len: 3.8, r: 0.635, color: 0x8d9296, nuke: true, chute: 72, canopy: [3, 6], pay: 0.02, shape: 'drum' },
     tsar:   { name: 'Tsar Bomba 50 Mt', short: 'TSAR BOMBA', radius: 6000, power: 1500, m: 27000, cd: 0.25, len: 8, r: 1.05, color: 0xaeb3b0, nuke: true, chute: 85, canopy: [1, 20], burst: 1500, pay: 0.012, shape: 'tsar' },
+    crate:  { name: 'Relief crate', short: 'CRATES', crate: true, chute: 15, canopy: [1, 5], radius: 10, power: 0, m: 1100, cd: 0.9, len: 2.8, r: 1.1, color: 0x9a7444 },
     gbu57:  { name: 'GBU-57 MOP 30,000 lb bunker buster', short: 'MOP', radius: 190, power: 14, m: 13600, cd: 0.14, kit: true, len: 6.2, r: 0.4, color: 0x9a9fa3, pen: true, shape: 'mop' },
     // carried by helicopters (js/heliarms.js): kind, range and speed, seconds between shots, spread per metre of distance
     hydra:   { name: 'Hydra 70 rockets',       short: 'ROCKETS',  kind: 'rocket',  radius: 24, power: 0.8,  range: 3800, speed: 620, every: 0.14, spread: 0.013 },
