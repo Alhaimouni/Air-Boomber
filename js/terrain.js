@@ -207,7 +207,7 @@
       #include <fog_vertex>
     }`;
   // near and far trees are lit alike
-  TR.LIT = `vec3 treeLit(vec3 vN, vec3 vW, vec3 d){ vec3 n = normalize(vN); float l = max(dot(n, uSun) * 0.66 + 0.34, 0.06) * cloudShade(vW.xz), ws = 1.0; if (uWx[0].x > 0.5) ws = wxGet(d).w; l *= ws;
+  TR.LIT = `vec3 treeLit(vec3 vN, vec3 vW, vec3 d){ vec3 n = normalize(vN); float l = max(dot(n, uSun) * 0.66 + 0.34, 0.06) * cloudShade(vW.xz), ws = 1.0, ls = landSun(vW); l *= ls; if (uWx[0].x > 0.5) ws = wxGet(d).w; l *= ws; ws *= 0.45 + 0.55 * ls;
       return vec3(0.85, 0.83, 0.92) * 1.75 * (uWx[${G.WX.S0 + 4}].rgb * vec3(1.02, 0.94, 0.82) * l * 1.25 + uWx[${G.WX.S0 + 3}].rgb * mix(vec3(0.27, 0.28, 0.22), vec3(0.42, 0.52, 0.66), n.y * 0.5 + 0.5) * (0.38 + 0.62 * ws)); }`;
   TR.treeLight = (pars, look, lit) => `uniform sampler2D tDet; uniform float uCloudT; uniform vec3 uSun; ${pars} varying float vSeen; varying float vShade; varying vec3 vN; varying vec3 vW;
     #include <common>
