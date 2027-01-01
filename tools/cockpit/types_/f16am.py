@@ -35,8 +35,11 @@ def faces():
     return asi, alt, rnd
 def ASI(v): return float(np.interp(v, [80, 100, 150, 200, 300, 400, 500, 600, 700, 800, 850], [20, 36, 78, 118, 178, 222, 258, 288, 314, 340, 352]))
 
+VAR = 'am'                                       # 'c': the American F-16C, without the drag chute and with the threat lights of its own
+LAMP = dict(rwr0='HAND\nOFF||g', rwr1='MSL\nLAUNCH|msl|r', rwr2='PRIO\nMODE|sam|g', rwr3='SYS\nTEST||g', rwr4='UNKN||g', rwr5='TGT\nSEP||g', master='MASTER CAUTION|master|a', tf='TF\nFAIL||r', warn0='ENG FIRE|fire|r', warn1='ENGINE|engine|r', warn2='HYD/OIL\nPRESS|hyd|r', warn3='FLCS\nDBU ON|flcs|r', warn4='TO/LDG\nCONFIG|cfg|r',
+            aoa0='\u2228|aoahi|Gr', aoa1='O|aoaok|Gg', aoa2='\u2227|aoalo|Gy', aar0='RDY||Gc', aar1='AR\nNWS|nws|Gg', aar2='DISC||Ga')
 def lit(s, x, y, w, h, name): # a warning light: the game writes on it
-    s.put(slab(w * 1e-3, h * 1e-3, 2.4e-3, .8e-3, .5e-3, 3), x, y, col='#141516', rough=.35); s.screen(x - w / 2 + .5, y - h / 2 + .5, w - 1, h - 1, 'L:' + name, 2.45, False)
+    s.put(slab(w * 1e-3, h * 1e-3, 2.4e-3, .8e-3, .5e-3, 3), x, y, col='#141516', rough=.35); s.screen(x - w / 2 + .5, y - h / 2 + .5, w - 1, h - 1, 'L:' + LAMP[name], 2.45, False)
 
 def bezel(s, x, y, which): # 4 x 4 inch colour display with its twenty keys and four rockers
     s.p.rect(x, y, 157, 157, '#232628'); s.put(frame(.157, .157, .104, .104, 6.5e-3, 5e-3, 1.2e-3, 4e-3), x + 78.5, y + 78.5, -.2, col=1., rough=.55, big=True, uv=s.uv); s.p.rect(x + 25, y + 25, 107, 107, '#050606'); t = s.t; s.t += 6.3
@@ -52,26 +55,29 @@ def build():
     both(box(.17, .30, .05, 4e-3), ip(-190, 120) - np.array([0, TILTN(-.032)[1], 0]) * 0 + NIP * -.032, RIP, col='#141516', rough=.8) # the box behind the panel
     # ---------- left: threat display, multifunction display, switches
     s = panel(-268, 0, 160, 95, bg='#18191a').base()
-    s.plate(2, 4, 70, 88, bg='#1d1f20'); s.text(37, 9, 'CMDS', 2); s.p.rect(8, 14, 58, 14, '#050505', EDGE); s.screen(9, 15, 56, 12, 'cmds'); s.text(22, 32, 'FLARE', 1.8); s.text(52, 32, 'CHAFF', 1.8); s.line([(8, 36), (66, 36)], .3)
+    s.plate(2, 4, 70, 88, bg='#1d1f20')
+    if VAR == 'am': s.text(37, 9, 'CMDS', 2); s.p.rect(8, 14, 58, 14, '#050505', EDGE); s.screen(9, 15, 56, 12, 'cmds'); s.text(22, 32, 'FLARE', 1.8); s.text(52, 32, 'CHAFF', 1.8); s.line([(8, 36), (66, 36)], .3)
+    else: s.text(37, 9, 'THREAT WARNING AUX', 1.9); [(s.p.rect(8 + i * 20, 14, 18, 15, '#0d0e0e', EDGE), s.text(17 + i * 20, 21.5, n, 1.8, (90, 150, 100))) for i, n in enumerate(('SEARCH', 'ACT/PWR', 'LOW\nALT'))]; s.line([(8, 36), (66, 36)], .3)
     for i, n in enumerate(('HANDOFF', 'LAUNCH', 'MODE', 'SYS TEST', 'UNKNOWN', 'T-SEP')): x, y = 16 + i % 3 * 21, 46 + i // 3 * 21; lit(s, x, y, 15, 12, 'rwr%d' % i)
     s.text(37, 84, 'RWR', 2); s.back(); s.p.disc(116, 47, 43, '#232627'); s.put(lathe(((.0425, 0), (.0425, 4e-3), (.0405, 5.5e-3), (.037, 5.5e-3), (.0355, 1e-3)), 48, cap=False), 116, 47, col='#26292a', rough=.5); s.screen(116 - 36, 47 - 36, 72, 72, 'rwr', .5)
     for q in ((78, 10), (154, 10), (78, 86), (154, 86)): s.screw(*q)
-    s = panel(-268, 96, 160, 160, bg='#18191a').base(); bezel(s, 1.5, 1, 'mfdL')
+    s = panel(-268, 96, 160, 160, bg='#18191a').base(); bezel(s, 1.5, 1, 'fcr')
     s = panel(-341, 96, 71, 246, bg=BLK).base(); s.t = .2
     for q in ((5, 5), (66, 5), (5, 241), (66, 241), (5, 120), (66, 120)): s.screw(*q)
-    s.text(44, 9, 'DRAG CHUTE', 2); s.text(44, 13, 'DEPLOY', 2); s.guard(44, 27, 11, 21); s.text(44, 43, 'NORM/REL', 2); s.line([(20, 47.5), (62, 47.5)])
+    if VAR == 'am': s.text(44, 9, 'DRAG CHUTE', 2); s.text(44, 13, 'DEPLOY', 2); s.guard(44, 27, 11, 21); s.text(44, 43, 'NORM/REL', 2); s.line([(20, 47.5), (62, 47.5)])
+    else: s.text(22, 9, 'RF', 2.1); s.toggle(22, 24, 1); s.text(40, 17, 'NORM', 1.9, an='r') if 0 else s.text(22, 39, 'SILENT', 1.9); s.text(50, 9, 'ECM', 2.1); s.p.rect(41, 14, 18, 18, '#0c0d0d', EDGE); s.button(50, 23, 14, 14, 'ENBL', 2, '#2c3130', 2, (90, 150, 100)); s.line([(10, 47.5), (62, 47.5)])
     s.text(22, 53, 'LASER ARM', 2.1); s.toggle(22, 65, -1); s.text(28, 76, 'OFF', 1.9); s.text(50, 70, 'ALT REL', 2.1); s.p.disc(50, 80, 7, '#101111'); s.round_button(50, 80, 5, None, 4, '#b3231c')
     s.text(40, 95, 'MASTER ARM', 2.1); s.toggle(40, 108, 1); s.text(53, 104, 'ARM', 1.9); s.text(53, 109, 'OFF', 1.9); s.text(44, 120, 'SIMULATE', 1.9); s.line([(10, 125), (62, 125)])
     s.text(28, 131, 'HUD', 2.1); s.toggle(28, 145, 1); s.text(42, 142, 'DSPL', 1.9); s.text(34, 156, 'OFF', 1.9); s.toggle(54, 150, 0, .8); s.line([(10, 162), (62, 162)])
     for x, n, u, d in ((20, 'PITCH', 'ALT HOLD', 'ATT HOLD'), (50, 'ROLL', 'HDG SEL', 'STRG SEL')): s.text(x, 170, n, 2.1); s.text(x, 175, u, 1.9); s.toggle(x, 190, 0); s.text(x, 204, d, 1.9)
-    s.text(35, 190, 'A/P\nOFF', 1.9); s.text(6, 190, 'M\nI\nS\nC', 2.6); s.p.rect(16, 216, 38, 12, '#101111', W, .3, 1); s.text(35, 222, '247', 5)
+    s.text(35, 190, 'A/P\nOFF', 1.9); s.text(6, 190, 'M\nI\nS\nC', 2.6); s.p.rect(16, 216, 38, 12, '#101111', W, .3, 1); s.text(35, 222, '247' if VAR == 'am' else '90-813', 5 if VAR == 'am' else 3.6)
     # ---------- right: data entry display, standby horizon, fuel flow, multifunction display, engine instruments
     s = panel(108, 0, 160, 95, bg='#18191a').base(); s.plate(26, 1, 130, 46, 3.5, '#202324', rc=3); s.p.rect(38, 6, 106, 36, '#0a0b0a', '#3b3f41', .5, 1); s.screen(40, 7.5, 102, 33, 'ded'); s.back()
     s.text(139, 56, 'FUEL FLOW', 2.3); s.plate(119, 61, 38, 24, 2, '#151617', screws=0); s.p.rect(123, 65, 30, 10, '#050505', EDGE); s.screen(124, 66, 28, 8, 'flow'); s.text(138, 81, 'PPH', 2); s.back()
     def sai(p, x, y, r): pass
     s.gauge(72, 70, 22, sai, rim=3); BALLS.append(dict(at=s.at(72, 70, -6), R=s.R, r=.0235, id='sai')); s.put(lathe(((.004, 0), (.004, .012), (.006, .013), (.006, .017)), 16), 98, 88, col='#2a2c2e', rough=.5); hole(s, 72, 70, 22)
     for q in ((6, 6), (6, 88), (154, 89), (46, 90)): s.screw(*q)
-    s = panel(108, 96, 160, 160, bg='#18191a').base(); bezel(s, 1.5, 1, 'mfdR')
+    s = panel(108, 96, 160, 160, bg='#18191a').base(); bezel(s, 1.5, 1, 'hsd')
     s = panel(270, 96, 66, 246, bg=BLK).base(); s.t = .2
     s.gauge(35, 27, 13.5, rnd('OIL', 'PSI', 0, 100, 5, 20, -150, 150), [dict(id='oil')]); s.gauge(36, 71, 18, rnd('NOZ POS', '% OPEN', 0, 100, 5, 20, 60, 330), [dict(id='noz')])
     s.gauge(36, 127, 23, rnd('RPM', 'PERCENT', 0, 110, 2, 10, -60, 290, nums=(20, 40, 60, 70, 80, 90, 100), red=(103, 110), mm=.15), [dict(id='rpm')]); s.gauge(36, 189, 23, rnd('FTIT', '°C X100', 200, 1200, 20, 100, -110, 200, 100, mm=.14, red=(1000, 1200)), [dict(id='ftit')])
@@ -95,7 +101,7 @@ def build():
     s.put(prism(tuple((x * .97, y) for x, y in pts[::-1]), .15, 0), 97, 0, -153, col='#191b1c', rough=.7, big=True)
     for i in range(2): s.back(); s.plate(1.5 + i * 96, 2, 95, 95, 2.4, '#272a2b', rc=2, inset=5); s.t = 2
     s.t = 2; s.gauge(49, 48, 40, asi, [dict(id='ias', r=33, w=2.6)], 2.4, 4); s.p.disc(80, 84, 6, '#101111'); s.knob(85, 87, 5, 0, 'black', h=8, mark=False); s.text(68, 92, 'SET INDEX', 1.6)
-    s.gauge(145, 48, 40, alt, [dict(id='alt', r=36, w=2.4)], 2.4, 4, bg='#25282a'); s.screen(117.5, 42.5, 37, 11, 'alt', .4, False); s.p.rect(145, 61, 27, 9, '#050505', EDGE); s.screen(146, 62, 25, 7, 'baro', .4, False); s.knob(108, 87, 5.5, 0, 'black', h=8, mark=False); s.text(180, 92, 'ELECT', 1.6)
+    s.gauge(145, 48, 40, alt, [dict(id='alt', r=36, w=2.4)], 2.4, 4, bg='#25282a'); s.screen(117.5, 42.5, 37, 11, 'drum', .4, False); s.p.rect(145, 61, 27, 9, '#050505', EDGE); s.screen(146, 62, 25, 7, 'baro', .4, False); s.knob(108, 87, 5.5, 0, 'black', h=8, mark=False); s.text(180, 92, 'ELECT', 1.6)
     s.t = 0; y0 = 100
     s.plate(1.5, y0, 46, 94); s.p.rect(14, y0 + 18, 20, 58, '#0a0b0b', EDGE); s.text(8, y0 + 46, 'A\nO\nA', 2.6); s.text(24, y0 + 84, 'DEG', 2.1); s.screen(14.5, y0 + 18.5, 19, 57, 'aoa'); s.p.poly([(10, y0 + 45), (10, y0 + 49), (13.6, y0 + 47)], W); s.p.poly([(38, y0 + 45), (38, y0 + 49), (34.4, y0 + 47)], W); s.back()
     s.plate(49.5, y0, 94, 94, 3, '#1b1d1e', rc=3, inset=5)
@@ -159,7 +165,7 @@ def hood():
     both(lathe(((.006, 0), (.009, .004), (.009, .016), (.006, .02)), 18), (.256, -.243, -.668), eul(y=70, x=20), col='#6d7174', rough=.4, metal=.5)
     for sd in (-1, 1):
         s = Panel((sd * .142 - .0125, -.128, -.700), X, V(0, -1, .1), 25, 62, bg='#131415'); s.put(slab(.025, .062, .020, 2e-3, 1e-3), 12.5, 31, -20, col='#151617', rough=.6); s.put(slab(.036, .010, .05, 2e-3, 1e-3), 12.5, 66, -30, col='#202223', rough=.6)
-        for i in range(3): s.screen(5, 6 + i * 17, 15, 14, 'L:' + ('aoa%d' if sd < 0 else 'aar%d') % i, .2, False)
+        for i in range(3): s.screen(5, 6 + i * 17, 15, 14, 'L:' + LAMP[('aoa%d' if sd < 0 else 'aar%d') % i], .2, False)
         s.put(lathe(((.003, 0), (.003, .008), (.0045, .0085), (.0045, .011)), 14), 21 if sd < 0 else 4, 58, 0, tilt=eul(y=sd * -90), col='#55595c', rough=.5)
 
 def hud():
@@ -179,7 +185,7 @@ def left(rnd):
     s = Panel((-.432, *S1[0][1:]), X, S1[1], 198, S1[2], bg='#2b2e30'); s.base(3, rc=3)
     s.plate(3, 2, 192, 122, 2, '#26292a', rc=3, screws=6, inset=5); s.p.hatch(8, 8, 34, 42); s.p.rect(12, 12, 26, 34, '#26292a'); s.p.disc(25, 29, 10, '#101111'); s.round_button(25, 29, 9, None, 5, '#c9a227'); s.text(25, 29, 'PUSH\nTO\nJETT', 2, (20, 20, 20)); s.text(25, 55, 'EMER STORES\nJETTISON', 2)
     s.line([(96, 14), (88, 24), (88, 32), (66, 42), (66, 50), (88, 47), (88, 56), (80, 62), (80, 66), (112, 66), (112, 62), (104, 56), (104, 47), (126, 50), (126, 42), (104, 32), (104, 24), (96, 14)], .6)
-    for i, (x, y) in enumerate(((96, 24), (76, 44), (116, 44))): s.p.disc(x, y, 7.5, '#101111'); s.put(lathe(((.0074, 0), (.0074, .002), (.0062, .003)), 20), x, y, col='#3b3e40', rough=.5); s.put(lathe(((.006, 0), (.006, .0032), (.004, .0045), (0, .005)), 16), x, y, col='#1d3a24', rough=.25); s.screen(x - 4.2, y - 4.2, 8.4, 8.4, 'L:gear%d' % i, 5.1, False)
+    for i, (x, y) in enumerate(((96, 24), (76, 44), (116, 44))): s.p.disc(x, y, 7.5, '#101111'); s.put(lathe(((.0074, 0), (.0074, .002), (.0062, .003)), 20), x, y, col='#3b3e40', rough=.5); s.put(lathe(((.006, 0), (.006, .0032), (.004, .0045), (0, .005)), 16), x, y, col='#1d3a24', rough=.25); s.screen(x - 4.2, y - 4.2, 8.4, 8.4, 'L:|gear%d|dot' % i, 5.1, False)
     s.text(96, 51, 'W\nH\nE\nE\nL\nS', 2.0)
     s.text(152, 10, 'HOOK', 2.3); s.p.hatch(140, 14, 26, 12); s.put(box(.011, .014, .022, 3e-3), 153, 30, 12, tilt=eul(x=-18), col='#7c6a1e', rough=.5); s.toggle(153, 32, 1, 1.1); s.text(166, 20, 'UP', 1.9); s.text(166, 42, 'DN', 1.9)
     for x, n, u, d in ((20, 'BRAKES', 'CHAN 1', 'CHAN 2'), (54, 'ANTI-SKID', 'PARKING\nBRAKE', 'OFF'), (20, 'LIGHTS', 'LANDING', 'TAXI')): y = 78 if n != 'LIGHTS' else 106; s.text(x, y - 12, u, 1.8); s.toggle(x, y, 1 if n != 'BRAKES' else -1); s.text(x + 15, y, n if n != 'LIGHTS' else 'OFF', 1.8); s.text(x, y + 11, d, 1.8) if n != 'LIGHTS' else s.text(x, y + 11, d, 1.8)
@@ -271,7 +277,7 @@ def walls():
     # left wall: canopy handle with its yellow lock, the emergency jettison T-handle
     add(box(.014, .030, .14, 4e-3), (-.432, -.505, .06), col='#1f2122', rough=.6); add(box(.012, .016, .12, 5e-3), (-.424, -.495, .05), col='#c9a227', rough=.45); add(box(.016, .06, .026, 4e-3), (-.428, -.50, -.10), col='#7b8084', rough=.4, metal=.6)
     s = Panel((-.4295, -.49, .24), V(0, 0, -1), V(.02, -1, 0), 74, 34, bg='#b3261e'); s.text(37, 11, 'CANOPY', 5); s.text(37, 22, 'JETTISON', 5); s.p.rect(1, 1, 72, 32, None, W, .5); s.put(slab(.074, .034, .0012, .002), 37, 17, col=1., rough=.5, uv=s.uv)
-    s = Panel((.4295, -.49, -.36), V(0, 0, 1), V(-.02, -1, 0), 74, 40, bg='#1a1c1d'); s.p.rect(1, 1, 72, 38, None, W, .4); s.text(37, 9, 'OPERATING LIMITS', 3.2); s.text(37, 18, 'MACH 2.05   800 KCAS', 2.9); s.text(37, 25, '+9.0 G   -3.0 G', 2.9); s.text(37, 33, 'F-16AM  247', 2.9); s.put(slab(.074, .040, .0012, .002), 37, 20, col=1., rough=.5, uv=s.uv)
+    s = Panel((.4295, -.49, -.36), V(0, 0, 1), V(-.02, -1, 0), 74, 40, bg='#1a1c1d'); s.p.rect(1, 1, 72, 38, None, W, .4); s.text(37, 9, 'OPERATING LIMITS', 3.2); s.text(37, 18, 'MACH 2.05   800 KCAS', 2.9); s.text(37, 25, '+9.0 G   -3.0 G', 2.9); s.text(37, 33, 'F-16AM  247' if VAR == 'am' else 'F-16C  90-813', 2.9); s.put(slab(.074, .040, .0012, .002), 37, 20, col=1., rough=.5, uv=s.uv)
     # oxygen hose and the lead of the headset, from the right console to the pilot
     hose = [(.25, -.60, .22), (.24, -.55, .12), (.20, -.50, .05), (.13, -.46, .03), (.07, -.40, .055)]; add(tube(hose, .0155, 12, 8), col='#4f5b4a', rough=.85); q = tube(hose, .0155, 12, 8)
     P = np.array(hose); c = np.vstack([2 * P[0] - P[1], P, 2 * P[-1] - P[-2]])
@@ -322,7 +328,8 @@ def throttle(): # its own frame as the game's hand expects it: the grip along +y
     add(lathe(((.0075, 0), (.0085, .002), (.0085, .010), (.0075, .012)), 24, 30, 1, .08), (.012, .036, .025), eul(x=0), '#8b9094', .5, group=g); add(lathe(((.004, 0), (.004, .003), (.0025, .004)), 12), (-.008, .038, .026), None, '#9aa0a3', .4, .5, group=g)
 
 META = {}
-def finish(): return dict(needles=NEEDLES, screens=SCREENS, balls=BALLS, cards=CARDS, lenses=LENSES, holes=HOLES, **META)
+CAUTION = dict(cols=4, rows=8, list=['FLCS\nFAULT|elec', 'ENGINE\nFAULT|hurt', 'AVIONICS\nFAULT|', 'SEAT NOT\nARMED|', 'ELEC\nSYS|elec', 'SEC|', 'EQUIP\nHOT|', 'NWS\nFAIL|', 'PROBE\nHEAT|', 'FUEL/OIL\nHOT|hot', 'RADAR\nALT|', 'ANTI\nSKID|brake', 'C ADC|', 'INLET\nICING|', 'IFF|', 'HOOK|', 'STORES\nCONFIG|', 'OVERHEAT|fire', 'NUCLEAR|', 'OXY LOW|', 'ATF NOT\nENGAGED|', 'EEC|', '|', 'CABIN\nPRESS|', 'FWD FUEL\nLOW|', 'BUC|', '|', '|', 'AFT FUEL\nLOW|', '|', '|', '|'])
+def finish(): return dict(cfg={}, caution=CAUTION, needles=NEEDLES, screens=SCREENS, balls=BALLS, cards=CARDS, lenses=LENSES, holes=HOLES, **META)
 
 def pictures(): # the printing of the balls and cards that turn behind the glass
     b = Print(190, 95, '#9db4bd'); b.rect(0, 47.5, 190, 48, '#5a3a24'); b.rect(0, 47, 190, 1, '#f4f4f0')   # longitude across, latitude down; the ball shows the middle of it to the pilot
