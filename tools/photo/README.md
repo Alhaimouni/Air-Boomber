@@ -13,6 +13,7 @@
 | ground2 | aerial_grass_rock | grass, green fields, gardens |
 | ground3 | aerial_ground_rock | dry ground, ploughed fields, gravel desert |
 | ground4 | aerial_sand | sand |
+| ground5 | cliff_side | beds and joints of a mountain face |
 | wall0 | white_plaster_rough_01 | light walls |
 | wall1 | red_brick_03 | red walls, chimneys |
 | wall2 | concrete_wall_006 | grey walls; stains over all fronts, roofs and paving |
