@@ -136,6 +136,7 @@
     g.missiles.forEach((m) => dot(m.pos.x, m.pos.z, '#ffe04a', 2.5));
     (g.balloons || []).forEach((b) => { if (b.alive) dot(b.m.position.x, b.m.position.z, '#ffd24a', 2.4); });
     (g.subs || []).forEach((s) => { if (s.alive && s.depth < 0.6) dot(s.m.position.x, s.m.position.z, s.friendly ? '#4ad8ff' : '#ff8a3a', 2.6); });
+    if (g.navy) g.navy.ships.forEach((s) => { if (s.alive && s.gone == null && !s.S.sail) dot(s.x, s.z, s.side === 'ally' ? '#4ad8ff' : s.side === 'enemy' ? '#ff8a3a' : '#c9d2da', s.S.L > 100 ? 2.4 : 1.7); });
     x.fillStyle = '#e8edf2'; x.fillRect((G.CARRIER.x - f.pos.x) * ppm - 2, (G.CARRIER.z - 166 - f.pos.z) * ppm, 4, Math.max(6, 332 * ppm));
     if (g.impact) dot(g.impact.x, g.impact.z, AMBER, 2);
     x.restore();
