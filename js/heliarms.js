@@ -1,8 +1,8 @@
-// What a helicopter does to the world round it: guns, rockets and guided missiles, the storm of dust or spray under the rotor, and its sound.
+// What a helicopter does to the world round it: guns, rockets and guided missiles, and its sound (the dust and spray under the rotor are in js/lowfly.js).
 (function () {
   'use strict';
   const T = THREE, V3 = T.Vector3, clamp = G.clamp, smooth = G.smoothstep, rnd = Math.random;
-  let api = null, g = null, tick = 0, dust = 0; const shots = [], _a = new V3(), _b = new V3(), _c = new V3(), _q = new T.Quaternion(), FWD = new V3(0, 0, -1), ZERO = new V3();
+  let api = null, g = null; const shots = [], _a = new V3(), _b = new V3(), _c = new V3(), _q = new T.Quaternion(), FWD = new V3(0, 0, -1), ZERO = new V3();
   const aim = { p: new V3(), t: 0, dir: new V3(), target: null, ok: false };
 
   // ---------- shapes of what flies
@@ -72,18 +72,9 @@
   }
   function clear() { shots.forEach((s) => g.scene.remove(s.mesh)); shots.length = 0; aim.was = null; }
 
-  // ---------- the air the rotor throws down: a ring of dust, grit or spray running outwards, strongest just before the wheels touch
-  function wash(dt) {
-    const f = g.flight, s = g.spec, R = s.span / 2, h = f.agl, k = f.rpm * f.rpm * (1 - smooth(R * 0.5, R * 2.3, h)) * (f.onGround ? 0.35 + 0.65 * smooth(0, 0.3, f.throttle) : 1) * (1 - smooth(8, 24, f.V)); if (k < 0.02 || f.crashed) { dust = 0; return; }
-    const wet = f.surface2 === 'water', hard = f.surface2 === 'paved'; if ((tick -= dt) <= 0) { tick = 0.15; f.surface2 = f.pos.y - s.gearH - f.agl > g.world.groundHeight(f.pos.x, f.pos.z) + 2 ? 'paved' : g.world.surfaceAt(f.pos.x, f.pos.z); }
-    dust += dt * k * (wet ? 130 : hard ? 20 : 62) * Math.min(1, G.fx.quality || 1) * clamp(R / 7, 0.6, 1.3); const y = f.pos.y - s.gearH - Math.max(0, h) + 0.25, sm = G.fx.smoke, big = clamp(R / 7, 0.6, 1.3) * (wet ? 0.8 : 1);
-    for (; dust > 1; dust--) { const a = rnd() * 6.283, c = Math.cos(a), q = Math.sin(a), r = R * (0.55 + rnd() * 0.6), v = (9 + rnd() * 9) * (0.55 + 0.45 * k);
-      if (wet) sm.spawn(f.pos.x + c * r, y, f.pos.z + q * r, c * v + f.vel.x * 0.4, 1.5 + rnd() * 3, q * v + f.vel.z * 0.4, 1.1 + rnd() * 1.2, 2.2 * big, (8 + rnd() * 5) * big, 0.84, 0.88, 0.91, 0.085 * k, 1.1, 1.6);
-      else sm.spawn(f.pos.x + c * r, y, f.pos.z + q * r, c * v + f.vel.x * 0.4, 0.7 + rnd() * 2, q * v + f.vel.z * 0.4, 1.7 + rnd() * 1.9, 1.2 * big, (6 + rnd() * 4) * big, hard ? 0.62 : 0.6, hard ? 0.61 : 0.535, hard ? 0.58 : 0.43, (hard ? 0.09 : 0.3) * k, 1.0, -0.12); }
-  }
   // a frame of flight, after the model stands where it will be drawn
   function frame(dt) {
-    const f = g.flight, H = g.model.userData.heli; wash(dt); const slow = smooth(5, 9, f.V) * (1 - smooth(14, 22, f.V)); // the shudder when it flies out of its own downwash
+    const f = g.flight, H = g.model.userData.heli; const slow = smooth(5, 9, f.V) * (1 - smooth(14, 22, f.V)); // the shudder when it flies out of its own downwash
     g.buffet = f.onGround ? 0.1 * f.rpm * (1 - f.rpm) * 4 : 0.05 + slow * 0.3 + 0.3 * smooth(0.9, 1.08, f.V / f.h.v) + (f.health < 50 ? 0.3 : 0); g.gearMove = f.gear > 0.001 && f.gear < 0.999; g.flapMove = false; g.gearWarn = false; g.wingRumble = 0; g.gearPrev = f.gear;
     if (H.ready && H.gun) { let y = 0, x = 0.06; const w = g.currentWeapon(); if (aim.ok && !f.onGround && w && w.def.kind === 'gun') { _a.copy(aim.p).sub(f.pos).applyQuaternion(_q.copy(f.q).invert()).normalize(); y = clamp(Math.atan2(-_a.x, -_a.z), -1.5, 1.5); x = clamp(Math.asin(_a.y), -1, 0.19); } const k = Math.min(1, dt * 7); H.gunA[0] += (y - H.gunA[0]) * k; H.gunA[1] += (x - H.gunA[1]) * k; }
   }

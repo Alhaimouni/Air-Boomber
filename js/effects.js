@@ -227,7 +227,7 @@
       this.scene = scene;
       const tex = puffAtlas();
       this.smoke = new Particles(6000, 0); this.fire = new Particles(3000, 1); this.mush = new Particles(3500, 2); this.wave = new Particles(2000, 0); // wave: dust on the front of a nuclear blast, moved by js/nuke.js
-      this.spray = new Particles(3000, 3); this.sprites = new Sprites(scene, tex, [this.smoke, this.fire, this.mush, this.wave, this.spray], 5);
+      this.spray = new Particles(3000, 3); const low = new Particles(2400, 3); this.sprites = new Sprites(scene, tex, [this.smoke, this.fire, this.mush, this.wave, this.spray, low], 5);
       this.emitters = []; this.decals = []; this.streaks = []; this.shocks = []; this.shake = 0; this.flash = 0;
       this.decalGeo = new T.PlaneGeometry(2, 2); this.decalGeo.rotateX(-Math.PI / 2);
       { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), im = x.createImageData(128, 128);
@@ -238,7 +238,7 @@
       for (let i = 0; i < 2; i++) { const l = new T.PointLight(0xff9a48, 0, 0, 1.6); scene.add(l); this.lights.push(l); }
       this.chunks = new Debris(scene, 900); this.glass = new G.Glass(scene, 14000); this.wreck = new G.Wreck(scene); this.camPos = new T.Vector3(); this.px = 0.001;
       this._clouds(tex); this.cone = coneMesh(); scene.add(this.cone);
-      this.wind = new T.Vector3(5, 0, 2); this.nukes = new G.Nukes(scene, this, SU); this.impacts = new G.Impacts(this, scene);
+      this.wind = new T.Vector3(5, 0, 2); this.nukes = new G.Nukes(scene, this, SU); this.impacts = new G.Impacts(this, scene); this.low = new G.LowFly(this, scene, low); // low: water and dust under an aircraft that flies close above them (js/lowfly.js)
     }
 
     // cumulus: flat-based heaps of puffs, lit by the sun
@@ -491,7 +491,7 @@
       if (this.pendingShake) { this.pendingShake.t -= dt; if (this.pendingShake.t <= 0) { this.shake = Math.max(this.shake, this.pendingShake.a); this.pendingShake = null; } }
       this.shake *= Math.exp(-2.2 * dt); this.flash *= Math.exp(-1.7 * dt);
       if (this.pulse) { this.flash *= Math.exp(-9 * dt); if ((this.pulse.t -= dt) <= 0) { this.flash = Math.max(this.flash, this.pulse.a); this.pulse = null; } }
-      this.nukes.update(dt); this.impacts.update(dt); this.spray.update(dt); this.smoke.update(dt); this.mush.update(dt); this.fire.update(dt); this.chunks.update(dt); this.glass.update(dt, this.px); if (G.game.world) this.wreck.update(dt, G.game.world, this);
+      this.nukes.update(dt); this.impacts.update(dt); this.spray.update(dt); this.low.update(dt); this.low.pool.update(dt); this.smoke.update(dt); this.mush.update(dt); this.fire.update(dt); this.chunks.update(dt); this.glass.update(dt, this.px); if (G.game.world) this.wreck.update(dt, G.game.world, this);
       if ((this.clT -= dt) <= 0) { this.clT = 1.5; this._sortClouds(this.camPos); }
     }
   }

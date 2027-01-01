@@ -991,6 +991,7 @@
     if (f.nz > 5.5) ud.tips.forEach((tp) => along(world(tp), 0.7, (x, y, z) => fx.trail(x, y, z, 0.45, 0.07, 0.7)));
     if (!cockpit) fx.vapour(m, g.spec, clamp((g.audioTransonic - 0.3) / 0.7, 0, 1)); // condensation cone; it stands behind the pilot, out of sight from the cockpit
     G.Vapour.frame(m, f, g.spec, dt, pose.sweep, g.weather); // mist on the wings in a hard turn
+    fx.low.frame(f, g.spec, m, dt, g.weather); // the sea and the land feel an aircraft that comes low
     if (f.health < 60) { // a damaged engine trails a thin line of dark smoke, narrow enough that the aircraft stays in sight
       along(world(eng[0], 1), 1.6, (x, y, z) => fx.smoke.spawn(x, y, z, 0, 1, 0, 1.8, 0.8, 5, 0.2, 0.19, 0.18, 0.4, 0.2, -0.5));
       if (f.health < 35) { const p = world(eng[0], 0.5); fx.flame(p.x, p.y, p.z, 1.6, f.vel.x * 0.9, f.vel.y * 0.9, f.vel.z * 0.9); }
