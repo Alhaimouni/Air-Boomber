@@ -29,7 +29,7 @@
   // ---------- the look of it. flat: for holes too small or too far to be cut out of the ground; over: the earth and soot thrown over the ground round it
   const NZ = `float sh(vec2 p){ p = fract(p * vec2(0.1031, 0.1130)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); } float sn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(sh(i), sh(i + vec2(1, 0)), f.x), mix(sh(i + vec2(0, 1)), sh(i + vec2(1, 1)), f.x), f.y); }`;
   function groundMat(over, flat) {
-    const m = new T.MeshStandardMaterial({ transparent: over || flat, depthWrite: !over && !flat, roughness: 1 });
+    const m = new T.MeshStandardMaterial({ transparent: !!(over || flat), depthWrite: !over && !flat, roughness: 1 });
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, G.Photo.U); s.uniforms.uSunW = { value: G.SUN }; s.uniforms.uHole = U.uHole; s.uniforms.uHoleN = U.uHoleN; s.uniforms.uHoleB = U.uHoleB;
       // dig: radius, height over the ground as it was, number, 1 after a nuclear blast. soil: sand, paving, rock. far: how far out the soot goes, in radii, and how strongly here
