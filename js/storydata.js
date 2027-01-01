@@ -315,7 +315,7 @@
         ]
       },
       { // 16
-        id: 'mriya', name: 'The black Mriya', place: 'Over the eastern sea', where: [26500, 41500], cast: ['su57', 'an225', 'x29'], time: 18.7, plane: 'su57', paint: BLACK, air: [12500, 3100, 38000, -1.75, 230], weather: 'clear', level: 3, reward: 340000,
+        id: 'mriya', name: 'The black Mriya', place: 'Over the eastern sea', where: [23000, 41500], cast: ['su57', 'an225', 'x29'], time: 18.7, plane: 'su57', paint: BLACK, air: [12500, 3100, 38000, -1.75, 230], weather: 'clear', level: 3, reward: 340000,
         about: 'The second LANTERN is on board a giant aircraft with nobody in the cockpit. If it reaches another country there will be two of them. Strake has a spare black fighter, and he is asking to come along.',
         bonus: [['hull', 50, 'Finish with the hull at 50% or better'], ['time', 480, 'Finish in under 8 minutes']],
         intro: [
