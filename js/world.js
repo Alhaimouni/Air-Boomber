@@ -882,25 +882,13 @@ ${far ? '' : `/* the edge of a town: gardens, paddocks, yards and waste ground, 
     }
 
     _carrier() {
-      const c = CARRIER, gb = new GB(), hull = C(0x5d646c), deckC = C(0x33363a), white = C(0xe6e6e0), yel = C(0xd9b02a), Y = c.deckY;
-      gb.prism([[0, -168], [14, -140], [20, -80], [20, 140], [16, 166], [-16, 166], [-20, 140], [-20, -80], [-14, -140]], -12, Y - 3, hull, null, { top: 1.0, cap: false });
-      gb.prism(c.deck, Y - 3, Y, hull, null, { capCol: deckC });
-      gb.box(-39, Y - 9, 40, 10, 6, 60, hull); gb.box(34, Y - 9, -10, 8, 6, 50, hull); // elevators / sponsons
-      // deck markings
-      for (let z = -160; z < 160; z += 16) gb.box(-4, Y, z + 4, 0.7, 0.06, 8, white);
-      gb.box(-16, Y, -60, 0.6, 0.06, 200, white); gb.box(8, Y, -60, 0.6, 0.06, 200, white);
-      gb.box(-22, Y, 60, 0.7, 0.06, 215, yel, null, null, 0.14); gb.box(4, Y, 60, 0.7, 0.06, 215, white, null, null, 0.14);
-      for (let i = 0; i < 4; i++) gb.box(-9, Y + 0.05, 95 + i * 13, 44, 0.12, 0.5, C(0x9aa0a6), null, null, 0.14); // arrestor wires
-      gb.box(-10, Y, -155, 0.7, 0.06, 20, yel); gb.box(10, Y, -155, 0.7, 0.06, 20, yel);
-      [[24, 20], [26, 80], [-33, 30], [30, -70]].forEach((t) => { gb.box(t[0], Y, t[1], 2.2, 1.3, 3.6, yel); gb.box(t[0], Y + 1.3, t[1] + 0.6, 1.6, 0.9, 1.4, C(0x2a2c30)); });
-      gb.box(34, Y, 125, 3, 9, 3, C(0xd9b02a)); gb.box(30, Y + 9, 125, 12, 1, 1.4, C(0xd9b02a)); // deck crane
-      for (let z = -50; z <= 150; z += 25) { gb.box(36.4, Y, z, 0.3, 1.1, 0.3, white); gb.box(-38.4, Y, z * 0.6 + 50, 0.3, 1.1, 0.3, white); }
-      const m = new T.Mesh(gb.build(), this.cityMat); m.position.set(c.x, 0, c.z); m.receiveShadow = true; m.matrixAutoUpdate = false; m.updateMatrix(); this.scene.add(m);
-      // island superstructure (solid: you can fly into it)
-      const ib = new GB(), grey = C(0x6c737b);
-      ib.box(0, 0, 0, 11, 16, 34, grey, [3, 4, 1, 2]); ib.box(0, 16, -3, 12, 6, 22, grey, [2.2, 3, 3, 4]); ib.box(0, 22, -3, 8, 5, 12, grey, [2, 2.5, 3, 5]);
-      ib.cyl(0, 27, 2, 1, 16, 8, grey); ib.box(0, 36, 2, 8, 3, 1, C(0x8a9097)); ib.box(0, 30, -6, 5, 3, 3, C(0x8a9097)); ib.add(new T.SphereGeometry(1, 12, 8), 0, 30, 10, 2.6, 2.6, 2.6, white);
-      this.addBuilding(ib, c.x + 30, Y, c.z + 45, { name: 'carrier island', airport: true, ch: Y + 40, hp: 9 });
+      // the ship itself is modelled in tools/ships/carrier.py: its waterline lies on the sea and its flight deck at deckY
+      const c = CARRIER, Y = c.deckY;
+      if (G.Navy.ready()) { const o = G.buildShip('carrier'), m = this.carrierMesh = o.userData.ship; o.remove(m); m.position.set(c.x, G.SEA, c.z); m.castShadow = true; m.layers.enable(2); m.matrixAutoUpdate = false; m.updateMatrix(); this.scene.add(m); }
+      else { const gb = new GB(); gb.prism([[0, -168], [20, -80], [20, 140], [16, 166], [-16, 166], [-20, 140], [-20, -80]], -12, Y - 3, C(0x5d646c)); gb.prism(c.deck, Y - 3, Y, C(0x5d646c), null, { capCol: C(0x33363a) }); const m = new T.Mesh(gb.build(), this.cityMat); m.position.set(c.x, 0, c.z); this.scene.add(m); } // the models did not arrive: still somewhere to land
+      // the island is solid: you can fly into it, and bombs wreck it
+      this.enlist({ mesh: null, bm: null, rg: null, bx: 0, bz: 0, ox0: c.x + 30, oy0: Y, oz0: c.z + 45, x: c.x + 30, z: c.z + 45, hw: 6, hd: 19, h: Y + 34, top: 34, vol: 9000, alive: true, scorched: false, name: 'carrier island', airport: true, landmark: false, kind: 'ship', value: 4000, hp: 9,
+        own: { hit: () => { const p = new T.Vector3(c.x + 30, Y + 14, c.z + 45), cam = G.fx.camPos || p; G.fx.explosion(p, 45, cam, { air: true }); G.fx.addEmitter({ x: p.x, y: Y + 18, z: p.z, size: 9, life: 120, fire: 60 }); } } });
       // parked jets along the deck edge
       [['f35', 27, -40, 0.5], ['f16', 28, -15, 0.5], ['f35', 27, 105, 0.4], ['f22', -31, 70, -2.2]].forEach((p) => {
         G.parkAircraft(this, p[0], c.x + p[1], Y, c.z + p[2], p[3], 0, true);
@@ -910,17 +898,6 @@ ${far ? '' : `/* the edge of a town: gardens, paddocks, yards and waste ground, 
       const spin = (x, y, z, w, h, sp) => { const r = new T.Mesh(new T.BoxGeometry(w, h, 0.5), radarMat); r.position.set(x, y, z); this.scene.add(r); (this.spinners || (this.spinners = [])).push({ m: r, sp }); };
       spin(c.x + 30, Y + 41, c.z + 47, 9, 3.4, 1.6); spin(c.x + 30, Y + 33, c.z + 39, 4, 2, -3.2);
       this.apRadars.forEach((a) => spin(a[0], a[1], a[2], 7, 2.6, 1.4));
-      // escort destroyers
-      const ship = (x, z, rot) => {
-        const sb = new GB(), hc = C(0x6a7179), sc2 = C(0x7c838b), dk = C(0x3c4046);
-        sb.prism([[0, -78], [7, -55], [9, -10], [9, 62], [6, 76], [-6, 76], [-9, 62], [-9, -10], [-7, -55]], -9, 4, hc, null, { capCol: dk });
-        sb.box(0, 4, 4, 13, 6, 46, sc2, [2.4, 3, 1, 3]); sb.box(0, 10, -6, 10, 6, 18, sc2, [1.8, 2.5, 3, 4]); sb.box(0, 16, -8, 6, 3, 8, sc2);
-        sb.cyl(0, 19, -6, 0.5, 16, 6, dk); sb.box(0, 30, -6, 6, 1.6, 0.6, dk); sb.cyl(0, 10, 20, 2.4, 9, 10, dk, null, { top: 0.8 });
-        sb.cyl(0, 4, -40, 3, 2.4, 10, sc2); sb.add(new T.CylinderGeometry(0.35, 0.35, 9, 6), 0, 6, -46, 1, 1, 1, dk, Math.PI / 2.3, 0, 0);
-        sb.box(0, 4, 52, 12, 1.2, 22, dk); sb.box(0, 4, 36, 11, 5, 8, sc2);
-        const m = new T.Mesh(sb.build(), this.cityMat); m.position.set(x, 0, z); m.rotation.y = rot; m.matrixAutoUpdate = false; m.updateMatrix(); m.receiveShadow = true; this.scene.add(m);
-      };
-      ship(c.x + 950, c.z - 700, 0.05); ship(c.x - 1150, c.z + 450, -0.08); ship(c.x + 300, c.z + 1500, 0.02);
     }
 
     _spaceCenter() {
