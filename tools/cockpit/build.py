@@ -31,6 +31,19 @@ for name, pr in mod.pictures().items(): BALLPICS[name] = pr
 for s in kit.SHEETS: s.finish()
 full = at.pack(kit.SHEETS); at.im.save(f'{A.out}/{A.id}.webp', quality=88, method=6); say('sheet %.0f%% full' % (full * 100)); META['pics'] = {k: [s.at[0] / at.w, s.at[1] / at.h, s.pic.width / at.w, s.pic.height / at.h] for k, s in BALLPICS.items()}
 
+# ---------- the canvas the game draws the lit displays on: every display gets its place there
+def tiles(screens, W=1024):
+    big = {}
+    for q in screens: w, h = q[2] * 1e3, q[3] * 1e3; n = q[4]; k = 4.25 if max(w, h) < 190 else 3.6 if max(w, h) < 300 else 2.5; k = max(k, 26 / min(w, h)) if n[:2] != 'B:' else 3; e = (max(8, round(w * k)), max(8, round(h * k))); big[n] = max(big.get(n, (0, 0)), e)
+    for W in (512, 1024, 1536, 2048):
+        if max(w for w, h in big.values()) > W: continue
+        sky = np.zeros(W, int); out = {}; top = 0
+        for n, (w, h) in sorted(big.items(), key=lambda q: (-q[1][1], q[0])):
+            b = min(((int(sky[x:x + w + 2].max()), x) for x in range(0, W - w + 1, 2))); out[n] = [b[1], b[0], w, h]; sky[b[1]:b[1] + w + 2] = b[0] + h + 2; top = max(top, b[0] + h)
+        if top <= W: return out, [W, math.ceil(top / 64) * 64]
+    raise SystemExit('too much on the displays')
+META['tiles'], META['canvas'] = tiles(META['screens']); say('displays', META['canvas'])
+
 # ---------- faces that can never be seen from the seat are left out
 heads = np.array([(x, y, z) for x in (-.1, .1) for y in (-.08, .06) for z in (-.1, .08)])
 allP, allF, o = [], [], 0
