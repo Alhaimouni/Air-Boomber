@@ -393,7 +393,7 @@
             float glassA = wmA * (1.0 - open);
             // intact glass: a tinted, partly mirrored coating over the room behind
             vec3 g = mix(inside * mix(vec3(0.75), tint * 2.2, 0.7), tint * 0.3 + 0.01, span);
-            vec3 refl = curtain ? mix(vec3(0.42), tint * 1.5, 0.6) * 0.95 + 0.06 : vec3(0.16, 0.18, 0.2);
+            vec3 refl = curtain ? (mix(vec3(0.34), tint * 1.25, 0.55) * 0.72 + 0.05) * mix(0.42, 1.0, smoothstep(8.0, 130.0, vWo.y)) /* low down the glass mirrors the other side of the street, not the sky */ : vec3(0.16, 0.18, 0.2);
             vec3 voidC = inside * 0.42 * (1.0 - 0.6 * soot); voidC = mix(voidC, vec3(0.2,0.195,0.185) * (0.7 + 0.5 * tex), step(f.y, 0.09) * lod * step(st, 3.5)); // floor slab showing in an empty frame
             g = mix(g, vec3(0.5, 0.49, 0.46), clamp(bars, 0.0, 1.0) * lod * 0.85); g *= (1.0 - shade * 0.8) * (1.0 - reveal); vec3 c = mix(wall, g, wmA); c = mix(c, voidC, wmA * open); c += vec3(0.55,0.62,0.64) * lines * wm;
             vec3 shopGlow = vec3(0.0);
@@ -415,7 +415,7 @@
               vec3 sc = mix(mix(stone, riser, frame * aab(bx, 0.45, bw - 0.45, pw)), rm * (0.9 + hs) + 0.012, pane); sc = mix(sc, vec3(0.45, 0.42, 0.34), aab(abs(bx - 4.98), -1.0, 0.035, pw) * aab(y, 0.95, 1.45, pw) * door);
               sc = mix(sc, sign * (0.9 + 0.2 * tex), band); sc *= 1.0 - 0.4 * aab(y, 3.12, 3.25, pw) - 0.3 * band * aab(y, 3.25, 3.29, pw); sc = mix(sc, hs2 < 0.85 ? vec3(0.62, 0.59, 0.50) : vec3(0.04), let2); float shut = step(0.86, hs); sc = mix(sc, vec3(0.2, 0.2, 0.19) * (0.8 + 0.25 * step(0.5, fract(y * 6.0)) * clamp(1.0 - pw * 8.0, 0.0, 1.0)), shut * aab(bx, 0.45, bw - 0.45, pw) * aab(y, -1.0, 3.15, pw));
               float mid2 = 1.0 - smoothstep(4.25, 4.6, y); c = mix(c, sc, mid2 * (1.0 - open)); glassA = mix(glassA, pane * (1.0 - shut) * 0.75, mid2); if (nt > 0.0 && dmg < 0.1) shopGlow = nt * mid2 * (1.0 - shut) * (vec3(1.0, 0.78, 0.5) * pane * (0.25 + rm * 2.2) * step(0.3, hs2 + 0.15) + (sign * 1.6 + let2 * 0.7) * band * step(0.25, fract(hs * 5.0))); }
-            diffuseColor.rgb = c * (0.82 + 0.18 * smoothstep(0.0, 7.0, vFuv.y)); gGlass = glassA; /* less sky reaches the foot of a wall */
+            diffuseColor.rgb = c * (0.82 + 0.18 * smoothstep(0.0, 7.0, vFuv.y)); gGlass = glassA; /* less sky reaches the foot of a wall */ if (curtain || st > 2.5) diffuseColor.rgb *= mix(0.62, 1.0, smoothstep(0.0, 70.0, vWo.y));
             { // rooms with the lights on after dark: single windows in houses, whole stretches of floor in offices
               vec4 sk = uWx[${G.WX.S0}]; if (sk.z > 0.0) { float who = curtain || st > 2.5 ? fhash(floor(vec2(id.x / 5.0 + h3 * 0.7, id.y)) + sW * 2.3) * 0.75 + hsh * 0.25 : hsh; float grp = fhash(floor(id / vec2(7.0, 3.0)) + sW * 3.1), far2 = 1.0 - smoothstep(0.12, 0.3, max(fw.x / 7.0, fw.y / 3.0)); float lit = mix(sk.z * mix(0.45, 0.25 + 1.1 * grp * grp, far2), step(who, sk.z), lod); vec3 lamp = mix(vec3(1.0, 0.62, 0.30), curtain ? vec3(0.86, 0.94, 1.0) : vec3(1.0, 0.80, 0.55), curtain ? step(0.35, h2) : h2);
                 gWin = lamp * lit * glassA * (1.0 - span) * (1.0 - min(1.0, dmg * 1.6)) * step(uLv, 0.01) * mix(0.34 + inside * 2.6, vec3(0.62), near) * (curtain ? 0.5 : 0.95) * (0.65 + 0.7 * fhash(id.yx + 5.5)); } } gWin = mix(gWin, shopGlow, shopK > 0.2 && vWo.y < 4.4 && tl > 0.3 ? 1.0 : 0.0); gSpec = refl * (1.0 - 0.35 * span) ; gRough = mix(0.17, 0.07, lod) + crack * 0.2;
@@ -496,7 +496,7 @@
       c *= 1.0 + ((g - 0.5) * 0.55 * clamp(1.0 - w * 30.0, 0.0, 1.0) + (n - 0.5) * 0.16 + (fnoise(p * 6.0) - 0.5) * 0.14) * k; c *= 1.0 - 0.3 * k * smoothstep(0.007, 0.002, crack) * smoothstep(0.55, 0.7, fnoise(p * 0.09)); return c; }\n`;
   G.streetMaterial = (hex) => paintGround(new T.MeshStandardMaterial({ color: hex, roughness: 0.93 }), 'street', LIGHTS + ASPHALT + TRAFFIC(), `
       vec2 r = mod(p, 170.0) - 85.0, s = abs(r), id = floor(p / 170.0); float n1 = fnoise(p * 0.07), n2 = w < 1.0 ? fnoise(p * 0.9) : 0.5, nl = uWx[S0].y; gScar = uScarN > 0 && scarred(vLp.xz); bool mnx = minor(int(id.x)), mnz = minor(int(id.y)); vec3 verge = (diffuseColor.r > diffuseColor.b * 1.15 ? vec3(0.20, 0.175, 0.11) : vec3(0.095, 0.145, 0.05)) * (0.7 + 0.35 * n1 + 0.3 * n2); // dry in the desert cities
-      c = mix(c, vec3(dot(c, vec3(0.3333))) * vec3(1.03, 1.0, 0.95), 0.75) * 1.7; c *= 0.82 + 0.3 * n1 + 0.16 * (n2 - 0.5) * clamp(1.0 - w, 0.0, 1.0); c = asphalt(c, p, w);
+      c = mix(c, vec3(dot(c, vec3(0.3333))) * vec3(1.06, 1.0, 0.92), 0.92) * 1.8; c *= 0.82 + 0.3 * n1 + 0.16 * (n2 - 0.5) * clamp(1.0 - w, 0.0, 1.0); c = asphalt(c, p, w);
       bool ns = s.x < 17.2 && s.y >= 17.2, ew = s.y < 17.2 && s.x >= 17.2; float up = smoothstep(${(G.STREET.NEAR * 0.8).toFixed(1)}, ${(G.STREET.NEAR * 0.98).toFixed(1)}, dist) * step(w, 3.0); // nearer than that the cars are real (street.js)
       if (ns || ew) {
         float a = ns ? r.x : r.y, l = ns ? p.y : p.x, dI = ns ? s.y : s.x, aa = abs(a), open = smoothstep(24.0, 25.0, dI); bool mn = ns ? mnx : mnz; float po = mn ? 9.1 : 14.95, kb = mn ? 10.5 : 15.9; vec3 paint = vec3(0.55), yel = vec3(0.5, 0.34, 0.05); if (w < 0.23) { float worn = 1.0 - 0.55 * smoothstep(0.45, 0.8, fnoise(p * 2.3)) * clamp(1.4 - w * 6.0, 0.0, 1.0); paint = mix(c, paint, worn); yel = mix(c, yel, worn); }
@@ -686,16 +686,18 @@
               vec2 sl = geo.rg * 2.0 - 1.0; vec2 bB = (dB.ba - 0.5) * R1, bC = (dC.ba - 0.5) * R2, bD = (dD.ba - 0.5) * R3; float steep = dot(sl, sl);
               float relief = smoothstep(0.004, 0.09, steep); float mid = 1.0 - smoothstep(1200.0, 5000.0, dst); bC *= mid; dC.r = mix(0.5, dC.r, mid * 0.7 + 0.3); // small bumps would only show as a pattern from afar
               vec2 bump = (bB * 0.6 + bC * 0.3) * relief + (bC * 0.10 + bD * 0.22) * nearK;
-              vec2 rs = sl + bB * 0.25 * relief + bC * 0.22 * relief; float slope = dot(rs, rs) + (dC.r - 0.5) * 0.05;${far ? ' { float up = smoothstep(15000.0, 90000.0, dst) * smoothstep(150.0, 1500.0, h); slope += up * (0.17 + (dA.g - 0.5) * 0.9 + (dA.r - 0.5) * 0.7 + (dB.r - 0.5) * 0.5); }' : ''} // from far off the small crags blur away, but their bare rock still shows
+              vec2 rs = sl + bB * 0.25 * relief + bC * 0.22 * relief; float slope = dot(rs, rs) + (dC.r - 0.5) * (0.05 + 0.26 * relief) + max(geo.b - 0.60, 0.0) * 0.55 * relief - smoothstep(900.0, 250.0, h) * smoothstep(0.42, 0.68, dB.g * 0.7 + dC.g * 0.3) * 0.12 * relief * (1.0 - cov.b); /* ridges are blown bare, and grass holds on in patches, not in bands */${far ? ' { float up = smoothstep(15000.0, 90000.0, dst) * smoothstep(150.0, 1500.0, h); slope += up * (0.17 + (dA.g - 0.5) * 0.9 + (dA.r - 0.5) * 0.7 + (dB.r - 0.5) * 0.5); }' : ''} // from far off the small crags blur away, but their bare rock still shows
               float des = cov.b;
               // grass: lush in hollows, dry on ridges and exposed ground
               float dry = clamp(dA.r * 0.9 + dB.r * 0.55 - 0.42 - (geo.b - 0.59) * -0.6, 0.0, 1.0);
               vec3 c = mix(vec3(0.092, 0.126, 0.048), vec3(0.215, 0.198, 0.098), dry); c = mix(c, vec3(0.16, 0.145, 0.085), smoothstep(450.0, 1100.0, h + dB.r * 300.0 + cold * 900.0) * 0.8);
               // farmland: a patchwork of fields, some split in two, with hedges between them and rows along them
-              if (cov.g > 0.03) {
-                Field f = fieldAt(p); float fh = f8(f.id, 0u), fh2 = f8(f.id, 8u), fh3 = f8(f.id, 16u), pw = dst * 0.0012; vec2 rr = f.sz.x > f.sz.y ? f.r.yx : f.r; /* rr.x across the rows, which run the long way */
+              ${far ? 'float sub = 0.0;' : `float town = texture2D(tPaved, uv).g, sub = smoothstep(0.03, 0.42, town + (dB.r - 0.5) * 0.30 + (dC.g - 0.5) * 0.12) * (1.0 - des) * smoothstep(0.14, 0.05, steep) * smoothstep(0.75, 0.5, cov.r) * smoothstep(20000.0, 14000.0, dst);`}
+              float past = ${far ? '0.0' : '(1.0 - des) * smoothstep(0.14, 0.03, steep) * smoothstep(430.0, 240.0, h) * smoothstep(0.75, 0.55, cov.r) * smoothstep(15000.0, 10000.0, dst)'};
+              if (max(cov.g, past) > 0.03 && sub < 0.97) {
+                Field f = fieldAt(p); float fc = ${far ? 'cov.g' : `texture2D(tCover, (p + f.sz * 0.5 - f.r) / ${SIZE.toFixed(1)} + 0.5).g`}, fh = f8(f.id, 0u); bool crop = fc + (f8(f.id, 4u) - 0.5) * 0.5 > 0.42; if (!crop) fh = 0.605 + fh * 0.25; /* whole fields are under the plough or in grass, so no edge runs through the middle of one */ float fh2 = f8(f.id, 8u), fh3 = f8(f.id, 16u), pw = dst * 0.0012; vec2 rr = f.sz.x > f.sz.y ? f.r.yx : f.r; /* rr.x across the rows, which run the long way */
                 vec3 field = fh < 0.24 ? mix(vec3(0.070, 0.098, 0.036), vec3(0.112, 0.138, 0.054), fh2) : fh < 0.46 ? mix(vec3(0.262, 0.216, 0.108), vec3(0.330, 0.278, 0.155), fh2) : fh < 0.60 ? mix(vec3(0.118, 0.084, 0.056), vec3(0.186, 0.138, 0.092), fh2) : fh < 0.86 ? mix(vec3(0.098, 0.118, 0.050), vec3(0.158, 0.160, 0.076), fh2) : fh < 0.98 ? mix(vec3(0.205, 0.185, 0.098), vec3(0.265, 0.225, 0.135), fh2) : vec3(0.30, 0.27, 0.060);
-                bool grazed = fh >= 0.60 && fh < 0.86; float lie = f8(f.id, 24u);
+                bool grazed = fh >= 0.60 && fh < 0.86; float lie = f8(f.id, 24u); field = mix(field, vec3(0.142, 0.148, 0.070), 0.26); if (!crop) field = mix(c, field, 0.55) * (0.86 + 0.28 * fh3); /* seen through air and weeds no two fields differ as much as paint does */
                 /* damp hollows, thin soil, patches the drill missed: every field its own share */
                 float bl = (dB.r - 0.5) * 0.7 + (dC.r - 0.5) * 0.5 + (dA.g - 0.5) * 0.5; field *= 1.0 + bl * (0.35 + 0.75 * fh3); field = mix(field, field * vec3(1.18, 0.96, 0.80), clamp((dB.g - 0.5) * 2.2 * fh2 + 0.1, 0.0, 0.8));
                 if (dst < 12000.0) { /* strips, tracks, edges and hedges: from further off they are thinner than a pixel */
@@ -710,8 +712,15 @@
                 float hc = lane > 0.5 ? 5.5 : 0.0, he = abs(e - hc), far1 = smoothstep(3300.0, 4500.0, dst), cell = floor(al / 11.0), ch = thash(vec2(cell, floor(f.k * 997.0))), here = step(ch, gr * 0.85), cw = 3.0 + 3.4 * fract(ch * 57.0); vec2 cp = vec2((fract(al / 11.0) - 0.5) * 11.0, e - hc);
                 float low = (1.0 - smoothstep(1.4, 2.4 + pw, he + ragged * 0.12)) * clamp(2.4 / (pw + 1.4), 0.0, 1.0) * step(0.02, gr), crown = (1.0 - smoothstep(cw - 0.8, cw + 0.6 + pw, length(cp) + ragged * 0.25)) * here * clamp(5.0 / (pw + 3.0), 0.0, 1.0) * far1;
                 vec2 sd2 = normalize(uSunXZ + 1e-4); float away = (f.ax > 0.5 ? sd2.y : sd2.x) * sign(f.s), shd = (1.0 - smoothstep(cw, cw + 2.5 + pw, abs(e - hc - 3.5))) * step(0.0, -away) * abs(away) * here * clamp(5.0 / (pw + 3.0), 0.0, 1.0) * far1;
-                field *= 1.0 - 0.5 * shd; field = mix(field, vec3(0.044, 0.062, 0.025) * (0.75 + 0.6 * dD.g), max(low * 0.85, crown) * smoothstep(12000.0, 9000.0, dst)); } c = mix(c, field, smoothstep(0.25, 0.45, cov.g + (dB.r - 0.5) * 0.3));
+                field *= 1.0 - 0.5 * shd; field = mix(field, vec3(0.044, 0.062, 0.025) * (0.75 + 0.6 * dD.g), max(low * 0.85, crown) * smoothstep(12000.0, 9000.0, dst)); } c = mix(c, field, crop ? smoothstep(0.02, 0.10, max(cov.g, past)) : past);
               }
+${far ? '' : `/* the edge of a town: gardens, paddocks, yards and waste ground, in small plots */
+              lin.g = max(lin.g, min(1.0, town * 1.5));
+              if (sub > 0.01) { Field f = fieldAt(p * 2.7 + 9000.0); float e = abs(f.s) / 2.7, u0 = f8(f.id, 0u), u1 = f8(f.id, 8u), u2 = f8(f.id, 16u), pw = dst * 0.0012;
+                vec3 g = u0 < 0.50 ? mix(vec3(0.088, 0.122, 0.044), vec3(0.150, 0.165, 0.072), u1) : u0 < 0.68 ? vec3(0.190, 0.165, 0.095) : u0 < 0.80 ? vec3(0.175, 0.140, 0.098) : u0 < 0.90 ? vec3(0.235, 0.215, 0.185) : vec3(0.062, 0.088, 0.034); g *= 0.72 + 0.35 * dB.r + 0.25 * dC.r + 0.2 * u2;
+                float rows = f.sz.x > f.sz.y ? f.r.y : f.r.x; if (u0 > 0.40 && u0 < 0.80) g *= 1.0 + 0.22 * (step(0.5, fract(rows / 22.0)) - 0.5) * clamp(1.6 - pw * 0.4, 0.0, 1.0);
+                float yard = (1.0 - smoothstep(9.0, 16.0, length(f.r / 2.7 - f.sz / 5.4 * vec2(0.5 + u1, 0.5 + u2)) + (dC.r - 0.5) * 8.0)) * step(0.45, u2); g = mix(g, vec3(0.26, 0.235, 0.195), yard * 0.8);
+                float lane = step(f.k, 0.42); g = mix(g, lane > 0.5 ? vec3(0.215, 0.195, 0.165) : vec3(0.050, 0.068, 0.028), (1.0 - smoothstep(1.8, 2.8 + pw, e + (dC.g - 0.5) * 2.0 * (1.0 - lane))) * clamp(2.6 / (pw + 1.8), 0.0, 1.0) * 0.85); c = mix(c, g, sub); }`}
               // desert: sand and gravel plains, pale dry wadis where water once ran, wind ripples
               if (des > 0.01) {
                 vec3 sd = mix(vec3(0.47, 0.335, 0.190), vec3(0.36, 0.235, 0.125), smoothstep(0.3, 0.7, dA.r + (dB.r - 0.5) * 0.5)); sd = mix(sd, sd * vec3(0.70, 0.68, 0.68), smoothstep(0.48, 0.72, dB.r * 0.6 + dA.g * 0.5) * 0.8);
@@ -719,10 +728,11 @@
                 float scrub = smoothstep(0.70, 0.80, dC.r + dD.r * 0.25 - 0.1 + smoothstep(0.12, 0.02, wv) * 0.12) * (1.0 - wadi); sd = mix(sd, vec3(0.13, 0.13, 0.065), scrub * 0.55);
                 sd *= 1.0 + sin(dot(p, vec2(0.34, 0.2)) + dB.r * 26.0) * 0.045 * nearK;
                 // settled land near towns and roads: small walled plots, some planted, some ploughed, dirt lanes between
-                if (lin.g > 0.02) {
-                vec2 pp = p / 105.0 + sin(p.yx * 0.0041) * 0.22; vec2 pid = floor(pp), pf = fract(pp); float ph = thash(pid), ph2 = thash(pid + 31.7), planted = step(ph, lin.g * 0.62);
-                vec3 plot = ph2 < 0.3 ? mix(vec3(0.075, 0.115, 0.034), vec3(0.13, 0.165, 0.052), thash(pid + 5.1)) : ph2 < 0.55 ? vec3(0.18, 0.17, 0.08) : ph2 < 0.8 ? vec3(0.23, 0.155, 0.09) : vec3(0.34, 0.26, 0.15);
-                vec2 pe = min(pf, 1.0 - pf); plot = mix(vec3(0.38, 0.30, 0.19), plot * (0.85 + 0.3 * dC.r), smoothstep(0.0, 0.05, min(pe.x, pe.y))); sd = mix(sd, plot, planted * 0.85); }
+                float lie = smoothstep(0.36, 0.62, dA.g * 0.45 + dB.g * 0.55); if (lin.g * (0.14 + 0.80 * lie) > 0.06 && steep < 0.1) {
+                Field f = fieldAt(p * 2.7 + 9000.0); float e = abs(f.s) / 2.7, ph = f8(f.id, 0u), ph2 = f8(f.id, 8u), ph3 = f8(f.id, 16u), pw = dst * 0.0012, planted = step(ph, lin.g * (0.14 + 0.80 * lie)) * smoothstep(0.10, 0.03, steep); /* worked land lies together where the soil is good */
+                vec3 plot = ph2 < 0.20 ? mix(vec3(0.120, 0.140, 0.058), vec3(0.170, 0.178, 0.078), ph3) : ph2 < 0.48 ? vec3(0.235, 0.205, 0.110) : ph2 < 0.76 ? vec3(0.300, 0.215, 0.130) : vec3(0.385, 0.300, 0.180); plot = mix(plot, sd, 0.30 + 0.25 * ph3); plot *= 0.80 + 0.5 * dB.r * ph3 + 0.3 * (dC.r - 0.5);
+                float rows = f.sz.x > f.sz.y ? f.r.y : f.r.x; plot *= 1.0 + sin(rows * 0.62) * 0.09 * clamp(1.3 - pw * 0.5, 0.0, 1.0);
+                float brd = (1.0 - smoothstep(1.2, 2.2 + pw, e + (dC.g - 0.5) * 2.0)) * clamp(2.2 / (pw + 1.6), 0.0, 1.0); plot = mix(plot, f.k < 0.5 ? vec3(0.42, 0.33, 0.21) : vec3(0.15, 0.15, 0.075), brd * 0.8); sd = mix(sd, plot, planted * 0.9); }
                 c = mix(c, sd, des);
               }
               c *= 0.72 + 0.32 * dC.r + 0.24 * mix(0.5, dD.g, nearK);
@@ -751,12 +761,12 @@
                   vec2 fq = abs(sl.x) > abs(sl.y) ? vec2(p.y, h * 1.3) : vec2(p.x, h * 1.3), fx = abs(sl.x) > abs(sl.y) ? dPx.zy : dPx.xy, fy = abs(sl.x) > abs(sl.y) ? dPy.zy : dPy.xy; fx.y *= 1.3; fy.y *= 1.3; float kR = phR * smoothstep(6000.0, 12000.0, dst);
                   vec4 b0 = phGd(1.0, R2 * fq / 2600.0, R2 * fx / 2600.0, R2 * fy / 2600.0); b0.w *= 0.5; rc = phTint(rc, b0, kR * 1.5); bump += b0.xy * 0.95 * vec2(0.8, 0.5) * rk * kR; }
                 if (phF > 0.0) { // rock faces are looked at from the side: the picture is laid on the plane the face is turned to, so it is not drawn out down the slope
-                  vec2 an = abs(sl); float ax = smoothstep(-0.12, 0.12, an.x - an.y + (dC.g - 0.5) * 0.12), flatK = step(max(an.x, an.y), 0.70 + (dC.g - 0.5) * 0.1); vec2 side = ax > 0.5 ? vec2(p.y, h) : vec2(p.x, h), q = flatK > 0.5 ? p : side; vec2 bq = flatK > 0.5 ? vec2(1.0) : vec2(0.8, 0.5);
-                  vec2 gx = flatK > 0.5 ? dPx.xz : ax > 0.5 ? dPx.zy : dPx.xy, gy = flatK > 0.5 ? dPy.xz : ax > 0.5 ? dPy.zy : dPy.xy; /* how fast the place changes from pixel to pixel, told outright: where the plane switches, the card would guess wrong and leave a line */
-                  vec4 r0 = phGd(1.0, R2 * q / 830.0, gx / 830.0, gy / 830.0), r1 = phGd(1.0, q / 173.0 + dB.rg * 0.15, gx / 173.0, gy / 173.0), r2 = phGd(0.0, R1 * q / 61.0, gx / 61.0, gy / 61.0); r1.w *= 0.6; rc = phTint(rc, r0, phF * 0.4); rc = phTint(rc, r1, phF * (0.25 + 0.75 * dB.g)); rc = phTint(rc, r2, phF * 0.8); vec2 rb = r1.xy * 0.35 + r2.xy * 0.3;
+                  vec2 an = abs(sl); float ax = smoothstep(-0.12, 0.12, an.x - an.y + (dC.g - 0.5) * 0.12), flatK = step(max(an.x, an.y), 0.70 + (dC.g - 0.5) * 0.1); vec2 side = ax > 0.5 ? vec2(p.y, h * 1.4) : vec2(p.x, h * 1.4), q = flatK > 0.5 ? p : side; vec2 bq = flatK > 0.5 ? vec2(1.0) : vec2(0.8, 0.5);
+                  vec2 gx = flatK > 0.5 ? dPx.xz : ax > 0.5 ? dPx.zy : dPx.xy, gy = flatK > 0.5 ? dPy.xz : ax > 0.5 ? dPy.zy : dPy.xy; if (flatK < 0.5) { gx.y *= 1.4; gy.y *= 1.4; } /* how fast the place changes from pixel to pixel, told outright: where the plane switches, the card would guess wrong and leave a line */
+                  vec4 r0 = phGd(1.0, R2 * q / 830.0, R2 * gx / 830.0, R2 * gy / 830.0), r1 = phGd(1.0, q / 173.0 + dB.rg * 0.15, gx / 173.0, gy / 173.0), r2 = phGd(0.0, R1 * q / 61.0, R1 * gx / 61.0, R1 * gy / 61.0); r1.w *= 0.6; rc = phTint(rc, r0, phF * 0.3); rc = phTint(rc, r1, phF * (0.15 + 0.5 * dB.g)); rc *= 1.0 + phF * ((dC.b - 0.5) * 0.9 + (dC.g - 0.5) * 0.7); /* ledges and ribs: shapes, not only paint */ rc = phTint(rc, r2, phF * 0.8); vec2 rb = r1.xy * 0.35 + r2.xy * 0.3;
                   if (phN > 0.0) { vec4 r3 = phGd(0.0, q.yx / 13.0, gx.yx / 13.0, gy.yx / 13.0); rc = phTint(rc, r3, phN * 0.9); rb += r3.yx * 0.3 * phN; }
                   bump += rb * bq * rk * phF; }
-                c = mix(c, rc, rk); bump += (bB * 0.6 + bC * 0.2 + bD * 0.25 * nearK) * rk * (1.0 - 0.5 * phF); }
+                c = mix(c, rc, rk); bump += (bB * 0.7 + bC * 0.75 + bD * 0.25 * nearK) * rk * (1.0 - 0.5 * phF); }
               // snow lies on high ground but slides off the steep faces
               float sn = smoothstep(1180.0, 1620.0, h + ${far ? '-250.0 + cold * 1900.0' : '0.0'} + (dB.r - 0.5) * 520.0 + (geo.b - 0.59) * -500.0) * (1.0 - smoothstep(0.36, 0.58, slope - gul * 0.10)) * (1.0 - des); c = mix(c, vec3(0.80, 0.84, 0.90), sn); bump *= 1.0 - sn * 0.55;
               // beaches, darker where the waves reach
@@ -1280,11 +1290,26 @@
     // highway ribbons laid over the terrain between the cities (bridges where they cross water)
     // the land under a city is hidden by its streets and blocks, yet the graphics card would still work out every pixel of it. This map says where
     // nothing of it can show, so that it is left out there. Blocks with a landmark have their own ground and are not counted
+    // country houses inside a blast fall to a low heap of grey rubble
+    fellHomes(p, R) {
+      const d = new T.Object3D(), c = new T.Color(), ims = new Set(); let n = 0;
+      for (let i = Math.floor((p.x - R) / 500); i <= Math.floor((p.x + R) / 500); i++) for (let j = Math.floor((p.z - R) / 500); j <= Math.floor((p.z + R) / 500); j++) (this.homes.get(i + ',' + j) || []).forEach((h) => {
+        const q = h[0]; if (q.down || Math.hypot(q[0] - p.x, q[2] - p.z) > R || p.y - q[1] > R || G.devGuard(q[0], q[2], 0)) return; q.down = true; n++; q[3] *= 1.12; q[5] *= 1.08; q[4] *= q[4] > 0 ? 0.13 + 0.07 * Math.random() : 1; q[7] = [0xb4aa9a, 0xc8beac, 0x989084][n % 3];
+        d.position.set(q[0], q[1], q[2]); d.scale.set(q[3], q[4], q[5]); d.rotation.set(0, q[6], 0); d.updateMatrix(); h[1].setMatrixAt(h[2], d.matrix); h[1].setColorAt(h[2], c.set(q[7])); ims.add(h[1]); });
+      ims.forEach((m) => { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }); if (n && this.close) this.close.at.x = 1e9; return n;
+    }
+    townNear(x, z) { const N = 2048, i = ((x + HALF) / SIZE * N) | 0, j = ((z + HALF) / SIZE * N) | 0; return i < 0 || j < 0 || i >= N || j >= N || !this.nearTown ? 0 : this.nearTown[j * N + i] / 255; }
     _paved() {
       const N = 2048, S = SIZE / N, d = new Uint8Array(N * N); (this.streetPlans || []).forEach((c) => {
         const full = (x, z) => { const o = c.plan.back(x - c.x, z - c.z, true), u = o[0], v = o[1], i = Math.round(u / 170), j = Math.round(v / 170); if (c.plain.has(i + ',' + j)) return true; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (Math.abs(u - (i + a) * 170) < 98 && Math.abs(v - (j + b) * 170) < 98 && c.plain.has((i + a) + ',' + (j + b))) return true; return false; };
         const at = (v) => Math.floor((v + HALF) / S), r = c.r + 400; for (let j = at(c.z - r); j <= at(c.z + r); j++) for (let i = at(c.x - r); i <= at(c.x + r); i++) { let ok = i >= 0 && j >= 0 && i < N && j < N; for (let a = 0; a <= 4 && ok; a++) for (let b = 0; b <= 4 && ok; b++) ok = full(i * S - HALF - 0.5 + a * (S + 1) / 4, j * S - HALF - 0.5 + b * (S + 1) / 4); if (ok) d[j * N + i] = 255; } });
-      const t = new T.DataTexture(d, N, N, T.RedFormat, T.UnsignedByteType); t.needsUpdate = true; TR.U.tPaved.value = t;
+      // green: how near a city's edge a place is, 1 in the city and 0 some 500 m out. Gardens, sheds, hedges and loose houses go by it, so that a city thins out into its country
+      const near = this.nearTown = new Uint8Array(N * N), W = 5; (this.streetPlans || []).forEach((c) => { const at = (v) => clamp(Math.floor((v + HALF) / S), 0, N - 1), r = c.r + 1800, x0 = at(c.x - r), x1 = at(c.x + r), z0 = at(c.z - r), z1 = at(c.z + r), w = x1 - x0 + 1, h = z1 - z0 + 1; let a = new Float32Array(w * h), b = new Float32Array(w * h);
+        for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) a[j * w + i] = d[(j + z0) * N + i + x0] ? 1 : 0;
+        for (let k = 0; k < 4; k++) { const st = k & 1 ? w : 1; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const u = k & 1 ? j : i, m = k & 1 ? h : w; let q = 0; for (let e = Math.max(-W, -u); e <= Math.min(W, m - 1 - u); e++) q += a[j * w + i + e * st]; b[j * w + i] = q / (2 * W + 1); } const t = a; a = b; b = t; }
+        for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const k = (j + z0) * N + i + x0; near[k] = Math.max(near[k], Math.min(255, a[j * w + i] * 460)); } });
+      const rg = new Uint8Array(N * N * 2); for (let k = 0; k < N * N; k++) { rg[k * 2] = d[k]; rg[k * 2 + 1] = near[k]; }
+      const t = new T.DataTexture(rg, N, N, T.RGFormat, T.UnsignedByteType); t.magFilter = t.minFilter = T.LinearFilter; t.needsUpdate = true; TR.U.tPaved.value = t;
     }
     _roads() {
       this.roadRuns = [];
@@ -1354,7 +1379,8 @@
       const plant = (x, z, rnd) => {
         const jx = x + (rnd() - 0.5) * 150, jz = z + (rnd() - 0.5) * 150, LD = G.Lands, home = Math.abs(jx) < HALF && Math.abs(jz) < HALF && Math.abs(x) < HALF && Math.abs(z) < HALF, S = home ? SIZE : LD.FS, cv = home ? this.cover : LD.cover, i = (jx / S + 0.5) * CS | 0, j = (jz / S + 0.5) * CS | 0; if (i < 0 || j < 0 || i >= CS || j >= CS) return null;
         const k = (j * CS + i) * 4, fo = cv[k] / 255, cold = home ? 0 : cv[k + 1] / 255, fa = home ? cv[k + 1] / 255 : 0, des = cv[k + 2] / 255, t = rnd();
-        if (fo <= 0.35 && fa > 0.4 && des < 0.5) { // farmland: trees stand in the hedges, hardly any out in the crops
+        const tn = home && des < 0.6 && fo <= 0.35 ? this.townNear(x, z) : 0; if (tn > 0.12 && t < 0.25 + tn * 0.5) { const f = G.Fields.at(x * 2.7 + 9000, z * 2.7 + 9000), off = (Math.sign(f.s || 1) * 9 - f.s) / 2.7 + (rnd() - 0.5) * 3, X = x + (f.ax ? 0 : off), Z = z + (f.ax ? off : 0); return Math.abs(off) < 30 && this._open(X, Z) ? [7 + rnd() * 8, (rnd() < 0.5 ? 1 : 5) + (rnd() < 0.5 ? 2 : 0), X, Z] : null; }
+        if (fo <= 0.35 && des < 0.5 && (fa > 0.4 || (home && this.rawHeight(x, z) < 320))) { // farmland: trees stand in the hedges, hardly any out in the crops
           const f = G.Fields.at(x, z), gr = G.Fields.grown(f.k), e = Math.abs(f.s); if (e > 24 || t > 0.12 + gr * 1.05) { if (t > 0.012 || e < 30) return null; return this._open(x, z) ? [9 + rnd() * 6, 5 + (rnd() < 0.5 ? 2 : 0)] : null; }
           const off = Math.sign(f.s || 1) * (f.k < 0.16 ? 5.5 : 0) - f.s + (rnd() - 0.5) * 1.6, X = x + (f.ax ? 0 : off), Z = z + (f.ax ? off : 0); if (!this._open(X, Z)) return null;
           return rnd() < 0.42 ? [8 + rnd() * 5, 1 + (rnd() < 0.5 ? 2 : 0), X, Z] : [9 + rnd() * rnd() * 11, 5 + (rnd() < 0.5 ? 2 : 0), X, Z];
@@ -1462,6 +1488,10 @@
           put(k, p[0], h, p[1], s, s, s, (l ? l[2] : 0) + Math.round(r() * 4) * 1.5708 + r.range(-0.12, 0.12), des ? r.pick(CREAM) : r.pick(TEMP));
         }
       });
+      // and the last houses of a town, in the small plots the ground shader draws round it
+      { const q = G.rng(777), N = 2048, S = SIZE / N; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const e = this.nearTown[j * N + i] / 255; if (e < 0.03 || e > 0.999) continue; for (let n = vnoise(i * 0.31, j * 0.31) * 2.2 * (0.25 + e) * (e > 0.3 ? 1.6 : 1) + q(); n > 1; n--) {
+          const x0 = (i + q()) * S - HALF, z0 = (j + q()) * S - HALF, f = G.Fields.at(x0 * 2.7 + 9000, z0 * 2.7 + 9000), off = (Math.sign(f.s || 1) * 38 - f.s) / 2.7, x = x0 + (f.ax ? 0 : off), z = z0 + (f.ax ? off : 0), ry = (f.ax ? 0 : Math.PI / 2) + (q() < 0.3 ? Math.PI / 2 : 0), des = desertF(x, z) > 0.5, k = des ? (q() < 0.5 ? 'flatHouse2' : 'flatHouse') : 'gableHouse', s = q.range(0.9, 1.35), hex = des ? q.pick(CREAM) : q.pick(TEMP);
+          if (Math.abs(off) > 60) continue; const h = ok(x, z, 2.5); if (h >= 0) put(k, x, h, z, s, s, s, ry, hex); } } }
       // hamlets away from the roads
       for (let i = 0; i < 1500; i++) { const x = r.range(-80000, 6500), z = r.range(-60000, 64000); if (ok(x, z, 3) >= 0 && !CITIES.some((c) => Math.hypot(x - c.x, z - c.z) < c.r + 900)) village(x, z, r.int(5, 11), r.range(80, 150)); }
       // desert rocks and boulders
@@ -1548,14 +1578,16 @@
       const FAR = { rock: 6500, rock2: 6500, tent: 6000, olive: 6500, palm: 7000, pylon: 12000, greenhouse: 15000, flatHouse: 17000, flatHouse2: 17000, gableHouse: 17000, solar: 17000, waterTower: 20000, minaret: 22000, steeple: 22000 };
       const leafMat = K.cheap(true), simple = { pylon: 1, solar: 1, mast: 1, turbine: 1, waterTower: 1 };
       const lows = { rock: geos.rock, rock2: geos.rock2, boulder: geos.boulder, greenhouse: K.green(true), tent: K.tent(true), flatHouse: K.flat(true), flatHouse2: K.flat2(true), gableHouse: K.house(true), mesa: K.mesa(5, true), mesa2: K.mesa(23, true) }; // for whole chunks far away
+      this.homes = new Map(); // where every country house stands, for bombs
       lists.forEach((list, key) => {
-        const buckets = new Map(), far = FAR[key] || 0, mesa = /^mesa/.test(key), CH = mesa || (far && far < 10000) ? 3000 : far ? 6000 : 8000, low = lows[key] || null;
+        const buckets = new Map(), far = FAR[key] || 0, mesa = /^mesa/.test(key), house = /House/.test(key), CH = mesa || house || (far && far < 10000) ? 3000 : far ? 6000 : 8000, low = lows[key] || null;
         list.forEach((it) => { const k = Math.floor(it[0] / CH) + ',' + Math.floor(it[2] / CH); let a = buckets.get(k); if (!a) buckets.set(k, a = []); a.push(it); });
         buckets.forEach((items) => {
           const im = new T.InstancedMesh(geos[key], flatKeys[key] ? (key === 'field' ? flatMat : ringMat) : key === 'olive' || key === 'palm' ? leafMat : simple[key] ? this.cheapMat : mat, items.length); let sx = 0, sz = 0;
           items.forEach((it, i) => { d.position.set(it[0], it[1], it[2]); d.scale.set(it[3], it[4], it[5]); d.rotation.set(0, it[6], 0); d.updateMatrix(); im.setMatrixAt(i, d.matrix); im.setColorAt(i, col.set(it[7])); sx += it[0]; sz += it[2]; });
           im.computeBoundingSphere(); im.matrixAutoUpdate = false; if (!flatKeys[key]) im.castShadow = false; im.receiveShadow = !!flatKeys[key] || /House|rock|boulder|mesa/.test(key); if (/House|rock|boulder|mesa|minaret|steeple|waterTower|tent|greenhouse/.test(key)) im.layers.enable(2); // these throw shadows on the land
-          this.scene.add(im); this.treeChunks.push({ im, x: sx / items.length, z: sz / items.length, far, pad: CH * 0.75, low, full: geos[key], swap: /^(mesa|rock|boulder|tent)/.test(key) ? 3200 : 5500 });
+          if (house || key === 'minaret' || key === 'steeple') items.forEach((it, i) => { const k = Math.floor(it[0] / 500) + ',' + Math.floor(it[2] / 500); let a = this.homes.get(k); if (!a) this.homes.set(k, a = []); a.push([it, im, i]); });
+          this.scene.add(im); this.treeChunks.push({ im, x: sx / items.length, z: sz / items.length, far, pad: CH * 0.75, low, full: geos[key], swap: house ? 1400 : /^(mesa|rock|boulder|tent)/.test(key) ? 3200 : 5500 });
         });
       });
       [['gableHouse', K.houseNear], ['flatHouse', K.flatNear], ['flatHouse2', K.flat2Near], ['tent', K.tentNear], ['greenhouse', K.greenNear]].forEach((q) => this.close.add(q[1], lists.get(q[0]), q[0] === 'greenhouse' ? 200 : K.NEAR, q[0] === 'greenhouse' ? 24 : 60)); ['rock', 'rock2', 'boulder'].forEach((k) => this.close.add(() => K.stone(k, true), lists.get(k), K.STONE, 90, true));

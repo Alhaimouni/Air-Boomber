@@ -91,7 +91,7 @@
           vec4 nA = texture2D(tNz, vSkn.zx * 0.061 + vSkn.y * 0.047); ${pat}
           vec4 nB = texture2D(tNz, ${o.metric ? 'vec2(vSk.x * 0.83, vSk.y * 0.052)' : 'vec2((vSkn.x + vSkn.y) * 0.83, vSkn.z * 0.052)'}); // drawn out along the airflow
           diffuseColor.rgb *= 1.0 + (nA.b - 0.5) * 0.17 * uDt; float dn2 = smoothstep(0.2, -0.6, vSup);
-          float grime = smoothstep(0.5, 0.92, nB.a) * (0.14 + 0.4 * dn2) * uDt; kRough = (nA.a - 0.5) * 0.2;
+          float grime = smoothstep(0.5, 0.92, nB.a) * (0.14 + 0.4 * dn2) * uDt; kRough = (nA.a - 0.5) * 0.2 - 0.09;
           ${tl ? `vec4 tq = texture2D(tTl, vSk * uTl.x); kSlope = tq.xy * 2.0 - 1.004; kSlope *= abs(kSlope) * 0.5 * uTl.y; diffuseColor.rgb *= 1.0 + (tq.z - 0.502) * uTl.z; grime += tq.w * 1.1 * uTl.w * (0.55 + 0.75 * nA.b + 0.35 * dn2);` : ''}
           ${own ? 'vec3 tq = texture2D(tAt, vAt).rgb; kH = dot(tq, kY); diffuseColor.rgb *= (1.0 + (tq.b - kH) * 0.62) * (1.0 - 0.85 * clamp(0.60 - kH, 0.0, 0.5)); grime += max(0.0, tq.r - kH) * 1.5 * uDt * (0.6 + 0.6 * nA.b + 0.3 * dn2);' : ''}
           grime = min(grime, 0.9); kRough += grime * 0.22; diffuseColor.rgb *= mix(vec3(1.0), vec3(0.50, 0.46, 0.41), grime);
@@ -137,7 +137,7 @@
               reflectedLight.indirectSpecular += kL * RECIPROCAL_PI * smoothstep(0.15, -0.35, dot(kR, kU)) * material.specularColor;
             #endif
             reflectedLight.indirectDiffuse = mix(reflectedLight.indirectDiffuse, vec3(dot(reflectedLight.indirectDiffuse, vec3(0.2126, 0.7152, 0.0722))) * (0.35 + 0.65 * diffuseColor.rgb / max(1e-3, dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)))), 0.5); // shade on an aircraft is filled from the ground and its own paint as well as from the blue sky
-            reflectedLight.indirectDiffuse *= kA; reflectedLight.indirectSpecular *= kA * kA;
+            reflectedLight.indirectDiffuse *= ${paint ? 'mix(kA, kA * kA, 0.45)' : 'kA'}; reflectedLight.indirectSpecular *= kA * kA;${paint ? ' { float gz = 1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0); reflectedLight.indirectSpecular *= 1.15 + 1.9 * gz * gz * gz; } // satin paint: turned edges and shoulders catch the sky' : ''}
             reflectedLight.directSpecular *= smoothstep(0.0, 0.45, kA); }`);
     };
     const key = ['coat', o.kind, o.metric ? 1 : 0, o.flat ? 1 : 0, s ? s.how : '', soot, tl ? 1 : 0, own ? 1 : 0, o.n || 0, o.heat || 0, o.tile || 0, o.holes || 0].join('|'); mat.customProgramCacheKey = () => key; return mat;
