@@ -111,7 +111,7 @@
   G.cabinLight = function (mat) {
     if (mat.userData.ck) return; mat.userData.ck = true; const fab = mat.userData.fab;
     mat.onBeforeCompile = (sh) => {
-      flat(sh); Object.assign(sh.uniforms, CK);
+      flat(sh); Object.assign(sh.uniforms, CK); if (mat.userData.cabin) mat.userData.cabin(sh);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCkP;').replace('#include <project_vertex>', '#include <project_vertex>\nvCkP = position;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + CK_PARS)
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + (fab ? '\nnormal = ckBump(normal, ' + FAB[fab] + ');' : ''))
@@ -127,7 +127,7 @@
           reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(0.16, 0.22, 0.20) * uWx[${G.WX.S0}].w * (0.55 + 0.45 * k * 0.2); // floodlights, for flying at night
         }`);
     };
-    mat.customProgramCacheKey = () => 'cabin|' + (fab || ''); mat.needsUpdate = true;
+    mat.customProgramCacheKey = () => 'cabin|' + (fab || mat.userData.cabinKey || ''); mat.needsUpdate = true;
   };
   class CabinLight {
     constructor(renderer) {

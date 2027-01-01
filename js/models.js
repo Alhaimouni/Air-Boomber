@@ -228,7 +228,7 @@
     }
     const P = ud.cp;
     if (P && ud.cockpit && ud.cockpit.visible) {
-      if (P.stick) { P.stick.rotation.x = st.pitch * 0.17; P.stick.rotation.z = -st.roll * (P.wheel ? 0.02 : 0.17); }
+      if (P.stick) { const sk = P.stickK || 0.17; P.stick.rotation.x = st.pitch * sk; P.stick.rotation.z = -st.roll * (P.wheel ? 0.02 : sk); } if (P.real) P.real.update(dt, st);
       if (P.wheel) { P.wheel.rotation.z = -st.roll * 0.62; P.turn.rotation.z = st.roll * 0.34; } // the hand slips round the horn rather than bending the wrist
       if (P.stick2) { P.stick2.rotation.copy(P.stick.rotation); if (P.wheel2) P.wheel2.rotation.z = P.wheel.rotation.z; }
       if (P.thr && !P.levers) P.thr.position.z = P.thrZ - st.throttle * P.thrRange;
@@ -268,7 +268,7 @@
     if (K.noBake) return; // (kept apart when checking that every piece touches its neighbours)
     const ud = m.userData, F = G.flattenModel, P = ud.cp;
     (ud.legs || []).forEach((l) => { l.wheels.forEach((w) => F(w, [])); F(l.low, l.wheels); F(l.steer, [l.low]); }); (ud.stores || []).forEach((b) => F(b, [])); (ud.nozzles || []).forEach((n) => F(n, []));
-    if (P) { const mv = [P.stick, P.stick2, P.thr, P.gearH, P.flapL, P.brkL].concat(P.levers || [], (P.arms || []).map((a) => a.up), (P.arms || []).map((a) => a.fore)).filter(Boolean); if (P.wheel) { F(P.turn, []); F(P.wheel, [P.turn]); F(P.wheel2, []); } mv.forEach((o) => F(o, [P.wheel, P.wheel2])); F(ud.cockpit, mv.concat(P.co ? [P.co.group] : [])); }
+    if (P) { const mv = [P.stick, P.stick2, P.thr, P.gearH, P.flapL, P.brkL].concat(P.levers || [], (P.arms || []).map((a) => a.up), (P.arms || []).map((a) => a.fore)).filter(Boolean); if (P.wheel) { F(P.turn, []); F(P.wheel, [P.turn]); F(P.wheel2, []); } mv.forEach((o) => F(o, [P.wheel, P.wheel2])); F(ud.cockpit, mv.concat(P.co ? [P.co.group] : [], P.real ? [P.real.group] : [])); }
     if (ud.swing) ud.surf.filter((q) => q.kind === 'sweep').forEach((q) => F(q.pivot, ud.surf.filter((s) => s.inSwing).map((s) => s.pivot)));
     if (ud.fp) F(ud.fp, []); if (ud.core) { const mv = (ud.surf || []).filter((q) => q.kind === 'nose').map((q) => q.pivot).concat(ud.struts || []); if (ud.driver) F(ud.driver, []); mv.forEach((o) => F(o, [])); F(ud.core, [ud.driver].concat(mv)); }
     F(m, [ud.core, ud.gear, ud.cockpit, ud.fp].concat(ud.flames || [], ud.nozzles || [], ud.stores || [], ud.keep || [], (ud.surf || []).map((q) => q.pivot)));
