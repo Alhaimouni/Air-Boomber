@@ -21,6 +21,8 @@
     c.customProgramCacheKey = () => key + (skin ? '|s' : pull ? '|c' : ''); MATS.set(k, c); return c;
   }
 
+  K.cabinMat = cabin;
+
   // ribbons laid on the clothes (shoulder straps, tie, the front of the shirt), each point moving with the piece of cloth under it
   // list: [{ at: k => [x, y, half width], off: metres above the cloth }]
   function ribbons(cloth, list, mat) {

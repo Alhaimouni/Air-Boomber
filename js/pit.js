@@ -4,7 +4,7 @@
 //   G.Cockpits.need(id)  K.realPit(id) -> builds it into the cockpit group; G.Cockpits.draw(g) draws its displays
 (function () {
   'use strict';
-  const T = THREE, K = G.AF, V3 = T.Vector3, clamp = G.clamp, VER = 2, OF = { f16jo: 'f16am', f16: 'f16c', f22: 'f22', f35: 'f35', f14: 'f14d', x29: 'x29', su27: 'su27', mig29: 'mig29', su57: 'su57', su47: 'su47', typhoon: 'typhoon', rafale: 'rafale', j20: 'j20', a10: 'a10c', f117: 'f117', sr71: 'sr71', b52: 'b52', b1: 'b1b', b2: 'b2', xb70: 'xb70', tu160: 'tu160', a320: 'a320', beluga: 'beluga', a380: 'a380', b747: 'b747', concorde: 'concorde', an225: 'an225', apache: 'ah64', blackhawk: 'uh60', chinook: 'ch47', h145: 'h145', jetranger: 'b206', raider: 's97', x3: 'x3', x15: 'x15', rocket: 'orion' }, DIRT = { orion: 0.25, f22: 0.45, f35: 0.3, su57: 0.35, rafale: 0.45, j20: 0.4, typhoon: 0.7 }, all = {};
+  const T = THREE, K = G.AF, V3 = T.Vector3, clamp = G.clamp, VER = 2, OF = { f16jo: 'f16am', f16: 'f16c', f22: 'f22', f35: 'f35', f14: 'f14d', x29: 'x29', su27: 'su27', mig29: 'mig29', su57: 'su57', su47: 'su47', typhoon: 'typhoon', rafale: 'rafale', j20: 'j20', a10: 'a10c', f117: 'f117', sr71: 'sr71', b52: 'b52', b1: 'b1b', b2: 'b2', xb70: 'xb70', tu160: 'tu160', a320: 'a320', beluga: 'beluga', a380: 'a380', b747: 'b747', concorde: 'concorde', an225: 'an225', apache: 'ah64', blackhawk: 'uh60', chinook: 'ch47', h145: 'h145', jetranger: 'b206', raider: 's97', x3: 'x3', x15: 'x15', rocket: 'orion', maks: 'maks', laguna: 'laguna' }, DIRT = { laguna: 0.3, orion: 0.25, f22: 0.45, f35: 0.3, su57: 0.35, rafale: 0.45, j20: 0.4, typhoon: 0.7 }, all = {};
   const pic = (src, srgb) => new Promise((ok, no) => { const i = new Image(); i.onload = () => { const t = new T.Texture(i); t.flipY = false; t.colorSpace = srgb ? T.SRGBColorSpace : T.NoColorSpace; t.anisotropy = 8; t.needsUpdate = true; (i.decode ? i.decode() : Promise.resolve()).then(() => ok(t), () => ok(t)); }; i.onerror = no; i.src = src; });
   const C = G.Cockpits = {
     has: (id) => !!OF[id], ready: (id) => !!(all[OF[id]] && all[OF[id]].data),
@@ -109,6 +109,16 @@
     const q = k.coll, mk = (x) => { const g = new T.Group(); g.add(mesh('coll')); g.position.set(q.p[0] + x, q.p[1], q.p[2]); c.add(g); return g; }; P.coll = [mk(0)]; if (x2) P.coll.push(mk(x2)); P.collG = q.g; P.collK = q.k || 0.26;
     const th = P.thr = new T.Group(); th.position.set(q.p[0] + q.g[0], q.p[1] + q.g[1], q.p[2] + q.g[2]); P.thrZ = th.position.z; P.thrRange = 0; c.add(th); h.arm(-1, th, [0, 0, 0], [q.rx, 0, 0], { r: q.r || 0.0195 }, { out: 0.45 });
   }
+
+  // only what stands still, the lit displays and the needles, for something that is not an aircraft (js/carpit.js)
+  C.fixed = function (id) {
+    const e = all[OF[id]], D = e.data, mat = paint(e), group = new T.Group(), mesh = (n) => new T.Mesh(geometry(e, D.meshes.find((q) => q.g === n)), mat), place = (q, R) => basis(R).setPosition(q[0], q[1], q[2]); group.add(mesh('hull'));
+    const cv = document.createElement('canvas'); cv.width = D.canvas[0]; cv.height = D.canvas[1]; const tex = new T.CanvasTexture(cv); tex.flipY = false; tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 4; const TW = cv.width, TH = cv.height;
+    group.add(new T.Mesh(faces(D.screens.map((q) => { const t = D.tiles[q[4]], w = q[2] / 2, h = q[3] / 2, a = t[0] / TW, b = (t[0] + t[2]) / TW, d = t[1] / TH, f = (t[1] + t[3]) / TH; return [place(q[0], q[1]), [[-w, -h], [w, -h], [w, h], [-w, h]], [[a, f], [b, f], [b, d], [a, d]]]; })), new T.MeshBasicMaterial({ map: tex, fog: false, toneMapped: false })));
+    const lens = new T.Mesh(faces(D.lenses.map((q) => [place(q[0], q[1]), [[-q[3] / 2, -q[4] / 2], [q[3] / 2, -q[4] / 2], [q[3] / 2, q[4] / 2], [-q[3] / 2, q[4] / 2]]])), new T.MeshPhysicalMaterial({ color: 0x000000, roughness: 0.07, metalness: 0, transparent: true, opacity: 0.05, envMapIntensity: 0.5, depthWrite: false })); lens.renderOrder = 2; group.add(lens);
+    const N = D.needles.map((q) => { const g = new T.Group(), b = new T.Mesh(new T.BoxGeometry(q.w, q.r + q.tail, 0.0012), new T.MeshStandardMaterial({ color: q.col, emissive: q.col, emissiveIntensity: 0.25, roughness: 0.55 })); b.position.y = (q.r - q.tail) / 2; g.add(b); const o = new T.Group(); o.applyMatrix4(place(q.at, q.R)); o.add(g); group.add(o); return { q, g, v: q.map[1][0] }; });
+    return { D, group, mesh, tex, ctx: cv.getContext('2d'), needles(dt, v) { N.forEach((n) => { n.v += (inter(n.q.map, v[n.q.id] || 0) - n.v) * Math.min(1, dt * 9); n.g.rotation.z = -n.v / 57.29578; }); } };
+  };
 
   // c: the cockpit group; h: { arm, body, gm } from js/cockpit.js
   K.realPit = function (id) {

@@ -4,7 +4,8 @@ Each aircraft can have its own cockpit, modelled in Blender and drawn by `js/pit
 an F-16AM after its mid-life update), F-16C (`f16c`), F-22 (`f22`), F-35 (`f35`), F-14D (`f14d`), X-29 (`x29`), Su-27, MiG-29, Su-57, Su-47,
 Typhoon, Rafale, J-20, A-10C (`a10c`), F-117, SR-71, the bombers B-52, B-1B (`b1b`), B-2, XB-70 and Tu-160, the airliners and freighters A320, A380, 747 (`b747`), Concorde,
 An-225 and BelugaXL (`beluga`), the helicopters Apache (`ah64`), Black Hawk (`uh60`), Chinook (`ch47`), H145, JetRanger (`b206`), Raider (`s97`) and X3, the X-15, and the
-crew cabin of the Moon rocket (`orion`, shown by `js/spaceview.js`). Aircraft without one keep the plain interior of `js/cockpit.js`.
+crew cabin of the Moon rocket (`orion`, shown by `js/spaceview.js`), the MAKS shuttle (`maks`) and the inside of the Renault Laguna
+(`laguna`, shown by `js/carpit.js`; its shape follows the sums in `js/laguna.js`, so a change to the glass there needs the same change in `types_/laguna.py`). Aircraft without one keep the plain interior of `js/cockpit.js`.
 
     pip install bpy pillow numpy
     python3 tools/cockpit/build.py f16am --fast       # shapes and printing only, 5 seconds, flat shade

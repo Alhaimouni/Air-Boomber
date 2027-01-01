@@ -208,7 +208,7 @@
 
   // ---------- building one
   K.addCockpit = function (model, s) {
-    const c = new T.Group(), ud = model.userData, P = ud.cp = {}, e = s.cam.cockpit, heavy = !!HEAVY[s.id], real = K.realPit && K.realPit(s.id), /* modelled after the real one: js/pit.js */ L = FIGHTER[s.id] || HEAVY[s.id] || FIGHTER.f16, dye = s.rocket ? 0xc4571c : s.drop ? 0xa9adb0 : 0 /* pressure suits: orange in the capsule, silver in the X-15 */, civ = !!s.civil && !dye; c.position.set(e[0], e[1], e[2]);
+    const c = new T.Group(), ud = model.userData, P = ud.cp = {}, e = s.cam.cockpit, heavy = !!HEAVY[s.id], real = K.realPit && K.realPit(s.id), /* modelled after the real one: js/pit.js */ L = FIGHTER[s.id] || HEAVY[s.id] || FIGHTER.f16, dye = s.rocket ? 0xc4571c : s.drop ? 0xa9adb0 : s.space ? 0xd9dad6 : 0 /* pressure suits: orange in the capsule, silver in the X-15, white in the spaceplane */, civ = !!s.civil && !dye; c.position.set(e[0], e[1], e[2]);
     const mk = (col, r, mt) => new T.MeshStandardMaterial({ color: col, roughness: r, metalness: mt || 0, envMapIntensity: 0.6 }); // no bump maps: on the rounded edges they show as white glitter
     const col = FACE[L.face], frame = heavy ? mk(0x3c4248, 0.6, 0.1) : mk((ud.baseColor || new T.Color(0x6a7078)).clone().multiplyScalar(0.42), 0.55, 0.2);
     const dark = mk(0x17191c, 0.85, 0), rubber = mk(0x101113, 0.95, 0), mid = mk(new T.Color(col[1]).multiplyScalar(0.9), 0.75, 0), grey = mk(new T.Color(col[0]), 0.7, 0), trim = mk(0x8f969d, 0.35, 0.8), hood = mk(0x2a2d31, 1, 0),
