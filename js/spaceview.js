@@ -16,7 +16,11 @@
     parts = { core: mk('rocketCore'), empty: mk('rocketEmpty'), b1: mk('rocketBooster'), b2: mk('rocketBooster'), lander: mk('lander', { name: 'Moon Lander', gearH: 4.6, span: 10, length: 9, mass: 40000, dryMass: 14000, fuelMass: 46000, thrust: 2600000, sound: { whine: [50, 80, 0, 'sine'], roar: [420, 0.55], rumble: [90, 0.7], ab: 0.8 }, cam: { dist: 40, height: 0, cockpit: [0, 1.4, -2] } }) };
     legs = parts.lander.model.userData.fold; legs.forEach((l) => G.flattenModel(l));
   }
-  function swap(p) { g.scene.remove(g.model); g.model = p.model; g.spec = g.flight.spec = p.spec; p.model.visible = true; g.scene.add(p.model); p.model.position.copy(g.flight.pos); p.model.quaternion.copy(g.flight.q); G.audio.setAircraft(p.spec); }
+  // the crew cabin (js/pit.js draws it): one for the whole trip, it goes along from stage to stage
+  let cab = null, inside = false;
+  function cabin(s) { if (cab) return; cab = {}; G.Cockpits.need('rocket').then((ok) => { if (!ok) { cab = null; return; } const h = new T.Group(); G.AF.addCockpit(h, s); cab.c = h.userData.cockpit; cab.cp = h.userData.cp; if (g.spec && g.spec.rocket && g.model) board(g.model, g.spec); }); }
+  function board(m, s) { const c = cab && cab.c; if (!c) return; if (c.parent) { c.parent.userData.cockpit = c.parent.userData.cp = undefined; } m.add(c); m.userData.cockpit = c; m.userData.cp = cab.cp; c.position.fromArray(s.cam.cockpit); c.visible = false; }
+  function swap(p) { g.scene.remove(g.model); g.model = p.model; g.spec = g.flight.spec = p.spec; p.model.visible = true; g.scene.add(p.model); p.model.position.copy(g.flight.pos); p.model.quaternion.copy(g.flight.q); board(p.model, p.spec); G.audio.setAircraft(p.spec); }
   function drop(p, off, push, spin) { const f = g.flight, m = p.model; m.visible = true; (m.userData.flames || []).forEach((q) => { q.visible = false; }); m.quaternion.copy(f.q); m.position.copy(off).applyQuaternion(f.q).add(f.pos); g.scene.add(m); debris.push({ m, v: push.clone().applyQuaternion(f.q).add(f.vel), w: spin, t: 0 }); }
   function clear() { debris.forEach((d) => g.scene.remove(d.m)); debris.length = 0; }
 
@@ -40,9 +44,11 @@
 
   const S = G.Space = {
     init(game, api) { g = game; msg = api.msg; earn = api.earn; fade = api.fade; restart = api.restart; },
-    start(s) { build(s); clear(); G.Moon.keep = [parts.empty.model, parts.b1.model, parts.b2.model]; g.flight.home.copy(G.Moon.lz); cam.fresh = true; cam.shift = null; big = 0; puff.on = false; puff.acc = puff.pad = 0; g.spaceDone = g.moonNear = g.moonLanded = false; },
+    get inside() { return inside && g.view === 1 && !!g.model.userData.cockpit; },
+    start(s) { build(s); clear(); inside = false; cabin(s); board(g.model, s); G.Moon.keep = [parts.empty.model, parts.b1.model, parts.b2.model]; g.flight.home.copy(G.Moon.lz); cam.fresh = true; cam.shift = null; big = 0; puff.on = false; puff.acc = puff.pad = 0; g.spaceDone = g.moonNear = g.moonLanded = false; },
     stop() { if (g && parts) clear(); if (g) G.Moon.off(); },
-    key(code) { if (code !== 'KeyT' && code !== 'Space') return false; g.flight.assist(); return true; },
+    key(code) { if (code === 'KeyV' && g.state === 'fly') { const was = S.inside; if (!g.view && g.model.userData.cockpit) { g.view = 1; inside = true; } else if (was) inside = false; else { g.view = 1 - g.view; inside = false; } g.camYaw = g.camPitch = 0; return true; } // outside, in the cabin, on the hull
+      if (code !== 'KeyT' && code !== 'Space') return false; g.flight.assist(); return true; },
 
     event(ev) {
       const f = g.flight, fx = G.fx, A = G.audio, moon = ev.body === 'moon';
@@ -79,6 +85,7 @@
       const f = g.flight, fx = G.fx, rho = G.atmosphere(f.pos.y).rho, thin = 1 - Math.min(1, rho / 1.2), ud = g.model.userData;
       if (g.spec.id === 'lander') legs.forEach((l) => { l.rotation.y = (1 - smooth(0, 1, f.legs)) * 2.05; });
       (ud.flames || []).forEach((q, i) => { const w = 1 + thin * thin * 0.9, long = f.stage === 0 && i ? 1.9 : 1; q.scale.set(w, w, Math.max(0.05, long * f.ab * (1 + 0.025 * Math.sin(g.time * 23)) * (1 + 0.3 * thin))); });
+      const sit = S.inside; if (ud.cockpit) ud.cockpit.visible = sit && g.state === 'fly'; if (ud.core) ud.core.visible = !(sit && g.state === 'fly');
       if (g.state !== 'fly') return;
       debris.forEach((d) => { const h = dt * (f.warp || 1); d.t += h; d.v.y -= 9.8 * h * (d.m.position.y < 1e5 ? 1 : 0.7); d.m.position.addScaledVector(d.v, h); q1.setFromAxisAngle(a.copy(d.w).normalize(), d.w.length() * h); d.m.quaternion.multiply(q1); if (d.t > 60 || d.m.position.y < 30) g.scene.remove(d.m); }); debris = debris.filter((d) => d.t <= 60 && d.m.position.y >= 30);
       if (f.ab < 0.05 || f.onGround && f.mode !== 'count') { puff.on = false; return; }
@@ -104,6 +111,9 @@
       if (cam.fresh) { cam.fresh = false; qB.copy(qT); cam.dist = dist; cam.lift = lift; } qB.slerp(qT, 1 - Math.exp(-rate * e)); cam.dist = slew(cam.dist, dist, 1 - Math.exp(-1.2 * e)); cam.lift = slew(cam.lift, lift, 1 - Math.exp(-1.2 * e));
       F.set(0, 0, -1).applyQuaternion(qB); U.set(0, 1, 0).applyQuaternion(qB); if (cam.shift) { cam.shift.multiplyScalar(Math.exp(-1.1 * e)); if (cam.shift.lengthSq() < 0.01) cam.shift = null; }
       const rho = Math.min(1, G.atmosphere(f.pos.y).rho), shake = G.fx.shake * 1.2 + f.ab * (f.lander ? 0.02 : 0.05 + 0.35 * rho * smooth(3000, 0, f.agl)), rnd = () => (Math.random() - 0.5) * shake;
+      if (S.inside && !dead) { // in the seat: the head turns with the mouse, and the engines are felt
+        const e = g.spec.cam.cockpit; k.position.set(e[0] + rnd() * 0.02, e[1] + rnd() * 0.02, e[2]).applyQuaternion(f.q).add(f.pos); q1.setFromAxisAngle(Y, g.camYaw - 0.2); k.quaternion.copy(f.q).multiply(q1); q1.setFromAxisAngle(X, clamp(g.camPitch - 0.2, -1.4, 1.4)); k.quaternion.multiply(q1); k.up.copy(U); k.fov = clamp(68 * Math.sqrt(g.zoom), 30, 90); k.near = 0.04; f.look.copy(F); return;
+      }
       if (g.view === 1 && !dead) {
         if (f.lander && land) { // the parking camera: straight down past the legs, with "forward" at the top of the picture
           a.copy(F).addScaledVector(f.up, -F.dot(f.up)).normalize(); c.set(1, 0, 0).applyQuaternion(f.q); b.set(0, 1, 0).applyQuaternion(f.q); if (Math.abs(b.dot(a)) > Math.abs(c.dot(a))) c.copy(b); if (c.dot(a) < 0) c.negate(); // between two legs
@@ -124,13 +134,13 @@
     // ---------- the panel
     hud(x, W, H, proj) {
       const f = g.flight, V = G.units, cx = W / 2, land = landing(f) && f.mode !== 'fly', down = f.mode === 'down', moon = f.dest === 'moon', man = f.mode === 'fly' && !f.auto, ph = f.plan.phase;
-      let t, h; if (f.mode === 'pad') { t = 'READY FOR THE MOON'; h = [['T', 'launch']]; }
+      let t, h; if (f.mode === 'pad') { t = 'READY FOR THE MOON'; h = [['T', 'launch'], ['V', 'cabin']]; }
       else if (f.mode === 'count') { t = 'COUNTDOWN'; h = []; }
       else if (down) { t = f.body === 'moon' ? 'YOU ARE ON THE MOON' : 'HOME'; h = f.body === 'moon' ? [['T', 'fly home'], ['Shift', 'hop']] : [['T', 'new rocket']]; }
       else if (f.mode === 'land') { t = f.touched ? 'YOU ARE PARKING' : 'PARKING ITSELF'; h = f.touched ? [['W A S D', 'slide'], ['Shift / Z', 'up / down'], ['T', 'park for me']] : [['W A S D', 'park it yourself']]; }
       else if (man) { t = 'YOU ARE FLYING'; h = [['W A S D', 'turn to the ring'], ['Shift / Z', 'engine'], ['T', 'autopilot']]; }
       else { t = f.stopping || ph === 'stop' ? 'BRAKING FOR YOU' : ph === 'brake' ? 'BRAKING' : ph === 'hop' ? 'COMING IN TO LAND' : ph === 'coast' ? (f.turning ? 'TURNING ROUND TO BRAKE' : f.stage < 2 ? 'ENGINES OFF' : moon ? 'GLIDING TO THE MOON' : 'GLIDING HOME') : f.body === 'moon' && !moon ? 'LEAVING THE MOON' : 'CLIMBING'; h = f.stopping ? [] : [['W A S D', 'fly it yourself']]; }
-      const w = 420, x0 = cx - w / 2, y0 = H - 122; x.save(); x.shadowBlur = 0; x.textBaseline = 'middle'; x.fillStyle = 'rgba(8,12,16,0.55)'; x.fillRect(x0, y0, w, 108);
+      const w = 420, x0 = cx - w / 2, y0 = S.inside ? 12 : H - 122; x.save(); x.shadowBlur = 0; x.textBaseline = 'middle'; x.fillStyle = 'rgba(8,12,16,0.55)'; x.fillRect(x0, y0, w, 108);
       x.textAlign = 'center'; x.fillStyle = '#ffffff'; x.font = '600 16px "Segoe UI", system-ui, sans-serif'; x.fillText(t + (f.warp > 1 ? '   ▸▸ ' + f.warp + '×' : ''), cx, y0 + 18);
       // the way from the Earth to the Moon
       const e = clamp(1 - f.moonDist / (M.pos.length() - M.r), 0, 1), lx = x0 + 28, rx = x0 + w - 28, ly = y0 + 40, px = mix(lx + 12, rx - 10, e);

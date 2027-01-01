@@ -12,8 +12,8 @@
 
   // the person's own materials, lit by the cabin instead of the outside world
   const MATS = new Map();
-  function cabin(m, kind) {
-    const k = m.uuid + kind; if (MATS.has(k)) return MATS.get(k); const c = m.clone(); c.defines = Object.assign({}, m.defines); delete c.defines.P_PULL; delete c.defines.P_SKIN; c.envMapIntensity = 0.6; c.userData = { fab: { cloth: 'cloth', skin: 'skin', head: 'skin' }[kind] }; G.cabinLight(c);
+  function cabin(m, kind, tint) { // tint: what the cloth is dyed with, for the orange suits in the capsule
+    const k = m.uuid + kind + (tint || ''); if (MATS.has(k)) return MATS.get(k); const c = m.clone(); c.defines = Object.assign({}, m.defines); delete c.defines.P_PULL; delete c.defines.P_SKIN; if (tint) c.color.multiply(new T.Color().setRGB(tint[0], tint[1], tint[2])); c.envMapIntensity = 0.6; c.userData = { fab: { cloth: 'cloth', skin: 'skin', head: 'skin' }[kind] }; G.cabinLight(c);
     const lit = c.onBeforeCompile, key = c.customProgramCacheKey(), skin = kind === 'skin' || kind === 'head', pull = kind === 'cloth';
     c.onBeforeCompile = (sh) => { lit(sh); // cloth lies over the skin just under it, and thin skin lets warm light through at its edges
       if (pull) sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n{ vec4 q = projectionMatrix * (mvPosition + vec4(0.0, 0.0, 0.012, 0.0)); gl_Position.z = q.z / q.w * gl_Position.w; }');
@@ -38,7 +38,7 @@
     // The figure moves on its own, away from the scene, and only its finished pose is shown here. Its joints are then small numbers next to the
     // seat rather than kilometres from the middle of the world, where they would tremble.
     const shown = [], solid = []; let cloth = null;
-    root.traverse((m) => { if (m.isSkinnedMesh) shown.push(m); }); shown.forEach((m) => { const kind = m.material.alphaTest || m.material.transparent ? 'hair' : /head/.test(D(m)) ? 'head' : m === p.body ? 'cloth' : m.material.defines && 'P_SKIN' in m.material.defines ? 'skin' : 'shoes'; const c = new T.SkinnedMesh(m.geometry, cabin(m.material, kind)); c.bindMode = 'detached'; c.bind(m.skeleton, new T.Matrix4()); c.boundingSphere = new T.Sphere(kind === 'hair' || kind === 'head' ? new V3(0, 1.22, 0.05) : new V3(0, 0.75, 0.2), kind === 'hair' || kind === 'head' ? 0.35 : 0.95); if (m.morphTargetInfluences) c.morphTargetInfluences = m.morphTargetInfluences, c.morphTargetDictionary = m.morphTargetDictionary; c.userData.order = m.renderOrder; group.add(c); if (m === p.body) cloth = c; });
+    root.traverse((m) => { if (m.isSkinnedMesh) shown.push(m); }); shown.forEach((m) => { const kind = m.material.alphaTest || m.material.transparent ? 'hair' : /head/.test(D(m)) ? 'head' : m === p.body ? 'cloth' : m.material.defines && 'P_SKIN' in m.material.defines ? 'skin' : 'shoes'; const c = new T.SkinnedMesh(m.geometry, cabin(m.material, kind, kind === 'cloth' ? o.tint : null)); c.bindMode = 'detached'; c.bind(m.skeleton, new T.Matrix4()); c.boundingSphere = new T.Sphere(kind === 'hair' || kind === 'head' ? new V3(0, 1.22, 0.05) : new V3(0, 0.75, 0.2), kind === 'hair' || kind === 'head' ? 0.35 : 0.95); if (m.morphTargetInfluences) c.morphTargetInfluences = m.morphTargetInfluences, c.morphTargetDictionary = m.morphTargetDictionary; c.userData.order = m.renderOrder; group.add(c); if (m === p.body) cloth = c; });
     function D(m) { return m === p.face[0] ? 'head' : ''; }
     const eyes = p.eyes.map((e) => { const c = new T.Mesh(e.geometry, cabin(e.material, 'eyes')); c.matrixAutoUpdate = false; group.add(c); return c; });
     { const lay = (list, mat) => { const s = ribbons(cloth, list, cabin(mat, 'cloth')); s.bindMode = 'detached'; s.bind(p.body.skeleton, new T.Matrix4()); s.boundingSphere = cloth.boundingSphere; group.add(s); };
@@ -64,13 +64,13 @@
     const tipAt = (s, out) => out.copy(b['tip' + s].position).multiplyScalar(0.8).applyMatrix4(b['tip' + s].matrixWorld);
 
     // things to reach for: in the cockpit's own coordinates; n is the way a press goes
-    const cx = o.cx, k = inner, JOBS = [
+    const cx = o.cx, k = inner, py = o.ped || 0, JOBS = [ // o.ped: how much lower the pedestal stands than the plain one
       { at: () => [cx + k * rnd(0.2, 0.31), o.top, rnd(-0.16, 0.02)], n: [0, 1, 0], up: 1, times: [1, 3], w: 3 },
-      { at: () => (o.keys ? [cx + k * rnd(-0.02, 0.07), -0.452, -0.47] : [cx + k * rnd(0.02, 0.1), -0.476, rnd(-0.42, -0.34)]), n: [0, -1, 0], times: [3, 6], w: 3 },
+      { at: () => (o.keys ? [cx + k * rnd(-0.02, 0.07), -0.452, -0.47] : [cx + k * rnd(0.02, 0.1), -0.476 + py, rnd(-0.42, -0.34)]), n: [0, -1, 0], times: [3, 6], w: 3 },
       { at: () => [cx + k * (Math.random() < 0.5 ? 0.21 : 0.07), -0.344, -0.568], n: [0, 0, -1], times: [0, 0], turn: 1, w: 3 },
-      { at: () => [cx + k * rnd(0.12, 0.18), -0.476, rnd(-0.36, -0.32)], n: [0, -1, 0], times: [2, 4], w: 1 },
+      { at: () => [cx + k * rnd(0.12, 0.18), -0.476 + py, rnd(-0.36, -0.32)], n: [0, -1, 0], times: [2, 4], w: 1 },
       { ear: 1, w: 1 }, { chat: 1, w: 1.4 }];
-    const LEVER = { gear: { at: () => [cx + k * 0.215, -0.47, -0.585], n: [0, 0, -1], grab: 1, w: 0 }, flap: { at: () => [cx + k * o.flapX, -0.38, -0.2], n: [0, -1, 0], grab: 1, w: 0 } };
+    const LEVER = { gear: { at: () => (o.gear ? [cx + o.gear[0], o.gear[1], o.gear[2]] : [cx + k * 0.215, -0.47, -0.585]), n: [0, 0, -1], grab: 1, w: 0 }, flap: { at: () => [cx + k * o.flapX, -0.38 + py, -0.2], n: [0, -1, 0], grab: 1, w: 0 } };
     const start = (J, tag) => {
       if (J.chat) { S.talk = rnd(1.6, 3.4); S.gaze = S.talk + 0.6; look[0] = inner * 0.95; look[1] = -0.03; return; }
       const j = S.job = { t: 0, J, tag, go: tag ? 0.55 : rnd(0.85, 1.25), n: J.times ? Math.round(rnd(J.times[0], J.times[1])) : 0, to: new V3(), wrist: new V3(), lean: 0, twist: 0, yaw: 0 }; if (J.ear) { tipAt(IN, tip); j.n = 1; j.ear = 1; }

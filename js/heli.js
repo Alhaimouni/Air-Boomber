@@ -127,7 +127,9 @@
     if (H.gun) { H.gun.rotation.order = 'YXZ'; H.gun.rotation.y = H.gunA[0]; H.gun.rotation.x = H.gunA[1]; }
     if (H.D.fold) { const g = st.gear; H.gear.visible = g > 0.03; H.gear.position.y = (1 - g) * 0.75; H.gear.scale.y = 0.25 + 0.75 * g; }
     const P = m.userData.cp;
-    if (P && m.userData.cockpit && m.userData.cockpit.visible) { if (P.stick) { P.stick.rotation.x = st.pitch * 0.13; P.stick.rotation.z = -st.roll * 0.13; } if (P.thr) P.thr.position.z = P.thrZ - st.throttle * P.thrRange; if (P.arms) K.poseArms(P.arms, m.userData.cockpit); }
+    if (P && m.userData.cockpit && m.userData.cockpit.visible) { if (P.stick) { P.stick.rotation.x = st.pitch * 0.13; P.stick.rotation.z = -st.roll * 0.13; } if (P.stick2) P.stick2.rotation.copy(P.stick.rotation); if (P.real) P.real.update(dt, st); if (P.co) P.co.update(dt, st, P);
+      if (P.coll) { const a = (st.throttle - 0.4) * P.collK, c = Math.cos(a), s = Math.sin(a), g = P.collG, p = P.coll[0].position; P.coll.forEach((o) => { o.rotation.x = a; }); P.thr.position.set(p.x + g[0], p.y + g[1] * c - g[2] * s, p.z + g[1] * s + g[2] * c); P.thr.rotation.x = a; } // the lever beside the seat comes up with the power
+      else if (P.thr) P.thr.position.z = P.thrZ - st.throttle * P.thrRange; if (P.arms) K.poseArms(P.arms, m.userData.cockpit); }
     return A0;
   }
   G.Heli = { build, pose, need, all, has: (id) => { const s = G.aircraftById(id); return !!(s && s.heli); }, ready: (id) => !!(all[id] && all[id].D), RAD };
