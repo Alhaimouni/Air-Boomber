@@ -15,6 +15,7 @@
   const shade = new T.WebGLRenderTarget(N, N, o), work = new T.WebGLRenderTarget(N, N, o), old = new T.WebGLRenderTarget(N, N, o);
   const ground = new T.DataTexture(new Uint8Array(M * M * 4), M, M, T.RGBAFormat, T.UnsignedByteType); ground.colorSpace = T.SRGBColorSpace; ground.magFilter = T.LinearFilter; ground.minFilter = T.LinearMipmapLinearFilter; ground.generateMipmaps = true;
   const LU = { value: U }, LT = { value: [shade.texture, ground] }; // in lists, because three.js copies bare vectors and textures for each material
+  const NEAR = G.NEAR = 20000; // large, because a half float only counts in steps of a thousandth: this way a step is a thousandth of the distance at any distance
   const f1 = (v) => v.toFixed(1);
 
   SC.common += `
@@ -34,6 +35,9 @@
   `;
   SC.lights_fragment_end += `
     #ifdef USE_FOG
+      #if defined(STANDARD) && !defined(WATER)
+        reflectedLight.indirectDiffuse = mix(vec3(dot(reflectedLight.indirectDiffuse, vec3(0.25, 0.6, 0.15))), reflectedLight.indirectDiffuse, 0.8); // sunlit streets and walls throw warm light back into the shade, which would otherwise be as blue as the sky
+      #endif
       { float lsn = landSun(cameraPosition + vFogW); reflectedLight.directDiffuse *= lsn; reflectedLight.directSpecular *= lsn; reflectedLight.indirectDiffuse *= 0.72 + 0.28 * lsn; gWx *= 0.45 + 0.55 * lsn; } // behind a mountain part of the bright sky is hidden too
     #endif
     #if defined(STANDARD) && !defined(OWN_GROUND) && !defined(WATER)
@@ -47,10 +51,10 @@
   swap('fog_pars_fragment', 'float airK(vec3 d)', `float mistK(vec3 d){ float H = uLs[3].y, y0 = max(cameraPosition.y, 0.0), y1 = max(cameraPosition.y + d.y, 0.0), dy = y0 - y1; return uLs[3].x * length(d) * (abs(dy) < 4.0 ? exp(-min(y0, y1) / H) : H * (exp(-y1 / H) - exp(-y0 / H)) / dy); }
     float airK(vec3 d)`);
   swap('fog_fragment', '* fogA * fogA', '* fogA * fogA - mistK(vFogW)');
-  // what is solid leaves its nearness in the alpha of the picture: 1 + 100 / metres. The sky leaves 0, and clouds and smoke lie between
+  // what is solid leaves its nearness in the alpha of the picture: 1 + 20000 / metres. The sky leaves 0, and clouds and smoke lie between
   SC.fog_fragment += `
     #if defined(USE_FOG) && defined(OPAQUE)
-      gl_FragColor.a = 1.0 + 100.0 / max(length(vFogW), 2.0);
+      gl_FragColor.a = 1.0 + ${f1(NEAR)} / max(length(vFogW), 2.0);
     #endif`;
   Object.keys(T.ShaderLib).forEach((k) => { const u = T.ShaderLib[k].uniforms; if (u && u.fogColor) { u.uLs = LU; u.uLsT = LT; } });
   T.UniformsLib.fog.uLs = LU; T.UniformsLib.fog.uLsT = LT;

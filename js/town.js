@@ -11,7 +11,7 @@
   function open(id) {
     const S = SETS[id]; if (S.kits) return S; const D = G[S.data], s = atob(D.bin), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); D.bin = null; S.buf = u.buffer; S.D = D; S.kits = {};
     const blank = (r, g, b) => { const t = new T.DataTexture(new Uint8Array([r, g, b, 255]), 1, 1); t.needsUpdate = true; return t; }, U = S.U = { uLk: { value: new T.Vector3(...S.look) }, tTown: { value: blank(150, 140, 125) }, tTownM: { value: blank(0, 0, 0) } }; // the pictures for far off
-    const pic = (f, key, srgb) => new T.TextureLoader().load('img/' + id + '/' + f + '.webp?v=' + (id === 'airport' ? 2 : 1), (t) => { t.flipY = false; t.colorSpace = srgb ? T.SRGBColorSpace : T.NoColorSpace; t.anisotropy = 4; t.needsUpdate = true; U[key].value = t; });
+    const pic = (f, key, srgb) => new T.TextureLoader().load('img/' + id + '/' + f + '.webp?v=' + (id === 'airport' ? 2 : 1), (t) => { t.flipY = false; t.colorSpace = srgb ? T.SRGBColorSpace : T.NoColorSpace; t.anisotropy = 8; t.needsUpdate = true; U[key].value = t; });
     pic('far', 'tTown', true); pic('mask', 'tTownM', false); return S;
   }
   function kit(S, name) {
@@ -82,7 +82,10 @@
             vec4 b = phW(2.0, q / vec2(17.0, 23.0) + vWall.a); b.w *= 0.4; c = phTint(c, b, (s > 3.5 ? 0.7 : uLk.x) * uPh); } // rain streaks and stains
           if (abs(vSurf - 8.0) < 0.5) gMetal = 1.0; else if (vSurf > 11.5) { if (vSurf < 12.5) gGlass = 1.0; /* a car's dark window */ else { gMetal = vSurf < 13.5 ? 1.45 : 1.7; if (vSurf > 13.5) gGlass = 0.35; } } /* gloss paint, lamps */` : `
           vec4 k = texture2D(tTown, vKuv), mk = texture2D(tTownM, vKuv); c = k.rgb * mix(vec3(1.0), vWall.rgb * uLk.y, mk.g) * mix(vec3(1.0), vAcc, mk.b * (1.0 - mk.r)); glass = mk.r; id = fract(mk.b / max(mk.r, 0.2) + vWall.a);
-          if (uPh > 0.0) { vec3 n = vNl; vec3 t = abs(n.y) > 0.96 ? vec3(1.0, 0.0, 0.0) : normalize(vec3(n.z, 0.0, -n.x)); vec2 q = abs(n.y) > 0.96 ? vLc.xz : vec2(dot(vLc, t), vLc.y); vec4 b = phW(2.0, q / vec2(17.0, 23.0) + vWall.a); b.w *= 0.4; c = phTint(c, b, (n.y > 0.2 ? 0.7 : uLk.x) * uPh * (1.0 - glass) * smoothstep(6000.0, 2500.0, dist)); }`}
+          if (uPh > 0.0) { vec3 n = vNl; vec3 t = abs(n.y) > 0.96 ? vec3(1.0, 0.0, 0.0) : normalize(vec3(n.z, 0.0, -n.x)); vec2 q = abs(n.y) > 0.96 ? vLc.xz : vec2(dot(vLc, t), vLc.y); vec4 b = phW(2.0, q / vec2(17.0, 23.0) + vWall.a); b.w *= 0.4; c = phTint(c, b, (n.y > 0.2 ? 0.95 : uLk.x + 0.18) * uPh * (1.0 - glass) * smoothstep(6000.0, 2500.0, dist));
+            if (n.y > 0.96 && glass < 0.1) { float rk = 1.0 - smoothstep(2500.0, 6000.0, dist), h = fract(vWall.a * 57.3); vec4 r1 = phW(5.0, q / 19.0); c = phTint(c, r1, rk * 1.1); c *= mix(vec3(1.0), mix(vec3(0.66, 0.66, 0.68), vec3(1.08, 1.0, 0.88), h), 0.8 * rk); // every owner has mended the roof in another way, and dust lies on all of them
+              vec2 pi2 = floor(q / vec2(4.3, 3.1)); float ph = fhash(pi2 + floor(vWall.a * 90.0)); c *= 1.0 + (step(0.7, ph) * (fract(ph * 31.0) - 0.62) * 0.7) * rk * (1.0 - smoothstep(1.0, 3.5, fwidth(q.x) + fwidth(q.y))); }
+            else if (abs(n.y) < 0.5) c *= (1.0 - 0.16 * smoothstep(3.0, 0.0, vLc.y) * (1.0 - glass)) * mix(vec3(1.0), mix(vec3(0.74, 0.71, 0.68), vec3(1.10, 1.06, 1.0), fract(vWall.a * 131.7)), (1.0 - glass) * 0.9); /* some walls are newly painted, others have stood for forty years */ }`}
           float gone = step(0.22, max(dmg * 1.5 - id * 0.75 - 0.12, uLv > id * 0.98 ? 1.0 : 0.0));
           if (glass > 0.02) { float h2 = fract(id * 17.3), h3 = fract(id * 61.7), lit = step(id, sk.z) * step(0.001, sk.z); vec3 lamp = mix(vec3(1.0, 0.62, 0.30), vec3(1.0, 0.82, 0.58), h2), g = vec3(0.035, 0.036, 0.036) * (0.6 + h2), glow = lamp * lit * 0.55;
             ${near ? `vec3 V = (vWp - cameraPosition) / max(dist, 0.01), N = normalize(cross(dFdx(vWp), dFdy(vWp))); if (dot(N, V) > 0.0) N = -N; vec3 Tn = normalize(cross(vec3(0.0, 1.0, 0.0), N));

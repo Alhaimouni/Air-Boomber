@@ -95,6 +95,8 @@
       const D = this.disp || (this.disp = [new T.Color(), new V3(), new V3()]);
       if (post) { D[0].copy(U.uFogA.value); D[1].copy(U.uFogB.value); D[2].copy(U.uFogC.value); } else { const f = [0, 1, 2].map((n) => [A[n] + B[n] + C[n], A[n], A[n] - B[n] + C[n]]), g = [0, 1, 2].map((i) => film(f[0][i], f[1][i], f[2][i])); for (let n = 0; n < 3; n++) { const x = g[0][n], y = g[1][n], z = g[2][n]; D[0].setComponent ? D[0].setComponent(n, y) : (D[0][['r', 'g', 'b'][n]] = y); D[1].setComponent(n, (x - z) / 2); D[2].setComponent(n, (x + z) / 2 - y); } }
       U.uFogD.value.copy(D[0]); const lamps = this.lamps = 1 - smoothstep(-3.5, 2.5, el), hr = this.hours % 24, late = hr > 12 ? hr : hr + 24, win = lamps * key([[18, 0.5], [22, 0.46], [24.5, 0.2], [28, 0.13], [30, 0.3]], late);
+      // sunshine is much stronger than the light of the sky, and turns golden long before sunset; what the sun does not reach is lit by blue sky
+      if (el > -1.2) { const gold = (1 - smoothstep(8, 52, el)) * smoothstep(0, 13, el), m = 1.5; l[0] *= m * 1.02; l[1] *= m * (1 - 0.13 * gold); l[2] *= m * (0.97 - 0.36 * gold); const d = smoothstep(4, 16, el); amb[0] *= 1 - 0.12 * d; amb[1] *= 1 - 0.04 * d; amb[2] *= 1 + 0.02 * d; }
       S[0].set(this.level, lamps, win, lamps); S[1].set(D[1].x, D[1].y, D[1].z, ax); S[2].set(D[2].x, D[2].y, D[2].z, az2); S[3].set(amb[0], amb[1], amb[2], this.inside * this.inside * 0.011); S[4].set(l[0], l[1], l[2], el > -1.2 ? this.seeSun : this.seeMoon);
       this.dark = dark; this.moonUp = moonUp;
     },
