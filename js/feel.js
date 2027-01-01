@@ -44,14 +44,15 @@
     chase(cam, f, s, dt, o) {
       const dead = o.dead, C = o.fwd, up = F.up, wd = s.cam.dist, soft = clamp(4.4 - s.span * 0.028, 2.4, 4.2);
       _f.set(0, 0, -1).applyQuaternion(f.q);
-      if (dead) { _f.y = clamp(_f.y, -0.25, 0.25); _f.normalize(); } else if (!f.onGround && f.V > 40) _f.addScaledVector(f.vel, 0.7 / f.V).normalize(); // between where it points and where it goes
+      if (dead) { _f.y = clamp(_f.y, -0.25, 0.25); _f.normalize(); } else if (s.heli) { const d = f.V > 12 ? 0.35 * smooth(12, 40, f.V) / f.V : 0; _f.y = 0; _f.normalize().addScaledVector(f.vel, d); _f.y = clamp(_f.y, -0.3, 0.3) - 0.04; _f.normalize(); } // it nods and flares a great deal: the camera stays level and watches
+      else if (!f.onGround && f.V > 40) _f.addScaledVector(f.vel, 0.7 / f.V).normalize(); // between where it points and where it goes
       if (F.away) { F.away = false; C.copy(_f); up.set(0, 1, 0); F.off.set(0, 0, 0); F.offV.set(0, 0, 0); } // back from the cockpit
       // turn the camera's direction towards it, and carry its "up" along
       const g0 = clamp(C.dot(_f), -1, 1), ang = Math.acos(g0) * (1 - Math.exp(-soft * dt));
       if (ang > 1e-6) { _a.crossVectors(C, _f); if (_a.lengthSq() < 1e-10) _a.copy(up); _a.normalize(); _q.setFromAxisAngle(_a, ang); C.applyQuaternion(_q).normalize(); up.applyQuaternion(_q); }
       up.addScaledVector(C, -up.dot(C)); if (up.lengthSq() < 1e-4) { up.set(0, 1, 0).addScaledVector(C, -C.y); if (up.lengthSq() < 1e-4) up.set(1, 0, 0); } up.normalize();
       // which way is up: the sky, with a share of the aircraft's own bank. Straight up or down there is no answer, and the camera waits
-      const flat = 1 - smooth(0.8, 0.98, Math.abs(C.y)), k = dead ? 0 : 0.27 * Math.max(0, Math.cos(o.yaw));
+      const flat = 1 - smooth(0.8, 0.98, Math.abs(C.y)), k = dead ? 0 : (s.heli ? 0.14 : 0.27) * Math.max(0, Math.cos(o.yaw));
       _u.set(0, 1 - k, 0); if (k) { _b.set(0, 1, 0).applyQuaternion(f.q); _u.addScaledVector(_b, k); } _u.addScaledVector(C, -_u.dot(C));
       if (flat > 0 && _u.lengthSq() > 1e-6) { _u.normalize(); _r.crossVectors(C, up); const e = Math.atan2(_u.dot(_r), _u.dot(up)); up.applyQuaternion(_q.setFromAxisAngle(C, clamp(e * 2.6, -1.4, 1.4) * flat * dt)); } // turning about the line of sight
       // the spring. Lengthwise it is softer, so that thrust and brakes can be seen

@@ -98,7 +98,7 @@
   // ---------- fitting the lamps to a finished model
   const RC = new T.Raycaster(), _m = new T.Matrix4(), _n = new T.Matrix3(), _v = new V3(), _w = new V3();
   function mount(m, spec) {
-    const ty = TYPES[spec.id], ud = m.userData; if (!ty) return; m.updateMatrixWorld(true);
+    const ud = m.userData, hp = spec.heli && ud.heli.points, ty = hp ? {} : TYPES[spec.id]; if (!ty) return; m.updateMatrixWorld(true);
     const solid = [], pivots = new Set((ud.surf || []).map((s) => s.pivot)), off = [ud.cockpit, ud.fp, ud.gear].concat(ud.stores || [], ud.flames || []).filter(Boolean);
     (function walk(o) { if (off.indexOf(o) >= 0) return; if (o.isMesh && o.visible && !o.material.transparent) solid.push(o); o.children.forEach(walk); })(m);
     const hostOf = (o) => { while (o && o !== m && !pivots.has(o)) o = o.parent; return o || m; }, hosts = new Map();
@@ -125,6 +125,12 @@
     };
 
     const tip = ud.tipAt, sds = [1, -1];
+    if (hp) { // a helicopter: the model says where its lamps are
+      const at = (q, n) => ({ p: new V3(q[0], q[1], q[2]), n: new V3(n[0], n[1], n[2]), host: m }), s = hp.side[0];
+      sds.forEach((sd) => lamp(at([sd * s[0], s[1], s[2]], [sd, 0, 0]), sd > 0 ? GREEN : RED, NAV, { r: 0.05, long: 1.6, pow: 0.05, out: 0.2, aim: [sd * 0.82, 0, -0.57, 0.42] }));
+      lamp(at(hp.tail, [0, 0, 1]), WHITE, NAV, { r: 0.045, pow: 0.04, aim: [0, 0, 1, 0.34] }); lamp(at(hp.top, [0, 1, 0]), RED, BEACON, { r: 0.07, size: 1.8, pow: 0.4, out: 0.3 }); lamp(at(hp.belly, [0, -1, 0]), RED, BEACON, { r: 0.07, size: 1.8, pow: 0.4, out: 0.3 });
+      lamp(at(hp.land, [0, -0.6, -0.8]), WARM, LAND, { r: 0.09, size: 2.4, aim: [0, -0.06, -1, 0.3] });
+    } else {
     // position lights: red on the left, green on the right, each shining from dead ahead to just behind the wing
     sds.forEach((sd) => {
       const h = over(sd * (tip.x - 0.12), tip.z) || over(sd * (tip.x - 0.3), tip.z), host = h ? h.host : m, col = sd > 0 ? GREEN : RED, at = { p: new V3(sd * tip.x, h ? Math.max(tip.y, h.p.y) : tip.y, tip.z), n: new V3(sd * 0.5, 0.86, 0).normalize(), host };
@@ -164,13 +170,15 @@
     if (ty.logo) sds.forEach((sd) => lamp(over(sd * ty.logo[0], ty.logo[1]), WARM, LOGO, { r: 0.05, size: 0.5, pow: 6, out: 0.3, beam: [-sd * 0.6, 0.8, 0, 0.45] }));
     if (ty.scan) sds.forEach((sd) => lamp(side(sd, ty.scan[0], ty.scan[1]), WARM, LOGO, { r: 0.05, size: 0.6, pow: 6, out: 0.4, beam: [sd * 0.62, 0, 0.78, 0.6], aim: [sd * 0.7, 0, 0.7, 0.2] }));
 
+    }
+
     hosts.forEach((e, h) => {
       const add = (o) => { o.raycast = () => {}; o.matrixAutoUpdate = false; h.add(o); };
       if (e.p.length) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(e.p, 3)); g.setAttribute('col', new T.Float32BufferAttribute(e.c, 3)); g.setAttribute('base', new T.Float32BufferAttribute(e.b, 3)); g.setAttribute('grp', new T.Float32BufferAttribute(e.g, 1)); add(new T.Mesh(g, lensMat)); }
       if (e.gp.length) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(e.gp, 3)); g.setAttribute('col', new T.Float32BufferAttribute(e.gc, 3)); g.setAttribute('grp', new T.Float32BufferAttribute(e.gg, 1)); g.setAttribute('aim', new T.Float32BufferAttribute(e.ga, 4)); g.setAttribute('size', new T.Float32BufferAttribute(e.gs, 1)); const p = new T.Points(g, glowMat); p.frustumCulled = false; p.renderOrder = 4; add(p); }
     });
     const shared = new Set(Object.values(K.M)); solid.forEach((o) => { const q = o.material; if (q.isMeshStandardMaterial && !shared.has(q)) lit(q); }); m.traverse((o) => { if (o.isMesh && o.material.userData.decal) lit(o.material); });
-    ud.lamps = { dbl: !!ty.dbl, fixed: !!ty.land, fx: ty.strips || ty.white ? 'Formation lights' : ty.logo ? 'Logo and wing lights' : ty.scan ? 'Wing lights' : null, ac: !!(ty.tipS || ty.finS || ty.top != null) };
+    ud.lamps = { dbl: !!ty.dbl, fixed: !!(ty.land || hp), fx: ty.strips || ty.white ? 'Formation lights' : ty.logo ? 'Logo and wing lights' : ty.scan ? 'Wing lights' : null, ac: !!(hp || ty.tipS || ty.finS || ty.top != null) };
   }
 
   // ---------- once a frame. sw: the switches; night: 0 day to 1 night; day: level of daylight on a lens; gear: 0 up to 1 down

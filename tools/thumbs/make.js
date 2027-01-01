@@ -8,7 +8,7 @@ const { chromium } = require('playwright'), fs = require('fs'), path = require('
   await pg.evaluate(() => { window.requestAnimationFrame = () => 0; return Promise.all(['std', 'stealth', 'liner'].map((k) => G.AF.tile(k).ready)).then(() => 1); });
   for (const id of process.argv[3] ? process.argv[3].split(',') : await pg.evaluate(() => G.AIRCRAFT.map((s) => s.id))) {
     const url = await pg.evaluate(async (id) => {
-      await G.Blend.need(id);
+      await G.Blend.need(id); if (G.Heli.has(id)) await G.Heli.need(id);
       const T = THREE, R = G.game.renderer, s = G.aircraftById(id), W = 480, H = 264, sc = new T.Scene(), k = new T.DirectionalLight(0xfff3e0, 3), h = new T.HemisphereLight(0xffffff, 0xa0a4a8, 1.6), m = G.buildAircraft(s, { noCockpit: true, detail: true });
       if (m.userData.gear && m.userData.gear.isObject3D) m.userData.gear.visible = false; (m.userData.flames || []).forEach((f) => { f.visible = false; }); m.traverse((o) => { if (o.material && o.material.blending === T.AdditiveBlending) o.visible = false; }); // a glow on a clear background comes out as a black ball
       k.position.set(-1, 2.2, -1); sc.add(k, h, m); sc.environment = G.game.hangar.scene.environment;

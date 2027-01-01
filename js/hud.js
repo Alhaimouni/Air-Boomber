@@ -75,7 +75,8 @@
     if (f.ab > 0.05) { x.fillStyle = AMBER; x.fillRect(bx + 2, by + 2, 10, 106 * 0.1 * f.ab); x.fillStyle = GREEN; }
     let ly = by + 6; const line = (t, c) => { x.fillStyle = c || GREEN; x.fillText(t, bx + 26, ly); ly += 19; };
     line('THR ' + thr + '%' + (f.ab > 0.5 ? '  AB' : ''), f.ab > 0.5 ? AMBER : GREEN);
-    if (!spec.rocket) { // systems: gear lights, flap position, speed brake / wheel brakes
+    if (spec.heli) { x.font = '12px Consolas, monospace'; x.fillStyle = f.rpm < 0.9 ? AMBER : GREEN; x.fillText('ROTOR ' + Math.round(f.rpm * 100) + '%', bx, by - 16); x.fillStyle = GREEN; if (spec.heli.fold) x.fillText('GEAR ' + (f.gear > 0.99 ? 'DOWN' : f.gear < 0.01 ? 'UP' : '...'), bx + 92, by - 16); x.font = '14px Consolas, monospace'; }
+    else if (!spec.rocket) { // systems: gear lights, flap position, speed brake / wheel brakes
       const sx = bx, sy = by - 66, st = G.smoothstep, blinkS = (performance.now() % 400) < 240;
       x.font = '12px Consolas, monospace'; x.lineWidth = 1.4;
       x.fillStyle = GREEN; x.fillText('GEAR', sx, sy + 14);
@@ -302,7 +303,7 @@
     }
     if (g.audioTransonic > 0.25) { x.font = 'bold 15px Consolas, monospace'; warnTxt('TRANSONIC BUFFET', AMBER); }
     if (f.onGround && f.V < 3 && f.throttle < 0.05 && g.time < 12 && g.spec.rocket) { x.font = '15px Consolas, monospace'; warnTxt('Hold SHIFT to ignite · W/S pitch · A/D yaw · Q/E roll · Z cuts the engines', GREEN); }
-    else if (f.onGround && f.V < 3 && f.throttle < 0.05 && g.time < 12) { x.font = '15px Consolas, monospace'; warnTxt('Hold SHIFT for throttle · pull back [S / ↓] at rotation speed · H = help', GREEN); }
+    else if (f.onGround && f.V < 3 && f.throttle < 0.05 && g.time < 12) { x.font = '15px Consolas, monospace'; warnTxt(spec.heli ? 'Hold SHIFT to start the rotor and climb · W flies forward · let go to hover · H = help' : 'Hold SHIFT for throttle · pull back [S / ↓] at rotation speed · H = help', GREEN); }
     x.fillStyle = GREEN; x.font = '13px Consolas, monospace';
 
     missileArrows(g, x, W, H);
