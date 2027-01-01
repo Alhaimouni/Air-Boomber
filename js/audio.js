@@ -130,6 +130,7 @@
       set(this.rumble.f.frequency, s.rumble[0] * (0.8 + 0.6 * rpm)); set(this.rumble.g.gain, s.rumble[1] * th * 1.7);
       set(this.air.g.gain, s.roar[1] * th * 0.5);
       set(this.ab.g.gain, s.ab * st.ab * rearK * 1.9 * sup); set(this.crack.g.gain, (s.ab * st.ab * 0.75 + s.roar[1] * (civ ? 0.05 : 0.16) * Math.pow(rpm, 5)) * (st.cockpit ? 0.35 : 0.35 + 0.9 * rear) * sup);
+      if (G.Heli) G.Heli.sound(this, st, set);
       const v = clamp(st.V / 340, 0, 2.2);
       set(this.wind.f.frequency, 300 + 900 * v); set(this.wind.g.gain, st.active ? Math.min(0.5, v * v * (st.cockpit ? 0.3 : 0.18)) : 0);
       set(this.cabG.gain, st.active && st.cockpit ? (civ ? 0.21 : 0.11) * (0.35 + 0.65 * Math.max(rpm, v)) : 0, 0.15);

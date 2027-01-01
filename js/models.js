@@ -192,7 +192,7 @@
   }
   // where a surface settles for a given state, without the easing of the live animation
   G.surfAngle = (s, st) => surfAngle(s, st, { lef: clamp(Math.max(st.flaps, (st.alpha - 0.05) / 0.22), 0, 1), sp: st.brake, gb: st.onGround ? st.brake : 0 });
-  G.poseAircraft = function (m, st, dt) {
+  G.poseAircraft = function (m, st, dt) { if (m.userData.heli) return G.Heli.pose(m, st, dt);
     st = st || REST;
     const ud = m.userData, A = ud.anim || (ud.anim = { ext: st.onGround ? 0 : 1, extV: 0, gk: st.onGround ? 1 : 0, dip: 0, spin: 0, spinW: 0, lef: 0, sp: 0, gb: 0, dy: 0 });
     const k = (r) => (dt ? Math.min(1, dt * r) : 1);
@@ -275,7 +275,7 @@
     (ud.keep || []).forEach((o) => F(o, [])); // bay doors that lie flush in the skin: they stay when the gear is hidden
   }
   G.buildAircraft = function (spec, opt) {
-    opt = opt || {};
+    opt = opt || {}; if (spec.heli) { K.full = true; return G.Heli.build(spec, opt); }
     const pt = opt.paint || {};
     K.full = !opt.noCockpit || !!opt.detail;
     K.glass = glassMat(defGlass(spec));
