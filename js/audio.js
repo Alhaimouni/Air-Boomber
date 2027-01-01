@@ -1,15 +1,19 @@
-// Sound (Web Audio): engines per aircraft, wheels and brakes, other aircraft going by, wind, transonic buffet, sonic boom, blasts, warnings.
+// Sound (Web Audio): engines per aircraft, wheels and brakes, other aircraft going by, wind, transonic buffet, sonic boom, blasts, warnings. The sounds of the world around are in js/soundscape.js.
 // Continuous sounds are made from noise and tones shaped by the flight; tyres, thunder, cabin and impacts use recordings in snd/.
 (function () {
   'use strict';
   const clamp = G.clamp;
   // Recordings (CC0, see snd/README.md). Everything still works without them: each has a generated stand-in.
-  const FILES = ['tyre1', 'tyre2', 'tyre3', 'squeal', 'cabin', 'thunder', 'crash', 'thump', 'burst'];
+  const FILES = ['tyre1', 'tyre2', 'tyre3', 'squeal', 'cabin', 'thunder', 'crash', 'thump', 'burst',
+    'splash', 'splash2', 'wave1', 'wave2', 'wave3', 'gull1', 'gull2', 'birds', 'crickets', 'city', 'rain', 'fire', 'siren', 'gun', 'horn', 'clang', 'plate', 'groan', 'bubbles', 'rock1', 'rock2', 'grass1', 'grass2', 'stone1', 'stone2', 'sand1', 'sand2', 'switch'];
   // a sound that repeats without a seam: its end is faded over its beginning
   function seamless(c, buf, x) {
     const sr = buf.sampleRate, a = buf.getChannelData(0), n = Math.min(Math.floor(x * sr), a.length >> 1), L = a.length - n, o = c.createBuffer(1, L, sr), d = o.getChannelData(0);
     for (let i = 0; i < L; i++) d[i] = a[i]; for (let i = 0; i < n; i++) { const k = i / n; d[i] = a[i] * Math.sqrt(k) + a[L + i] * Math.sqrt(1 - k); } return o;
   }
+  G.seamless = seamless;
+  // how a blast sounds on each kind of ground: brightness, loudness, pitch, echo, and whether something comes after it
+  const KIND = { air: [1, 1, 1, 1, 0], water: [0.16, 0.8, 0.8, 0.7, 1], rock: [1, 1.05, 1.08, 1.9, 1], sand: [0.3, 0.85, 0.9, 0.5, 1], soil: [0.62, 0.95, 0.95, 0.9, 1] };
   class Audio {
     constructor() { this.ctx = null; this.muted = false; this.boomArmed = true; this.beepT = 0; this.rec = {}; this.voices = 0; this.roll = 0; this.stopV = 0; this.revK = 0; }
     init(ctx) {
@@ -105,7 +109,7 @@
     _echo() { const c = this.ctx, sr = c.sampleRate, b = c.createBuffer(2, Math.floor(sr * 2.6), sr); for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); let l = 0; const hits = [0.13, 0.31, 0.55, 0.92, 1.4].map((t) => t + Math.random() * 0.07); for (let i = 0; i < d.length; i++) { const t = i / sr; l += (Math.random() * 2 - 1 - l) * (0.05 + 0.25 * Math.exp(-t * 3)); let e = Math.exp(-t * 2.1) * 0.35 * Math.min(1, t * 12); hits.forEach((h) => { if (t > h) e += 0.8 * Math.exp(-(t - h) * 16) * Math.exp(-h * 1.2); }); d[i] = l * e; } } return b; }
     setAircraft(spec) { this.snd = spec.sound; this.spec = spec; this.revK = 0; this.stopV = 0; this.boomArmed = true; }
     toggleMute() { this.muted = !this.muted; if (this.ctx) this.master.gain.setTargetAtTime(this.muted ? 0 : 0.8, this.ctx.currentTime, 0.05); return this.muted; }
-    silence() { if (!this.ctx) return; const t = this.ctx.currentTime; [this.engBus, this.wind.g, this.buffet.g, this.hiss.g, this.servo.g, this.dragN.g, this.rainN.g, this.tyres.g, this.scrub.g, this.moan.g, this.sq, this.rev.g, this.by.g, this.byW.g, this.cabG].forEach((g) => { g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, 0.15); }); [this.buffetLfo, this.skid].forEach((g) => g.gain.setTargetAtTime(0, t, 0.05)); }
+    silence() { if (!this.ctx) return; const t = this.ctx.currentTime; [this.engBus, this.wind.g, this.buffet.g, this.hiss.g, this.servo.g, this.dragN.g, this.rainN.g, this.tyres.g, this.scrub.g, this.moan.g, this.sq, this.rev.g, this.by.g, this.byW.g, this.cabG].forEach((g) => { g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, 0.15); }); [this.buffetLfo, this.skid].forEach((g) => g.gain.setTargetAtTime(0, t, 0.05)); this.hushScape(t); }
 
     // the hydraulic whine on its own, for the wing test in the hangar
     hydraulics(on) { if (!this.ctx) return; const t = this.ctx.currentTime; this.oscS.frequency.setTargetAtTime(330, t, 0.03); this.servo.g.gain.setTargetAtTime(on ? 0.018 : 0, t, 0.06); }
@@ -142,7 +146,7 @@
       set(this.servo.g.gain, st.active ? (st.gearMove ? 0.05 : st.flapMove ? 0.026 : 0) * (st.cockpit ? 1 : 0.5) : 0, 0.05);
       const rn = clamp((st.rain || 0) / 60, 0, 1); set(this.rainN.f.frequency, st.cockpit ? 1500 : 3600); set(this.rainN.g.gain, st.active ? Math.sqrt(rn) * (0.05 + 0.13 * clamp(st.V / 150, 0, 1)) : 0, 0.4);
       set(this.dragN.g.gain, st.active ? Math.min(0.45, (st.buffet || 0) * 0.7) : 0, 0.15);
-      this._wheels(st, dt, set, civ); this._flyby(st.by, st.active || st.foot, set);
+      this._wheels(st, dt, set, civ); this._flyby(st.by, st.active || st.foot, set); this.scape(st, dt);
       if (st.mach > 1.0 && this.boomArmed && st.active) { this.boomArmed = false; this.sonicBoom(); this.boomed = true; }
       if (st.mach < 0.94) this.boomArmed = true;
     }
@@ -168,7 +172,7 @@
 
     // a recording or a ready-made blast: buffer, start, loudness, speed, brightest tone let through, how much of it echoes
     _play(buf, when, gain, rate, cut, wet, dest) {
-      const c = this.ctx; if (!buf || gain < 0.004 || this.voices > 40) return false; const s = c.createBufferSource(), g = c.createGain(); s.buffer = buf; s.playbackRate.value = rate || 1; g.gain.value = gain; let n = s;
+      const c = this.ctx; if (!buf || gain < 0.004 || this.voices > 60) return false; const s = c.createBufferSource(), g = c.createGain(); s.buffer = buf; s.playbackRate.value = rate || 1; g.gain.value = gain; let n = s;
       if (cut && cut < 16000) { const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = cut; f.Q.value = 0.4; s.connect(f); n = f; }
       n.connect(g); g.connect(dest || this.ext); if (wet) { const w = c.createGain(); w.gain.value = wet; g.connect(w); w.connect(this.echo); } this.voices++; s.onended = () => { this.voices--; }; s.start(when); return true;
     }
@@ -192,15 +196,17 @@
       [0, 0.11].forEach((d, i) => { this._burst(t + d, 0.5, 900, 1.6 - i * 0.3, this.white); this._burst(t + d, 1.6, 160, 1.8); this._tone(t + d, 0.5, 70, 28, 1.2); });
       this._burst(t + 0.25, 4, 90, 0.7);
     }
-    explosion(dist, scale) { // sound arrives after dist / 343 s; far off, only the low part and the echo are left
-      if (!this.ctx) return;
-      const t = this.ctx.currentTime + dist / 343, vol = clamp(scale * 260 / (dist + 120), 0, 2.2); if (vol < 0.01) return;
-      const far = clamp(dist / 4500, 0, 1), big = clamp(Math.sqrt(scale), 0.55, 2.2), cut = 14000 * Math.pow(1 - far * 0.93, 2) + 160, q = this.booms[Math.floor(Math.random() * 3)];
-      this._play(q, t, vol * 0.95, (1.12 + Math.random() * 0.16) / Math.pow(big, 0.45), cut, 0.35 + far * 0.6);
-      if (scale < 0.6) this._play(this.rec.burst, t, vol * 0.7, 0.8 + Math.random() * 0.2, cut, 0.2);
-      else { this._play(this.rec.thunder, t + 0.12, vol * (0.5 + far * 0.9), 0.62 + Math.random() * 0.2, 300 + cut * 0.4, 0.3); if (dist < 900) this._play(this.booms[Math.floor(Math.random() * 3)], t + 0.06 + Math.random() * 0.05, vol * 0.4, 0.55, 700, 0); }
+    // p: where it was, for the side it comes from; kind: what it struck (see kindAt), which colours the blast and what is heard after it
+    explosion(dist, scale, p, kind) { // sound arrives after dist / 343 s; far off, only the low part and the echo are left
+      if (!this.ctx) return; const K = KIND[kind] || KIND.air, o = p ? this.side(this.where(p).pan * 0.8) : undefined; // on water the charge goes off below the surface, sand swallows it, rock throws it back
+      const t = this.ctx.currentTime + dist / 343, vol = clamp(scale * 260 / (dist + 120), 0, 2.2) * K[1]; if (vol < 0.01) return;
+      const far = clamp(dist / 4500, 0, 1), big = clamp(Math.sqrt(scale), 0.55, 2.2), cut = (14000 * Math.pow(1 - far * 0.93, 2) + 160) * K[0], q = this.booms[Math.floor(Math.random() * 3)];
+      this._play(q, t, vol * 0.95, (1.12 + Math.random() * 0.16) / Math.pow(big, 0.45) * K[2], cut, (0.35 + far * 0.6) * K[3], o);
+      if (scale < 0.6) this._play(this.rec.burst, t, vol * 0.7, 0.8 + Math.random() * 0.2, cut, 0.2, o);
+      else { this._play(this.rec.thunder, t + 0.12, vol * (0.5 + far * 0.9), 0.62 + Math.random() * 0.2, 300 + cut * 0.4, 0.3, o); if (dist < 900) this._play(this.booms[Math.floor(Math.random() * 3)], t + 0.06 + Math.random() * 0.05, vol * 0.4, 0.55, 700, 0, o); }
+      if (K[4] && scale > 0.12) this.aftermath(kind, t, vol / K[1], clamp(14000 * Math.pow(1 - far * 0.93, 2) + 160, 160, 14000), Math.min(scale, 3), o);
     }
-    crash(dist, scale) { this.explosion(dist, scale); if (this.ctx) { const t = this.ctx.currentTime + dist / 343, v = clamp(scale * 200 / (dist + 120), 0, 1.4); this._play(this.rec.crash, t, v, 0.62, 9000, 0.3); this._play(this.rec.crash, t + 0.35, v * 0.6, 0.45, 5000, 0.3); } } // metal tearing inside the fireball
+    crash(dist, scale, p, kind) { this.explosion(dist, scale, p, kind); if (this.ctx) { const t = this.ctx.currentTime + dist / 343, v = clamp(scale * 200 / (dist + 120), 0, 1.4); this._play(this.rec.crash, t, v, 0.62, 9000, 0.3); this._play(this.rec.crash, t + 0.35, v * 0.6, 0.45, 5000, 0.3); } } // metal tearing inside the fireball
     thunder(dist, ground) { // a crack close by; from far off only the low rumble is left, arriving 3 seconds later for every kilometre
       if (!this.ctx || dist > 16000) return; const t = this.ctx.currentTime + dist / 343, n = clamp(1 - dist / 16000, 0, 1), v = n * n * 0.9;
       if (dist < 2500 && ground) { const k = 1 - dist / 2500; this._burst(t, 0.25, 7000, 1.5 * k, this.white); this._burst(t + 0.05, 0.6, 2600, k, this.white); }
@@ -226,11 +232,13 @@
       for (let i = 0, d = 0; i < n; i++) { if (!this._play(this.rec['tyre' + (1 + (i + Math.floor(Math.random() * 2)) % 2)], t + d, k * (0.62 - i * 0.1), r * (0.94 + Math.random() * 0.14), 9000, 0.12)) this._burst(t + d, 0.3, 3200, 0.3 * k, this.white, 3, this.ext); d += 0.05 + Math.random() * 0.12; }
       this._play(this.rec.thump, t, clamp(0.35 + sink * 0.22, 0, 1.3), 0.8 - 0.25 * Math.min(1, big), 4000, 0.1); this._burst(t, 0.45, 170, 0.45 + sink * 0.18, this.brown, 0.8, this.ext); this._hiss(0.08, 0.5, 0.05);
     }
-    step(k) { if (this.ctx) { const t = this.ctx.currentTime; this._burst(t, 0.07, 420 + Math.random() * 160, 0.1 * k); } }
     clunk() { if (this.ctx) { const t = this.ctx.currentTime; this._burst(t, 0.2, 300, 0.5); } }
     lock() { if (this.ctx) { const t = this.ctx.currentTime; this._burst(t, 0.16, 420, 0.6); this._burst(t + 0.07, 0.12, 900, 0.3, this.white, 2); this._tone(t, 0.12, 110, 55, 0.35); } }
     pop() { if (this.ctx) { const t = this.ctx.currentTime; this._hit(0, 0.12, 700, 0.5); this._burst(t, 0.12, 2500, 0.22, this.white); this._hiss(0.04, 0.9, 0.07); } }
-    whoosh() { if (this.ctx) { const t = this.ctx.currentTime; this._burst(t, 2.2, 2600, 0.5, this.turb, 0.5, this.ext); this._burst(t, 1.7, 5000, 0.55, this.crackle, 0.4, this.ext); } } // a rocket motor lighting
+    whoosh(p) { // a rocket motor lighting, on the aircraft or at p
+      if (!this.ctx) return; const w = p ? this.where(p) : null, k = w ? clamp(260 / (w.d + 160), 0, 1.3) : 1, t = this.ctx.currentTime + (w ? w.d / 343 : 0), o = w ? this.side(w.pan) : this.ext, hi = w ? clamp(1 - w.d / 4500, 0.08, 1) : 1; if (k < 0.02) return;
+      this._burst(t, 2.2, 2600 * hi, 0.5 * k, this.turb, 0.5, o); this._burst(t, 1.7, 5000 * hi, 0.55 * k, this.crackle, 0.4, o);
+    }
     // periodic warnings: kind 'missile' | 'stall' | 'lock'
     warn(kind, dt, urgency) {
       this.beepT -= dt; if (this.beepT > 0) return;
