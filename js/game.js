@@ -304,7 +304,7 @@
     if (code === 'Enter') { if (!G.Jobs.accept()) G.Walk.leave(); return; }
     if (g.spec.rocket && G.Space.key(code)) return;
     if (code === 'KeyG' && g.spec.heli) msg(g.spec.heli.fold ? 'The wheels fold away and come down by themselves' : 'The landing gear is fixed'); else if (code === 'KeyG') { if (f.onGround) msg('Gear stays down on the ground'); else if (!g.spec.rocket) { f.gearTarget = f.gearTarget ? 0 : 1; G.audio.clunk(); msg('Gear ' + (f.gearTarget ? 'coming down' : 'retracting') + (f.gearTarget && f.ias * G.KTS > f.vle ? ' — above the ' + G.units.limit(f.vle) + ' gear limit' : ''), f.gearTarget && f.ias * G.KTS > f.vle ? 'bad' : ''); } }
-    if (code === 'KeyF' && !g.spec.rocket && !g.spec.heli) { // three flap settings: up -> take-off -> landing
+    if (code === 'KeyF' && !g.spec.rocket && !g.spec.heli) { G.audio.click(); // three flap settings: up -> take-off -> landing
       f.flapsTarget = f.flapsTarget >= 1 ? 0 : f.flapsTarget + 0.5;
       if (f.flapsTarget > 0 && f.ias * G.KTS > f.vfe * 1.12) { f.flapsTarget = 0; msg('Too fast for flaps — slow below ' + G.units.limit(f.vfe), 'bad'); }
       else msg('Flaps ' + (f.flapsTarget >= 1 ? 'full — landing' : f.flapsTarget > 0 ? 'half — take-off' : 'up'));
@@ -312,8 +312,8 @@
     if (g.view !== 1 && code === 'KeyJ') { msg('The full flight data is in the cockpit view. Press V'); return; }
     if (code === 'KeyJ') { g.fullHud = save.fullHud = !save.fullHud; persist(); msg(g.fullHud ? 'Cockpit overlay on' : 'Cockpit overlay off: read the panel and the head-up display'); }
     if (code === 'KeyV') { g.view = 1 - g.view; g.camYaw = 0; g.camPitch = 0; }
-    if (code === 'KeyX' && g.ammo.length) { g.weaponIdx = (g.weaponIdx + 1) % g.ammo.length; msg('Selected ' + g.currentWeapon().def.name); G.audio.beep(900, 0.05, 0.1); }
-    { const t = G.Lights.press(code, save.lights, g.model, f.gear); if (t) { msg(t); persist(); } }
+    if (code === 'KeyX' && g.ammo.length) { g.weaponIdx = (g.weaponIdx + 1) % g.ammo.length; msg('Selected ' + g.currentWeapon().def.name); G.audio.click(); }
+    { const t = G.Lights.press(code, save.lights, g.model, f.gear); if (t) { msg(t); G.audio.click(); persist(); } }
     if (code === 'KeyR') restart();
     if (code === 'KeyN') g.mapRange = g.mapRange === 6000 ? 12000 : g.mapRange === 12000 ? 30000 : g.mapRange === 30000 ? 60000 : g.mapRange === 60000 ? 300000 : 6000;
     if (code === 'Home') { g.camYaw = 0; g.camPitch = 0; }
@@ -484,11 +484,11 @@
       G.fx.megaBlast(p, R, camera.position); G.audio.megaBlast(d, R / 1500);
       res = g.world.wipe(p, R, b.def.power); if (pd < R * 2.6) g.shocks.push({ t: pd / 450, dmg: pd < R * 1.3 ? 200 : 70 });
     } else if (b.def.pen) { // deep under the ground: earth thrown up, and whatever stands above loses its footing
-      G.fx.explosion(p, R, camera.position, { dig: true }); if (g.world.surfaceAt(p.x, p.z) !== 'water') for (let i = 0; i < 3; i++) G.fx.dirt(p, _c.set(0, 0, 0), 16 + i * 9); G.audio.explosion(d, R / 40); G.fx.shake = Math.max(G.fx.shake, clamp(900 / (d + 300), 0, 1.5));
+      G.fx.explosion(p, R, camera.position, { dig: true }); if (g.world.surfaceAt(p.x, p.z) !== 'water') for (let i = 0; i < 3; i++) G.fx.dirt(p, _c.set(0, 0, 0), 16 + i * 9); G.audio.explosion(d, R / 40, p, G.audio.kindAt(p, R)); G.fx.shake = Math.max(G.fx.shake, clamp(900 / (d + 300), 0, 1.5));
       res = g.world.blast(p, R, b.def.power);
       if (pd < R * 0.7 && g.state === 'fly') hurt(90 * (1 - pd / (R * 0.7)), 'Caught in your own blast');
     } else {
-      const wl = g.world.wallAt(p); G.fx.explosion(p, R, camera.position, { n: wl, dig: true, hull: !!g.navy.touch(p, 3) }); G.audio.explosion(d, R / 50); if (wl || g.world.collide(p, R * 0.4)) G.audio.glass(d, R / 50);
+      const wl = g.world.wallAt(p), on = wl || g.navy.touch(p, 3) || g.world.collide(p, 1) ? 'air' : G.audio.kindAt(p, R); G.fx.explosion(p, R, camera.position, { n: wl, dig: true, hull: !!g.navy.touch(p, 3) }); G.audio.explosion(d, R / 50, p, on); if (wl || g.world.collide(p, R * 0.4)) G.audio.glass(d, R / 50);
       res = g.world.blast(p, R, b.def.power);
       if (pd < R * 0.7 && g.state === 'fly') hurt(90 * (1 - pd / (R * 0.7)), 'Caught in your own blast');
       if (pd < R * 4 && g.state === 'fly' && !g.flight.onGround) { // pressure wave shoves the aircraft
@@ -499,6 +499,7 @@
     if (res.penalty) earn(-res.penalty, 'You hit your own base');
     if (res.shield) msg('The ' + res.shield + ' cannot be destroyed', 'big');
     if (res.money) {
+      if (G.CITIES.some((c) => Math.hypot(p.x - c.x, p.z - c.z) < (c.r || 1200) + 200)) G.audio.raid(p);
       const mult = b.def.nuke ? b.def.pay || 0.04 : Math.min(2.5, 1 + 0.06 * Math.max(0, res.destroyed - 1));
       const txt = res.destroyed ? res.destroyed + (res.destroyed === 1 ? ' building' : ' buildings') + ' destroyed' + (mult > 1.01 ? '  ×' + mult.toFixed(2) + ' combo' : '') : res.damaged + ' damaged';
       earn(Math.round(res.money * mult * (b.ally ? 0.3 : 1) / 100) * 100, txt + (b.ally ? ' by your wingman' : ''));
@@ -531,7 +532,7 @@
       if (D.burst) { const h = b.pos.y - Math.max(gh, G.SEA) - D.burst; if (h > 0) b.armed = true; else if (b.armed) { scene.remove(b.mesh); g.bombs.splice(i, 1); detonate(b, b.pos); continue; } }
       if (D.pen) { // straight through roofs and floors, into the ground
         if (!b.in && g.world.collide(b.pos, 0.5)) { b.in = true; G.fx.explosion(b.pos, 14, camera.position, {}); }
-        if (b.pos.y <= gh) { b.pos.y = gh; b.fuse = 0.45; scene.remove(b.mesh); if (gh > G.SEA + 0.1) G.fx.dirt(b.pos, _c.set(0, 0, 0), 5); else G.fx.splash(b.pos, 3); G.audio.explosion(camera.position.distanceTo(b.pos), 0.3); }
+        if (b.pos.y <= gh) { b.pos.y = gh; b.fuse = 0.45; scene.remove(b.mesh); if (gh > G.SEA + 0.1) G.fx.dirt(b.pos, _c.set(0, 0, 0), 5); else G.fx.splash(b.pos, 3); G.audio.explosion(camera.position.distanceTo(b.pos), 0.3, b.pos, G.audio.kindAt(b.pos)); }
         continue;
       }
       if (b.pos.y <= gh || (b.t > 0.5 && (g.world.collide(b.pos, 1.5) || g.navy.touch(b.pos, 1.5)))) {
@@ -546,7 +547,7 @@
     g.impactT = G.Release.predict(f, w.def, G.Release.station(_st, g.model, g.spec, w, g.weaponIdx === 0), bombWind(), g.world, g.impact); // the same flight the bomb will make
   }
   function hurt(dmg, reason) {
-    const f = g.flight; f.health -= g.mode === 'story' ? dmg * 0.6 : dmg; G.fx.shake = Math.max(G.fx.shake, 1);
+    const f = g.flight; G.audio.struck(dmg); f.health -= g.mode === 'story' ? dmg * 0.6 : dmg; G.fx.shake = Math.max(G.fx.shake, 1);
     if (f.health <= 0) f.crash(reason); else msg('Aircraft damaged — hull ' + Math.round(f.health) + '%', 'bad');
   }
 
@@ -561,7 +562,7 @@
     const mesh = G.buildMissile(); scene.add(mesh);
     const at = g.world.airdef.muzzle(site), pos = new V3(at.x, at.y, at.z), dir = _a.copy(g.flight.pos).sub(pos).normalize(); dir.y = Math.max(dir.y, 0.5); dir.normalize();
     g.missiles.push({ mesh, pos, dir: dir.clone(), speed: 80, t: 0, dist: 1e9, minDist: 1e9, away: 0, decoy: null, pop: 0, y0: at.y });
-    msg('Missile launch detected', 'bad'); G.audio.whoosh();
+    msg('Missile launch detected', 'bad'); G.audio.whoosh(at);
     for (let i = 0; i < 14; i++) { const a = Math.random() * 6.283; G.fx.boil(at.x, at.gy + 1, at.z, Math.cos(a) * 16, 2 + Math.random() * 6, Math.sin(a) * 16, 4 + Math.random() * 4, 3, 22, 0.9, 4, 0.75, 0.7, 1.2, -0.3); }
   }
   function updateThreats(dt) {
@@ -569,7 +570,7 @@
     g.locked = false; g.samGrace -= dt; g.flakT -= dt;
     for (let i = g.flakBursts.length - 1; i >= 0; i--) {
       const fb = g.flakBursts[i]; fb.t -= dt; if (fb.t > 0) continue;
-      g.flakBursts.splice(i, 1); G.fx.flak(fb.p); const dd = fb.p.distanceTo(f.pos); G.audio.explosion(camera.position.distanceTo(fb.p), 0.3);
+      g.flakBursts.splice(i, 1); G.fx.flak(fb.p); const dd = fb.p.distanceTo(f.pos); G.audio.flak(fb.p, dd);
       if (dd < 120) G.fx.shake = Math.max(G.fx.shake, 0.5 * (1 - dd / 120));
       if (dd < 42 && g.state === 'fly') hurt(6 + Math.random() * 9, 'Shot down by anti-aircraft fire');
     }
@@ -619,7 +620,7 @@
       else if ((m.away > 0.8 && pd > 140) || m.t > 24 || (m.t > 5 && m.speed < 230) || m.pos.y < w.groundHeight(m.pos.x, m.pos.z) || (m.decoy && m.decoy.t > 4.4)) end = m.decoy ? 'decoyed' : 'evaded';
       if (end) {
         scene.remove(m.mesh); g.missiles.splice(i, 1);
-        G.fx.explosion(m.pos, 18, camera.position, { air: m.pos.y > w.groundHeight(m.pos.x, m.pos.z) + 15 }); G.audio.explosion(camera.position.distanceTo(m.pos), 0.5);
+        G.fx.explosion(m.pos, 18, camera.position, { air: m.pos.y > w.groundHeight(m.pos.x, m.pos.z) + 15 }); G.audio.explosion(camera.position.distanceTo(m.pos), 0.5, m.pos, G.audio.kindAt(m.pos));
         if (end === 'hit') hurt(60, 'Shot down by a surface-to-air missile');
         else if (g.state === 'fly') earn(end === 'evaded' ? 20000 : 8000, end === 'evaded' ? 'Missile out-maneuvered' : 'Missile decoyed by flares');
       } else if (g.state === 'fly') G.audio.warn('missile', dt, 1 - clamp(pd / 4000, 0, 1));
@@ -729,6 +730,7 @@
         if (st !== L.s) { L.s = st; for (let i = 0; i < L.rest.length; i++) L.rest[i].layers.set(st ? 0 : 3); for (let i = 0; i < L.nav.length; i++) L.nav[i].layers.set(st === 2 ? 0 : 3); } }
     });
     // the nearest of them can be heard: how loud, from which side, and how fast it is closing
+    G.Air.foes.forEach((v) => { const d = v.alive ? v.pos.distanceTo(camera.position) : 1e9; if (d < bd) { bd = d; by = v.heard || (v.heard = { model: v.m, spec: v.spec }); } }); // and so can an enemy aircraft
     if (by) { const q = g.flyby && g.flyby.t === by ? g.flyby : { t: by, d: bd, v: 0 }, sn = by.spec.sound; if (dt > 0) q.v += (clamp((q.d - bd) / dt, -300, 220) - q.v) * Math.min(1, dt * 6); q.d = bd; _a.copy(by.model.position).sub(camera.position).normalize(); q.pan = _a.dot(_right.set(1, 0, 0).applyQuaternion(camera.quaternion)); q.f = sn.whine[0] * 0.4 + sn.whine[1] * 0.45; q.k = 1 + sn.roar[1]; g.flyby = q; } else g.flyby = null;
   }
 
@@ -1093,7 +1095,7 @@
     if (g.bldHit) g.bldHit = false; // the strike on the building has already made its own fireball and fires
     else {
       const gh = f.body === 'moon' ? -1e9 : g.world.groundHeight(f.pos.x, f.pos.z), air = f.pos.y > gh + 14, wet = g.world.surfaceAt(f.pos.x, f.pos.z) === 'water', p = f.pos.clone(); if (!air) p.y = Math.max(p.y, gh + 1);
-      G.fx.aircraftBlast(p, f.vel, g.spec.span, air ? 'air' : wet ? 'water' : 'ground', camera.position); G.audio.crash(camera.position.distanceTo(f.pos), 1.6);
+      G.fx.aircraftBlast(p, f.vel, g.spec.span, air ? 'air' : wet ? 'water' : 'ground', camera.position); G.audio.crash(camera.position.distanceTo(f.pos), 1.6, p, air ? 'air' : G.audio.kindAt(p));
       g.model.position.y = Math.max(g.model.position.y, gh + 2); g.deadPart = G.fx.wreck.spawn(g.model, g.spec.span, g.spec.length, { x: f.vel.x, y: air ? f.vel.y : Math.abs(f.vel.y) * 0.12, z: f.vel.z }, air ? 0.8 : 0.42, air ? 24 : 13, air ? 3 : 9);
     }
     if (document.pointerLockElement) document.exitPointerLock();
@@ -1131,11 +1133,11 @@
       if (f.onGround && !f.crashed && !g.spec.heli && w.onDeck(f.pos.x, f.pos.z)) {
         _fwd.set(0, 0, -1).applyQuaternion(f.q); _fwd.y = 0; _fwd.normalize();
         if (g.cat && f.throttle > 0.85) { // steam catapult
-          if (!g.catFired) { g.catFired = true; msg('Catapult launch', 'big'); G.audio.whoosh(); }
+          if (!g.catFired) { g.catFired = true; msg('Catapult launch', 'big'); G.audio.catapult(); }
           f.vel.addScaledVector(_fwd, 31 * dt);
           if (Math.random() < 0.6) G.fx.trail(f.pos.x, f.pos.y - g.spec.gearH + 0.3, f.pos.z, 2.5, 0.5, 1.6);
         } else if (g.landing && f.V > 1.5 && f.throttle < 0.9) { // arrestor wire
-          if (!g.hooked) { g.hooked = true; msg('Wire caught', 'big'); G.audio.clunk(); G.fx.shake = Math.max(G.fx.shake, 0.5); }
+          if (!g.hooked) { g.hooked = true; msg('Wire caught', 'big'); G.audio.wire(); G.fx.shake = Math.max(G.fx.shake, 0.5); }
           f.vel.multiplyScalar(Math.max(0, 1 - 32 * dt / Math.max(f.V, 1)));
         }
       } else if (!f.onGround) { if (g.catFired) g.cat = false; g.catFired = false; g.hooked = false; }

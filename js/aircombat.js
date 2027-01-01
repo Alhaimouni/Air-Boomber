@@ -40,7 +40,7 @@
       for (let i = shots.length - 1; i >= 0; i--) if (Air.home(shots[i], dt)) { g.scene.remove(shots[i].m); shots.splice(i, 1); }
       for (let i = falling.length - 1; i >= 0; i--) { // what is left of them comes down in a burning spiral
         const v = falling[i]; v.t += dt; v.vy -= 7 * dt; v.h += v.spin * dt; v.sp *= Math.exp(-0.12 * dt); v.pos.x -= Math.sin(v.h) * v.sp * dt; v.pos.z -= Math.cos(v.h) * v.sp * dt; v.pos.y += v.vy * dt; v.bank += v.roll * dt; _e.set(Math.atan2(v.vy, v.sp), v.h, v.bank, 'YXZ'); v.m.position.copy(v.pos); v.m.quaternion.setFromEuler(_e); G.fx.darkTrail(v.pos.x, v.pos.y, v.pos.z, 3); if (Math.random() < 0.6) G.fx.flame(v.pos.x, v.pos.y, v.pos.z, 4);
-        if (v.pos.y < gy(v.pos.x, v.pos.z) + 3 || v.t > 30) { v.pos.y = gy(v.pos.x, v.pos.z) + 2; const wet = g.world.surfaceAt(v.pos.x, v.pos.z) === 'water'; G.fx.explosion(v.pos, 46, g.camera.position, { hull: true }); G.audio.explosion(g.camera.position.distanceTo(v.pos), 1); if (!wet) G.fx.addEmitter({ x: v.pos.x, y: v.pos.y, z: v.pos.z, size: 8, life: 90, fire: 60 }); g.scene.remove(v.m); falling.splice(i, 1); }
+        if (v.pos.y < gy(v.pos.x, v.pos.z) + 3 || v.t > 30) { v.pos.y = gy(v.pos.x, v.pos.z) + 2; const wet = g.world.surfaceAt(v.pos.x, v.pos.z) === 'water'; G.fx.explosion(v.pos, 46, g.camera.position, { hull: true }); G.audio.explosion(g.camera.position.distanceTo(v.pos), 1, v.pos, G.audio.kindAt(v.pos)); if (!wet) G.fx.addEmitter({ x: v.pos.x, y: v.pos.y, z: v.pos.z, size: 8, life: 90, fire: 60 }); g.scene.remove(v.m); falling.splice(i, 1); }
       }
     },
 
@@ -62,7 +62,7 @@
       if (v.aim > 3.2 - 1.2 * v.skill && v.next < 0 && g.missiles.length < (v.boss ? 2 : 1) && g.samGrace < 0) { v.aim = 0; v.next = 22 - 8 * v.skill + Math.random() * 8; Air.shoot(v); }
       if (d < 20) { Air.kill(v); f.crash('Collision with an enemy aircraft'); }
     },
-    shoot(v) { const m = G.buildMissile(); m.scale.setScalar(0.5); g.scene.add(m); _a.copy(g.flight.pos).sub(v.pos).normalize(); g.missiles.push({ mesh: m, pos: v.pos.clone().addScaledVector(_a, 12), dir: _a.clone(), speed: 330, t: 1.2, dist: 1e9, minDist: 1e9, away: 0, decoy: null, pop: 1, y0: 0 }); api.msg('Missile from ' + v.name.toLowerCase().replace(/^./, (c) => c.toUpperCase()), 'bad'); G.audio.whoosh(); },
+    shoot(v) { const m = G.buildMissile(); m.scale.setScalar(0.5); g.scene.add(m); _a.copy(g.flight.pos).sub(v.pos).normalize(); g.missiles.push({ mesh: m, pos: v.pos.clone().addScaledVector(_a, 12), dir: _a.clone(), speed: 330, t: 1.2, dist: 1e9, minDist: 1e9, away: 0, decoy: null, pop: 1, y0: 0 }); api.msg('Missile from ' + v.name.toLowerCase().replace(/^./, (c) => c.toUpperCase()), 'bad'); G.audio.whoosh(v.pos); },
 
     // one of the player's missiles on its way. true: it is over
     home(s, dt) {
@@ -72,7 +72,7 @@
       s.pos.addScaledVector(s.dir, s.sp * dt); s.m.position.copy(s.pos); _b.copy(s.pos).add(s.dir); s.m.lookAt(_b); s.m.rotateY(Math.PI); if (s.t < 4) { _c.copy(s.dir).multiplyScalar(-3).add(s.pos); G.fx.trail(_c.x, _c.y, _c.z, 1.6, 0.5, 3.4); G.fx.flame(_c.x, _c.y, _c.z, 1.8); }
       if (s.lost > 1.6 || s.t > 13 || s.pos.y < gy(s.pos.x, s.pos.z)) { G.fx.explosion(s.pos, 14, g.camera.position, { air: true }); if (v.alive && story.cur) api.msg(s.fooled ? 'Flares. Your missile missed' : 'Missed', ''); return true; } return false;
     },
-    hit(v, p) { v.hp--; G.fx.explosion(p, 24, g.camera.position, { air: true }); G.audio.explosion(g.camera.position.distanceTo(p), 0.7); if (v.onHit) v.onHit(v); if (v.hp <= 0) Air.kill(v); else { v.mode = 'break'; v.modeT = 4; v.side = -(v.side || 1); v.flares = Math.max(v.flares, 1); api.msg('Hit', 'big'); } },
+    hit(v, p) { v.hp--; G.fx.explosion(p, 24, g.camera.position, { air: true }); G.audio.explosion(g.camera.position.distanceTo(p), 0.7, p); if (v.onHit) v.onHit(v); if (v.hp <= 0) Air.kill(v); else { v.mode = 'break'; v.modeT = 4; v.side = -(v.side || 1); v.flares = Math.max(v.flares, 1); api.msg('Hit', 'big'); } },
     kill(v) { if (!v.alive) return; v.alive = false; const i = foes.indexOf(v); if (i >= 0) foes.splice(i, 1); if (want === v) { want = null; lockT = 0; } Object.assign(v, { t: 0, vy: v.vy || 0, spin: (Math.random() - 0.5) * 0.9, roll: (Math.random() < 0.5 ? -1 : 1) * (1.6 + Math.random() * 2) }); if (v.keep) { v.onKill(v); return; } falling.push(v); api.msg(v.name === 'DRONE' ? 'Drone destroyed' : 'Enemy aircraft down', 'big'); api.earn(60000, 'Air victory'); },
 
     // the box round the enemy, the ring that closes while the missile looks, and the way to the nearest one. In both views: nobody can fight what they cannot find
