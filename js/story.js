@@ -140,7 +140,7 @@
       if (!last) { const q = CH[n + 1].id; if (sv.open.indexOf(q) < 0) sv.open.push(q); sv.sel = q; } persist();
       const pay = Math.round(c.reward * (first ? 1 : 0.25) * (0.7 + 0.15 * stars)); let prize = ''; if (first && c.prize && !api.owned(c.prize)) { api.own(c.prize); prize = ' Strake\'s aircraft, the ' + G.aircraftById(c.prize).name + ', is now in your hangar.'; }
       this.film(typeof c.outro === 'function' ? c.outro(S.road2 || sv.end) : c.outro, () => {
-        api.earn(pay, 'Chapter ' + (n + 1) + ' complete'); const m = Math.floor(S.t0 / 60), txt = c.bonus.map((b, i) => (ok[i] ? '✓ ' : '✗ ') + b[2]).join('.  ') + '.  Time ' + m + ':' + String(Math.floor(S.t0 % 60)).padStart(2, '0') + '. Reward ' + G.money(pay) + '.' + prize;
+        api.earn(pay, 'Chapter ' + (n + 1) + ' complete'); const m = Math.floor(S.t0 / 60), txt = c.bonus.map((b, i) => (ok[i] ? '✓ ' : '✗ ') + b[2]).join('\n') + '\nTime ' + m + ':' + String(Math.floor(S.t0 % 60)).padStart(2, '0') + '. Reward ' + G.money(pay) + '.' + prize;
         this.clear(); music.play('hero'); api.endRound(last ? 'The Lantern War is over' : 'Chapter ' + (n + 1) + ' complete', txt, last ? 'Fly it again' : 'Next chapter: ' + CH[n + 1].name); $('summary').classList.add('win');
         $('sumStars').innerHTML = [0, 1, 2].map((i) => `<i class="${i < stars ? '' : 'no'}" style="animation-delay:${0.3 + i * 0.35}s">★</i>`).join(''); $('sumStars').classList.remove('hidden');
         for (let i = 0; i < stars; i++) setTimeout(() => G.audio.beep(880 + i * 220, 0.25, 0.1, 'triangle'), 400 + i * 350);
@@ -149,7 +149,7 @@
     // the aircraft was lost: called when the wreck summary is prepared
     failed() { radio.clear(); music.play('sad'); g.landNav = null; if (S && TY[S.s && S.s.type] && TY[S.s.type].stop) TY[S.s.type].stop(S, S.s); $('summary').classList.remove('win'); },
     // the mission was lost, though the aircraft was not
-    lose(why) { if (!S || S.over) return; S.over = true; this.failed(); G.audio.silence(); g.missiles.forEach((m) => g.scene.remove(m.mesh)); g.missiles.length = 0; const n = S.n; api.endRound('Mission failed', why + '.', 'Try again from the checkpoint'); return n; },
+    lose(why) { if (!S || S.over) return; S.over = true; this.failed(); G.audio.silence(); g.missiles.forEach((m) => g.scene.remove(m.mesh)); g.missiles.length = 0; const n = S.n; api.endRound('Mission failed', why + '.', sv.cp && sv.cp.ch === S.c.id ? 'Try again from the checkpoint' : 'Try again'); return n; },
     clearProps() { if (S) { S.props.forEach(drop); S.props = []; } },
     // take everything of the story out of the world
     clear() {
