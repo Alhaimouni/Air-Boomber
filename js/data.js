@@ -49,21 +49,22 @@ window.G = {};
   };
 
   // Bombs. chute: speed at which it sinks under its parachute (m/s), canopy: [parachutes, radius of each], burst: height above the ground at which it goes off,
+  // m: mass in kg, cd: how hard the air brakes it, nose first, kit: has a guidance kit, whose fins stop it swinging,
   // pen: passes through what it hits and goes off under the ground, pay: share of the usual reward, so that one bomb on a city does not buy the whole hangar.
   // The radii of the nuclear bombs grow more slowly than those of the real ones, or nobody could fly clear of them on this map
   G.WEAPONS = {
-    mk82:   { name: 'Mk-82 500 lb',        short: 'MK82',  radius: 55,  power: 1.0, len: 2.2, r: 0.14, color: 0x4a5240 },
-    mk84:   { name: 'Mk-84 2000 lb',       short: 'MK84',  radius: 105, power: 2.6, len: 3.3, r: 0.23, color: 0x4a5240 },
-    gbu31:  { name: 'GBU-31 JDAM 2000 lb', short: 'JDAM',  radius: 110, power: 2.8, len: 3.9, r: 0.23, color: 0x6b6f66 },
-    gbu12:  { name: 'GBU-12 Paveway 500 lb', short: 'GBU12', radius: 60, power: 1.2, len: 3.3, r: 0.14, color: 0x4a5240 },
-    fab500: { name: 'FAB-500 M-62',        short: 'FAB500', radius: 75, power: 1.6, len: 2.5, r: 0.2,  color: 0x7a7f84 },
-    kab1500:{ name: 'KAB-1500 guided',     short: 'KAB1500', radius: 135, power: 3.6, len: 4.6, r: 0.29, color: 0x8a8f94 },
-    ls6:    { name: 'LS-6 500 kg guided',  short: 'LS-6',  radius: 80,  power: 1.8, len: 3.0, r: 0.19, color: 0x8a8f94 },
-    b61:    { name: 'B61-12 thermonuclear', short: 'B61 NUKE', radius: 1500, power: 400, len: 3.6, r: 0.17, color: 0xb9bcc0, nuke: true },
-    b83:    { name: 'B83 thermonuclear 1.2 Mt', short: 'B83 NUKE', radius: 2400, power: 600, len: 3.7, r: 0.23, color: 0xc9ccce, nuke: true, chute: 80, canopy: [1, 5], pay: 0.03, shape: 'slim' },
-    b53:    { name: 'B53 thermonuclear 9 Mt', short: 'B53 NUKE', radius: 3800, power: 900, len: 3.8, r: 0.635, color: 0x8d9296, nuke: true, chute: 72, canopy: [3, 6], pay: 0.02, shape: 'drum' },
-    tsar:   { name: 'Tsar Bomba 50 Mt', short: 'TSAR BOMBA', radius: 6000, power: 1500, len: 8, r: 1.05, color: 0xaeb3b0, nuke: true, chute: 85, canopy: [1, 20], burst: 1500, pay: 0.012, shape: 'tsar' },
-    gbu57:  { name: 'GBU-57 MOP 30,000 lb bunker buster', short: 'MOP', radius: 190, power: 14, len: 6.2, r: 0.4, color: 0x9a9fa3, pen: true, shape: 'mop' }
+    mk82:   { name: 'Mk-82 500 lb',        short: 'MK82',  radius: 55,  power: 1.0, m: 227, cd: 0.13, len: 2.2, r: 0.14, color: 0x4a5240 },
+    mk84:   { name: 'Mk-84 2000 lb',       short: 'MK84',  radius: 105, power: 2.6, m: 925, cd: 0.13, len: 3.3, r: 0.23, color: 0x4a5240 },
+    gbu31:  { name: 'GBU-31 JDAM 2000 lb', short: 'JDAM',  radius: 110, power: 2.8, m: 960, cd: 0.18, kit: true, len: 3.9, r: 0.23, color: 0x6b6f66 },
+    gbu12:  { name: 'GBU-12 Paveway 500 lb', short: 'GBU12', radius: 60, power: 1.2, m: 277, cd: 0.25, kit: true, len: 3.3, r: 0.14, color: 0x4a5240 },
+    fab500: { name: 'FAB-500 M-62',        short: 'FAB500', radius: 75, power: 1.6, m: 500, cd: 0.16, len: 2.5, r: 0.2,  color: 0x7a7f84 },
+    kab1500:{ name: 'KAB-1500 guided',     short: 'KAB1500', radius: 135, power: 3.6, m: 1525, cd: 0.2, kit: true, len: 4.6, r: 0.29, color: 0x8a8f94 },
+    ls6:    { name: 'LS-6 500 kg guided',  short: 'LS-6',  radius: 80,  power: 1.8, m: 550, cd: 0.18, kit: true, len: 3.0, r: 0.19, color: 0x8a8f94 },
+    b61:    { name: 'B61-12 thermonuclear', short: 'B61 NUKE', radius: 1500, power: 400, m: 324, cd: 0.14, kit: true, len: 3.6, r: 0.17, color: 0xb9bcc0, nuke: true },
+    b83:    { name: 'B83 thermonuclear 1.2 Mt', short: 'B83 NUKE', radius: 2400, power: 600, m: 1100, cd: 0.14, len: 3.7, r: 0.23, color: 0xc9ccce, nuke: true, chute: 80, canopy: [1, 5], pay: 0.03, shape: 'slim' },
+    b53:    { name: 'B53 thermonuclear 9 Mt', short: 'B53 NUKE', radius: 3800, power: 900, m: 4010, cd: 0.3, len: 3.8, r: 0.635, color: 0x8d9296, nuke: true, chute: 72, canopy: [3, 6], pay: 0.02, shape: 'drum' },
+    tsar:   { name: 'Tsar Bomba 50 Mt', short: 'TSAR BOMBA', radius: 6000, power: 1500, m: 27000, cd: 0.25, len: 8, r: 1.05, color: 0xaeb3b0, nuke: true, chute: 85, canopy: [1, 20], burst: 1500, pay: 0.012, shape: 'tsar' },
+    gbu57:  { name: 'GBU-57 MOP 30,000 lb bunker buster', short: 'MOP', radius: 190, power: 14, m: 13600, cd: 0.14, kit: true, len: 6.2, r: 0.4, color: 0x9a9fa3, pen: true, shape: 'mop' }
   };
 
   // sound: whine [idleHz, fullHz, gain, type], roar [bandHz, gain], rumble [lowpassHz, gain], ab gain

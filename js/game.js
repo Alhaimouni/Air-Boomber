@@ -236,7 +236,7 @@
     const s = g.spec = G.X15.spec(G.Maks.spec(g.forceSpec || G.AIRCRAFT[hIdx], !g.forceSpec && g.mode === 'free' && maksOn())); wing.toggle(false);
     G.audio.init(); G.audio.setAircraft(s);
     if (g.model) scene.remove(g.model);
-    g.model = G.buildAircraft(s, { paint: g.boarding || paintOf(s.id) }); scene.add(g.model); warmModel();
+    g.model = G.buildAircraft(s, { paint: g.boarding || paintOf(s.id) }); scene.add(g.model); warmModel(); if (s.weapons.length) G.Release.hull(g.model, s);
     g.flight = s.rocket ? new G.RocketFlight(s) : s.drop ? new G.X15.Flight(s) : new G.Flight(s); if (s.drop) air = false;
     if (s.rocket) { air = false; G.Moon.init(scene, moon, g.world); }
     if (!s.rocket) G.Space.stop();
@@ -460,14 +460,16 @@
   // ---------- weapons
   function dropBomb() {
     const w = g.currentWeapon(), f = g.flight; if (!w || w.count <= 0 || f.onGround) return;
-    w.count--; g.dropT = w.def.nuke ? 1.2 : 0.16;
-    const mesh = G.buildBomb(w.def); scene.add(mesh);
-    const side = w.def.r > 0.5 ? 0 : (w.count % 2 ? 1 : -1) * Math.min(g.spec.span * 0.12, 2.5); // the widest ones hang under the middle
-    const pos = new V3(side, -1.4 - (w.def.r > 0.5 ? w.def.r : 0), 0).applyQuaternion(f.q).add(f.pos);
-    const vel = f.vel.clone().addScaledVector(_up.set(0, 1, 0).applyQuaternion(f.q), -4);
-    g.bombs.push({ mesh, pos, vel, def: w.def, t: 0 }); G.audio.release(); G.Story.onEvent({ type: 'bomb' });
+    const D = w.def, wd = bombWind(), at = G.Release.station(new V3(), g.model, g.spec, w, g.weaponIdx === 0); if (D.chute) predictImpact(); // before the rack is one lighter: where this one goes
+    w.count--; g.dropT = D.nuke ? 1.2 : 0.16;
+    const mesh = G.buildBomb(D); scene.add(mesh);
+    const b = G.Release.begin({ mesh, pos: new V3(), vel: new V3(), q: new T.Quaternion(), w: new V3(), fresh: true }, f, D, at, wd); mesh.position.copy(b.pos); mesh.quaternion.copy(b.q); g.bombs.push(b);
+    // what the rack gives the bomb it gives the aircraft too: a kick, and a jerk in roll from a bomb under one wing
+    const kick = D.m * G.Release.push(D) / g.spec.mass; f.vel.addScaledVector(_up.set(0, 1, 0).applyQuaternion(f.q), kick); f.w.z += clamp(at.x * kick / Math.pow(g.spec.span * 0.12, 2) * 0.5, -0.25, 0.25); G.fx.shake = Math.max(G.fx.shake, Math.min(0.35, kick * 0.8));
+    for (let i = 0; i < 3; i++) G.fx.smoke.spawn(b.pos.x, b.pos.y, b.pos.z, f.vel.x * 0.97 + (Math.random() - 0.5) * 3, f.vel.y * 0.97 + (Math.random() - 0.5) * 3, f.vel.z * 0.97 + (Math.random() - 0.5) * 3, 0.35, 0.25, 1.3, 0.62, 0.62, 0.64, 0.3, 1.5, 0); // the cartridge that drives the rack
+    G.audio.release(); G.Story.onEvent({ type: 'bomb' });
     if (w.def.chute) { // how long there is to get away, and whether that is enough at this speed
-      w.count++; predictImpact(); w.count--; const t = g.impactT || 0, R = w.def.radius, near = _a.copy(f.pos).addScaledVector(f.vel, t).distanceTo(g.impact) < R * 1.45;
+      const t = g.impactT || 0, R = w.def.radius, near = _a.copy(f.pos).addScaledVector(f.vel, t).distanceTo(g.impact) < R * 1.45;
       msg(w.def.name + (near ? ' released too low! Full power, get away' : ' released — turn away at full power'), 'bad'); msg('Detonation in about ' + Math.round(t) + ' seconds', '');
     } else if (w.def.nuke) msg('Special weapon released — turn away and climb', 'bad');
   }
@@ -500,17 +502,25 @@
       res.names.slice(0, 3).forEach((n) => msg(n + ' destroyed', 'big'));
     } else if (!storyHit && !res.penalty && !res.shield && !(g.subs || []).some((s) => !s.alive && s.m.position.distanceTo(p) < Math.max(80, R))) msg('No effect on target', '');
   }
-  // air drag of a bomb t seconds after its release, per second. The parachute opens between the first and the third second and then holds it at def.chute m/s
-  const opened = (t) => G.smoothstep(1, 3.2, t), dragOf = (D, t, sp) => 0.00005 * sp + (D.chute ? opened(t) * 9.81 * sp / (D.chute * D.chute) : 0);
+  // the steady wind the bombs fall through (gusts are left out, or the aim point would never stand still)
+  const _bw = new V3(), _st = new V3(), bombWind = () => { const W = g.weather; if (W.active) _bw.copy(W.amb).multiplyScalar(1.3); else _bw.set(0, 0, 0); return _bw; };
+  // a bomb that came back and struck the aircraft it was dropped from. It is not armed yet: a dent and a bang, no blast
+  function ownBomb(b, v) {
+    G.audio.clunk(); G.fx.shake = Math.max(G.fx.shake, Math.min(0.8, v * 0.15)); if (v < 1.2 || b.struck) return; b.struck = true;
+    hurt(clamp(0.13 * Math.sqrt(b.def.m) * v, 3, 45), 'Struck by your own bomb'); if (g.flight.health > 0) msg('Your own bomb hit the aircraft. Pull back a little before you drop', 'bad');
+  }
   function updateBombs(dt) {
     for (let i = g.bombs.length - 1; i >= 0; i--) {
-      const b = g.bombs[i], D = b.def; b.t += dt;
+      const b = g.bombs[i], D = b.def; if (b.fresh) { b.fresh = false; continue; } // the aircraft has already made this frame's way
+      if (b.ally || b.fuse != null) b.t += dt;
       if (b.fuse != null) { b.fuse -= dt; if (b.fuse <= 0) { g.bombs.splice(i, 1); detonate(b, b.pos); } continue; } // buried, about to go off
-      const sp = b.vel.length(), k = b.ally ? 0 : dragOf(D, b.t, sp);
-      b.vel.x -= b.vel.x * k * dt; b.vel.y -= (9.81 + b.vel.y * k) * dt; b.vel.z -= b.vel.z * k * dt;
-      b.pos.addScaledVector(b.vel, dt);
-      b.mesh.position.copy(b.pos); _a.copy(b.pos).add(b.vel); b.mesh.lookAt(_a); b.mesh.rotateY(Math.PI);
-      const ch = b.mesh.userData.chute; if (ch) { const o = opened(b.t); ch.visible = o > 0; const w = (0.12 + 0.88 * o) * (1 + 0.03 * Math.sin(b.t * 5)); ch.scale.set(w, w, 0.35 + 0.65 * Math.min(1, o * 3)); }
+      if (b.ally) { b.vel.y -= 9.81 * dt; b.pos.addScaledVector(b.vel, dt); b.mesh.position.copy(b.pos); _a.copy(b.pos).add(b.vel); b.mesh.lookAt(_a); b.mesh.rotateY(Math.PI); }
+      else {
+        G.Release.fly(b, dt); if (g.state === 'fly' && !g.flight.crashed) { const v = G.Release.touch(b, g.flight, g.model); if (v) ownBomb(b, v); }
+        b.mesh.position.copy(b.pos); b.mesh.quaternion.copy(b.q);
+        if (b.t < 2.5 && b.slip > 0.07 && b.pos.y < 7000 && b.vel.lengthSq() > 32000) { _a.set(0, 0, D.len * 0.5).applyQuaternion(b.q).add(b.pos); G.fx.trail(_a.x, _a.y, _a.z, D.r * 1.1, Math.min(0.3, b.slip), 0.35); } // moist air torn off the fins while it swings
+      }
+      const ch = b.mesh.userData.chute; if (ch) { const o = G.Release.opened(D, b.t); ch.visible = o > 0; const w = (0.12 + 0.88 * o) * (1 + 0.03 * Math.sin(b.t * 5)); ch.scale.set(w, w, 0.35 + 0.65 * Math.min(1, o * 3)); }
       const gh = g.world.groundHeight(b.pos.x, b.pos.z);
       if (D.burst) { const h = b.pos.y - Math.max(gh, G.SEA) - D.burst; if (h > 0) b.armed = true; else if (b.armed) { scene.remove(b.mesh); g.bombs.splice(i, 1); detonate(b, b.pos); continue; } }
       if (D.pen) { // straight through roofs and floors, into the ground
@@ -526,14 +536,8 @@
   }
   function predictImpact() {
     const f = g.flight; if (f.onGround || !g.ammoCount()) { g.impact = null; return; }
-    const p = _a.copy(f.pos), v = _b.copy(f.vel).addScaledVector(_up.set(0, 1, 0).applyQuaternion(f.q), -4); p.y -= 1.4; let t = 0, armed = false; const dt = 0.1, D = g.currentWeapon().def; // the rack pushes the bomb down at 4 m/s, as in dropBomb
-    while (t < 80) {
-      const k = dragOf(D, t, v.length()); v.x -= v.x * k * dt; v.y -= (9.81 + v.y * k) * dt; v.z -= v.z * k * dt; p.addScaledVector(v, dt); p.y += 0.049; t += dt; // half a step of gravity: these steps are coarser than the bomb's own
-      const gh = g.world.groundHeight(p.x, p.z); if (p.y <= gh) break;
-      if (D.burst) { if (p.y - Math.max(gh, G.SEA) > D.burst) armed = true; else if (armed) { p.y = gh; break; } }
-      if (D.chute && t > 4 && v.x * v.x + v.z * v.z < 64) { const s = D.chute / 9.81; p.x += v.x * s; p.z += v.z * s; const y = g.world.groundHeight(p.x, p.z), h = p.y - y; t += Math.max(0, h > (D.burst || 0) ? h - (D.burst || 0) : h) / D.chute; p.y = y; break; } // hanging from its parachute: straight down from here
-    }
-    if (!g.impact) g.impact = new V3(); g.impact.copy(p); g.impactT = t;
+    const w = g.currentWeapon(); if (!g.impact) g.impact = new V3();
+    g.impactT = G.Release.predict(f, w.def, G.Release.station(_st, g.model, g.spec, w, g.weaponIdx === 0), bombWind(), g.world, g.impact); // the same flight the bomb will make
   }
   function hurt(dmg, reason) {
     const f = g.flight; f.health -= g.mode === 'story' ? dmg * 0.6 : dmg; G.fx.shake = Math.max(G.fx.shake, 1);
