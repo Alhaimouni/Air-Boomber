@@ -169,7 +169,7 @@
   // pictures: four clumps and four single trees from the side (top half), the same from above (bottom half)
   function treeAtlas() {
     const S = 256, W = S * 8, H = S * 2, o = new Uint8Array(W * H * 4), r = G.rng(2024); let X0 = 0, Y0 = 0;
-    for (let i = 0; i < o.length; i += 4) { o[i] = 46; o[i + 1] = 56; o[i + 2] = 32; } // the empty pixels too, so that smaller mip levels do not pick up a dark rim
+    // the empty pixels are black: the shader divides by how much of a pixel is leaf, so no dark rim is left round a tree far off
     const px = (x, y, c, l) => { x = Math.round(x); y = Math.round(y); if (x < 2 || y < 2 || x > S - 3 || y > S - 2) return; const k = ((Y0 + y) * W + X0 + x) * 4; o[k] = clamp(c[0] * l, 0, 255); o[k + 1] = clamp(c[1] * l, 0, 255); o[k + 2] = clamp(c[2] * l, 0, 255); o[k + 3] = 255; };
     const leaf = (x, y, c, l, n) => { const a = r() * 6.283, dx = Math.cos(a), dy = Math.sin(a) * 0.7; for (let i = 0; i < n; i++) { px(x + dx * i * 0.8, y + dy * i * 0.8, c, l); px(x + dx * i * 0.8 + 1, y + dy * i * 0.8, c, l * 0.94); } };
     const limb = (x0, y0, x1, y1, w0, w1) => { const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0)); for (let i = 0; i <= n; i++) { const t = i / n, w = w0 + (w1 - w0) * t; for (let q = -w; q <= w; q++) px(x0 + (x1 - x0) * t + q, y0 + (y1 - y0) * t, [92, 78, 60], 0.55 + 0.35 * (0.5 - q / (2 * w + 0.1)) + r() * 0.15); } };
@@ -222,9 +222,9 @@
       #include <colorspace_fragment>
       #include <fog_fragment>
     }`;
-  const FS = TR.treeLight('uniform sampler2D tTree; uniform vec2 uAtlas; uniform float uNear; varying vec2 vT; varying float vDist;', `vec4 t = texture2D(tTree, vT); vec2 px = fwidth(vT * uAtlas); float a = t.a * (1.0 + 0.3 * max(0.0, log2(max(px.x, px.y)))); if (a * vSeen < 0.42) discard;
+  const FS = TR.treeLight('uniform sampler2D tTree; uniform vec2 uAtlas; uniform float uNear; varying vec2 vT; varying float vDist;', `vec4 t = texture2D(tTree, vT); vec2 px = fwidth(vT * uAtlas); float a = t.a * (1.0 + 0.3 * max(0.0, log2(max(px.x, px.y)))); if (a * vSeen < 0.42) discard; t.rgb /= max(t.a, 0.05); t.rgb = mix(t.rgb, dot(t.rgb, vec3(0.3, 0.6, 0.1)) * vec3(0.92, 1.0, 0.56), 0.45) * 0.97; t.rgb *= 1.0 - 0.30 * smoothstep(0.08, 0.30, t.g); /* leaves are duller from the air than in the hand */
       if (vDist < uNear && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) <= smoothstep(uNear, uNear - 45.0, vDist)) discard; /* js/flora.js draws it there */`);
-  const CELL = 500, GRID = 20, SIDE = 12, PER = SIDE * SIDE; // 20 x 20 squares of 500 m, each with room for 144 clumps
+  const CELL = 500, GRID = 20, SIDE = 14, PER = SIDE * SIDE; // 20 x 20 squares of 500 m, each with room for 196 trees
   // Each square is a row of a small picture that holds its trees (x, y, z, size + 100 * picture). One vertex buffer holds the shape of
   // a whole square and is drawn once for every square the camera can see, nearest first, so trees behind it cost nothing.
   class Trees {
