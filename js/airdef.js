@@ -216,7 +216,7 @@
     mat.onBeforeCompile = (sh) => { // fine grain, because the picture has four dots to the metre
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vGr;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGr = uv * ' + SPAN + '.0;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vGr;\n' + NOISE).replace('#include <map_fragment>', '#include <map_fragment>\n{ float w = max(fwidth(vGr.x), fwidth(vGr.y)), k = clamp(1.2 - w * 5.0, 0.0, 1.0); if (k > 0.0) diffuseColor.rgb *= 1.0 + k * (0.34 * (adN(vGr * 5.3) - 0.5) + 0.3 * (adN(vGr * 17.0) - 0.5)); }'); };
-    G.sunShadow(mat); mat.customProgramCacheKey = () => 'airdef-ground'; return (grounds[key] = mat);
+    G.sunShadow(mat); mat.customProgramCacheKey = () => 'airdef-ground'; return (grounds[key] = G.holed(mat));
   }
   const NOISE = `float adH(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
     float adN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(adH(i), adH(i + vec2(1.0, 0.0)), f.x), mix(adH(i + vec2(0.0, 1.0)), adH(i + vec2(1.0, 1.0)), f.x), f.y); }`;

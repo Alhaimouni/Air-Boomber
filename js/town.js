@@ -25,7 +25,7 @@
 
   function material(S, env, near, own) {
     const m = new T.MeshStandardMaterial({ roughness: 0.88, metalness: 0, side: own ? T.DoubleSide : T.FrontSide }), H = G.HU.uHit.value.length;
-    const mine = m.userData.own = { uOrg: { value: new V3() }, uMv: { value: own ? 1 : 0 }, uLv: { value: 0 }, uCr: { value: 0 }, uWall: { value: new T.Vector4(1, 1, 1, 0) }, uAcc: { value: new V3(1, 1, 1) } };
+    const mine = m.userData.own = { uOrg: { value: new V3() }, uMv: { value: own ? 1 : 0 }, uLv: { value: 0 }, uCr: { value: 0 }, uCut: { value: 1e6 }, uWall: { value: new T.Vector4(1, 1, 1, 0) }, uAcc: { value: new V3(1, 1, 1) } };
     m.onBeforeCompile = function (sh) {
       Object.assign(sh.uniforms, G.HU, G.Photo.U, S.U, mine);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
@@ -51,17 +51,18 @@
           ${near ? 'float kc = kCol.a + 0.5; vSurf = floor(kc / 16.0); kc = mod(kc, 16.0); vPane = vec2(mod(floor(kc / 4.0), 2.0), floor(kc / 8.0)); vPaint = floor(mod(kc, 4.0)); vCol = kCol.rgb / 255.0;' : 'vKuv = kUv;'}`);
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
           varying vec3 vWp, vWo, vLc, vAcc; varying vec4 vWall; flat varying vec3 vNl; ${near ? 'varying vec3 vCol; varying vec2 vPane; flat varying float vSurf, vPaint;' : 'varying vec2 vKuv; uniform sampler2D tTown, tTownM;'}
-          uniform vec4 uHit[${H}]; uniform vec4 uHitT[${H}]; uniform int uHitN; uniform float uNow, uLv, uCr; uniform vec3 uLk; ${G.Photo.PARS}
+          uniform vec4 uHit[${H}]; uniform vec4 uHitT[${H}]; uniform int uHitN; uniform float uNow, uLv, uCr, uCut; uniform vec3 uLk; ${G.Photo.PARS}
           vec2 gWb = vec2(0.0); vec3 gWt = vec3(1.0, 0.0, 0.0), gWu = vec3(0.0, 1.0, 0.0), gGlow = vec3(0.0); float gGlass = 0.0, gHot = 0.0, gMetal = 0.0;
           float fhash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
           float fnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(fhash(i), fhash(i+vec2(1,0)), f.x), mix(fhash(i+vec2(0,1)), fhash(i+vec2(1,1)), f.x), f.y); }
           ${G.ROOM}`)
         .replace('#include <color_fragment>', `
-          { float dist = length(vWp - cameraPosition), id = 0.0, glass = 0.0, dmg = 0.0, hole = 0.0, soot = 0.0, hot = 0.0; vec3 c; vec4 sk = uWx[${S0}];
+          { float dist = length(vWp - cameraPosition), id = 0.0, glass = 0.0, gut = 0.0, nk = 0.0, dmg = 0.0, hole = 0.0, soot = 0.0, hot = 0.0; vec3 c; vec4 sk = uWx[${S0}];
           vec2 tp = vec2(vLc.x + vLc.z, vLc.y); float tex = fnoise(tp * 0.4);
-          for (int i = 0; i < ${H}; i++) { if (i >= uHitN) break; vec3 dv = vWo - uHit[i].xyz; float d = length(dv), R = uHit[i].w, age = uNow - uHitT[i].x, hr = uHitT[i].z; if (d > R * 1.25 || d > age * 340.0) continue;
+          for (int i = 0; i < ${H}; i++) { if (i >= uHitN) break; vec3 dv = vWo - uHit[i].xyz; float d = length(dv), R = uHit[i].w, age = uNow - uHitT[i].x, hr = uHitT[i].z; if (uHitT[i].w > 0.5) { if (d > R || d > age * 450.0) continue; float x = d / R * 1.5; dmg = max(dmg, 1.15 - x * 0.72); gut = max(gut, smoothstep(1.02, 0.42, x)); nk = 1.0; continue; } if (d > R * 1.25 || d > age * 340.0) continue;
             dmg = max(dmg, 1.0 - d / R * 0.9); hole = max(hole, 1.0 - d / (hr * (0.7 + 0.55 * tex + 0.25 * fnoise(tp * 1.5)))); vec3 sd = dv; sd.y *= sd.y > 0.0 ? 0.38 : 1.5; soot = max(soot, 1.0 - length(sd) / (hr * 2.7 + 1.0)); hot = max(hot, uHitT[i].y * exp(-age * 0.025) * (1.35 - d / (hr * 1.25))); }
-          ${own ? 'if (uCr > 0.0 && fnoise(floor(tp / vec2(5.0, 3.7)) * 0.63 + 3.0) * 0.7 + 0.3 * tex < uCr) discard;' : ''}
+          if (gut > 0.0) { float ph = fhash(floor(tp / vec2(4.2, 3.2)) + floor(vWall.a * 90.0)) * 0.55 + fnoise(tp * 0.07 + vWall.a * 9.0) * 0.45; if (abs(vNl.y) < 0.5) hole = max(hole, step(ph, gut * 0.40) * 0.5); }
+          ${own ? 'if (vWo.y > uCut - 16.0 && vWo.y > uCut - fnoise(vec2(floor(tp.x / 3.6) * 0.37, 3.0)) * 11.0 - 3.5 * fnoise(tp * 0.9)) discard; if (uCr > 0.0 && fnoise(floor(tp / vec2(5.0, 3.7)) * 0.63 + 3.0) * 0.7 + 0.3 * tex < uCr) discard;' : ''}
           ${near ? `
           c = vCol * vCol * (0.8 * vCol + 0.2); if (vPaint > 1.5) c *= vAcc; else if (vPaint > 0.5) c *= vWall.rgb * uLk.y;
           bool ash = abs(vSurf - 9.0) < 0.5;
@@ -94,6 +95,7 @@
               g *= mix(0.75, 0.3, clamp(t / 40.0, 0.0, 1.0)); glow = vec3(1.0, 0.86, 0.66) * (0.12 + g * 2.6) * step(0.001, sk.z) * step(id, 0.8); /* not in parked cars */ }` : 'glow *= 1.0 - 0.78 * smoothstep(0.35, 0.75, texture2D(tTownM, vKuv, 3.0).r); /* walls of glass: no glare from afar */'}
             g *= 1.0 - 0.6 * gone; c = mix(c, g, glass); gGlass = glass * (1.0 - gone); gGlow = glow * glass * (1.0 - min(1.0, dmg * 1.6)) * step(uLv, 0.01); }
           ${near ? 'if (abs(vSurf - 11.0) < 0.5) gGlow = c * 1.5 * sk.y * (1.0 - min(1.0, dmg * 1.6)); /* the letters of a sign shine at night */' : ''}
+          if (gut > 0.0) { float fl = fnoise(vec2(floor(tp.x / 3.2) * 0.9, tp.y * 0.11) + vWall.a * 20.0); c = mix(c, vec3(0.155, 0.138, 0.118) * (0.55 + 0.75 * tex), min(0.85, gut)); c *= 1.0 - 0.72 * smoothstep(0.35, 0.95, gut * (0.45 + 0.75 * fl)); gGlass *= 1.0 - gut; }
           soot = clamp(soot, 0.0, 1.0); float sm = smoothstep(0.0, 0.75, soot * (0.75 + 0.6 * tex)); c *= mix(1.0, 0.13, sm); gGlass *= 1.0 - sm * 0.7;
           if (hole > 0.0) { float edge = smoothstep(0.0, 0.16, hole), slab = 1.0 - smoothstep(0.1, 0.16, abs(fract(vWo.y / 3.2 + (tex - 0.5) * 0.3 * hole) - 0.5) * (1.0 + hole)); c = mix(vec3(0.2, 0.19, 0.175) * (0.3 + 1.1 * tex), mix(vec3(0.012, 0.011, 0.01), vec3(0.11, 0.1, 0.09) * (0.5 + tex), slab * 0.8), edge); gGlass = 0.0; }
           float em = fnoise(tp * vec2(0.55, 1.1) + 3.0) * 0.6 + fnoise(tp * 2.6 + vec2(0.0, -uNow * 0.35)) * 0.4; gHot = clamp(hot, 0.0, 1.2) * smoothstep(0.0, 0.35, hole) * smoothstep(0.52, 0.8, em) * (0.75 + 0.25 * sin(uNow * 7.0 + em * 30.0));

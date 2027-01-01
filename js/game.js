@@ -249,7 +249,7 @@
     const CV = G.CARRIER; let fromCarrier = !air && apIdx === G.AIRPORTS.length;
     if (s.rocket || s.drop) fromCarrier = false;
     if (fromCarrier && s.span > 22) { fromCarrier = false; g.tooBig = true; } else g.tooBig = false;
-    g.cat = fromCarrier;
+    g.cat = fromCarrier; G.AIRPORTS.forEach((a) => g.world.scars.mend(a.x + 150, a.z, 2100)); // the runways have been repaired since the last flight
     if (fromCarrier) { ap = g.homeAp = CV; g.flight.reset(new V3(CV.x - 4, CV.deckY + s.gearH, CV.z - 30), 0, 0); }
     else if (s.rocket) { ap = g.homeAp = G.PAD; g.flight.reset(new V3(G.PAD.x, s.gearH, G.PAD.z)); G.Space.start(s); }
     else if (s.drop) G.X15.begin(ap);
@@ -480,18 +480,18 @@
       G.fx.megaBlast(p, R, camera.position); G.audio.megaBlast(d, R / 1500);
       res = g.world.wipe(p, R, b.def.power); if (pd < R * 2.6) g.shocks.push({ t: pd / 450, dmg: pd < R * 1.3 ? 200 : 70 });
     } else if (b.def.pen) { // deep under the ground: earth thrown up, and whatever stands above loses its footing
-      G.fx.explosion(p, R, camera.position, {}); if (g.world.surfaceAt(p.x, p.z) !== 'water') for (let i = 0; i < 3; i++) G.fx.dirt(p, _c.set(0, 0, 0), 16 + i * 9); G.audio.explosion(d, R / 40); G.fx.shake = Math.max(G.fx.shake, clamp(900 / (d + 300), 0, 1.5));
+      G.fx.explosion(p, R, camera.position, { dig: true }); if (g.world.surfaceAt(p.x, p.z) !== 'water') for (let i = 0; i < 3; i++) G.fx.dirt(p, _c.set(0, 0, 0), 16 + i * 9); G.audio.explosion(d, R / 40); G.fx.shake = Math.max(G.fx.shake, clamp(900 / (d + 300), 0, 1.5));
       res = g.world.blast(p, R, b.def.power);
       if (pd < R * 0.7 && g.state === 'fly') hurt(90 * (1 - pd / (R * 0.7)), 'Caught in your own blast');
     } else {
-      const wl = g.world.wallAt(p); G.fx.explosion(p, R, camera.position, { n: wl }); G.audio.explosion(d, R / 50); if (wl || g.world.collide(p, R * 0.4)) G.audio.glass(d, R / 50);
+      const wl = g.world.wallAt(p); G.fx.explosion(p, R, camera.position, { n: wl, dig: true }); G.audio.explosion(d, R / 50); if (wl || g.world.collide(p, R * 0.4)) G.audio.glass(d, R / 50);
       res = g.world.blast(p, R, b.def.power);
       if (pd < R * 0.7 && g.state === 'fly') hurt(90 * (1 - pd / (R * 0.7)), 'Caught in your own blast');
       if (pd < R * 4 && g.state === 'fly' && !g.flight.onGround) { // pressure wave shoves the aircraft
         const k = 30 * (1 - pd / (R * 4)) * Math.min(1, 15000 / g.spec.mass + 0.3); _c.copy(g.flight.pos).sub(p).normalize(); g.flight.vel.addScaledVector(_c, k); g.flight.w.x += (Math.random() - 0.5) * k * 0.03; g.flight.w.z += (Math.random() - 0.5) * k * 0.06; G.fx.shake = Math.max(G.fx.shake, k / 25);
       }
     }
-    g.world.scars.hit(p, R, !!b.def.nuke); hitSubs(p, R); const storyHit = G.Story.blast(p, R, b.def);
+    g.world.scars.hit(p, R, !!b.def.nuke, b.def); hitSubs(p, R); const storyHit = G.Story.blast(p, R, b.def);
     if (res.penalty) earn(-res.penalty, 'You hit your own base');
     if (res.shield) msg('The ' + res.shield + ' cannot be destroyed', 'big');
     if (res.money) {
