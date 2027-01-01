@@ -256,7 +256,7 @@
     else if (!air) g.flight.reset(new V3(ap.x, s.gearH, ap.z + 1650), 0, 0);
     g.ammo = s.weapons.map((w) => ({ def: G.WEAPONS[w.type], count: w.count, max: w.count })); g.weaponIdx = 0; g.flares = s.flares;
     g.state = 'fly'; g.warmView = true; g.time = 0; g.sortie = 0; g.hasFlown = !!air; g.view = 0; g.camYaw = 0; g.camPitch = 0; g.zoom = 1; g.dropT = 0; g.flareT = 0; g.passT = 0; g.deadT = 0;
-    g.gearPrev = g.flight.gear; g.flapPrev = g.flight.flaps; g.flapSet = g.flight.flapsTarget; g.hotBrakes = false; g.flapOverMsg = false; g.gearMove = g.flapMove = false; g.bump = 0; g.buffet = 0; g.headY = 0; g.gearWarn = false;
+    g.gearPrev = g.flight.gear; g.flapPrev = g.flight.flaps; g.flapSet = g.flight.flapsTarget; g.hotBrakes = false; g.flapOverMsg = false; g.gearMove = g.flapMove = false; g.bump = 0; g.buffet = 0; g.gearWarn = false;
     g.deadCam = null; g.deadPart = null; G.fx.wreck.clear(); g.hasFlownMission = false; $('btnAgain').textContent = 'Fly again'; g.helpHidden = false; g.camFwd = new V3(0, 0, -1); g.model.visible = true; g.shocks = []; g.samGrace = 25;
     g.missiles.forEach((m) => scene.remove(m.mesh)); g.missiles.length = 0;
     clearMission(); g.diff = diffFor(curLevel()); g.flakT = 3; g.flakBursts = [];
@@ -940,12 +940,13 @@
     const A = G.poseAircraft(m, pose, g.state === 'fly' ? dt : 0);
     m.position.copy(f.pos); m.quaternion.copy(f.q);
     if (ud.legs) { m.position.y += A.dy; if (A.dip) { _q.setFromAxisAngle(X, -A.dip); m.quaternion.multiply(_q); } } // strut travel and brake dive
-    if (g.state === 'fly') G.Flex.sync(m, f, dt, pose.bump, g.buffet); else { G.Flex.rest(); if (ud.wingCloud) ud.wingCloud.o.visible = false; }
+    if (g.state === 'fly') G.Flex.sync(m, f, dt, pose.bump, (g.buffet || 0) + (g.wingRumble || 0)); else { G.Flex.rest(); if (ud.wingCloud) ud.wingCloud.o.visible = false; }
     if (ud.stores && g.ammo && g.ammo.length) { const a = g.ammo[0], left = Math.ceil(a.count / a.max * ud.stores.length); ud.stores.forEach((b, i) => { b.visible = i < left; }); }
     (ud.flames || []).forEach((fl) => { fl.visible = f.ab > 0.03; const k = f.ab * (1 + 0.025 * Math.sin(g.time * 23)); fl.scale.set(1, 1, Math.max(0.05, k)); });
     if (g.spec.rocket) G.Space.sync(dt); G.Maks.sync(dt); fx.cone.visible = false; if (g.state !== 'fly') return;
     const eng = ud.engines, world = (p, zoff) => _a.set(p[0], p[1] + G.Flex.at(p[0], p[2]), p[2] + (zoff || 0)).applyQuaternion(f.q).add(f.pos);
     if (!g.spec.rocket) {
+      g.wingRumble = G.Feel.wingBuffet(f, g.spec);
       const kias = f.ias * G.KTS, gearMove = f.gear > 0.001 && f.gear < 0.999;
       // gear: lock clunks and status calls
       if (f.gear >= 0.999 && g.gearPrev < 0.999) { G.audio.lock(); fx.shake = Math.max(fx.shake, 0.12); if (!f.onGround) msg('Gear down and locked — three greens', ''); }
@@ -985,20 +986,14 @@
     if (f.onGround && f.V > 20 && f.surface !== 'paved' && Math.random() < 0.5) fx.smoke.spawn(f.pos.x, f.pos.y - g.spec.gearH + 0.5, f.pos.z, 0, 2, 0, 2, 3, 14, 0.5, 0.45, 0.35, 0.35, 0.5, 0);
   }
 
+  const _keyed = { pitch: 0, roll: 0, yaw: 0 }, _view = { at: null, fwd: null, yaw: 0, pitch: 0, zoom: 1, shake: 0, dead: false, ground: (x, z) => g.world.groundHeight(x, z) };
   function updateCamera(dt) {
     const f = g.flight, s = g.spec, fx = G.fx;
-    _fwd.set(0, 0, -1).applyQuaternion(f.q);
-    const shake = fx.shake * 1.2 + g.audioTransonic * 0.12 + (g.buffet || 0) * 0.09 + (f.onGround && f.surface !== 'paved' ? clamp(f.V / 60, 0, 1) * 0.15 : 0) + (f.stalled ? 0.08 : 0);
+    const shake = fx.shake * 1.2 + g.audioTransonic * 0.12 + ((g.buffet || 0) + (g.wingRumble || 0)) * 0.09 + G.Feel.roll(f) + (f.stalled ? 0.08 : 0);
+    if (!s.rocket) { G.Feel.sense(f, s, dt, g.state === 'fly' && !f.crashed); _view.yaw = g.camYaw; _view.pitch = g.camPitch; _view.shake = shake; _view.fwd = g.camFwd; _view.at = g.model.position; }
     if (s.rocket && !g.deadCam) G.Space.camera(camera, dt);
     else if (g.view === 1 && g.state === 'fly') {
-      // the eye rides with the airframe (strut travel, brake dive); g-load presses the head down, lateral load leans it
-      const e = s.cam.cockpit, mq = g.model.quaternion;
-      g.headY += (clamp((f.nz - 1) * 0.006, -0.012, 0.04) - g.headY) * Math.min(1, dt * 5);
-      g.headX = (g.headX || 0) + (clamp(-f.beta * 0.25 + (f.w ? f.w.z * 0.006 : 0), -0.03, 0.03) - (g.headX || 0)) * Math.min(1, dt * 4);
-      camera.position.set(e[0] + g.headX + (Math.random() - 0.5) * shake * 0.03, e[1] - g.headY + (Math.random() - 0.5) * shake * 0.03, e[2]).applyQuaternion(mq).add(g.model.position);
-      _q.setFromAxisAngle(Y, g.camYaw); _q2.setFromAxisAngle(X, clamp(g.camPitch - (s.span > 22 ? 0.17 : 0.12), -1.45, 1.45)); // a pilot's resting gaze takes in the top of the panel
-      camera.quaternion.copy(mq).multiply(_q).multiply(_q2);
-      camera.fov = clamp(64 * Math.sqrt(g.zoom), 28, 100); camera.near = 0.04;
+      _view.zoom = g.zoom; G.Feel.seat(camera, f, s, g.model.quaternion, dt, _view); // the eye rides with the airframe (strut travel, brake dive)
     } else if (g.state === 'dead' && g.deadCam) {
       // after a building strike the camera hangs back on the line the aircraft flew in on (known to be clear air) and
       // slowly pulls away and up, so the fire and any collapse stay in view instead of the view circling into a wall
@@ -1009,16 +1004,7 @@
       camera.fov = 58; camera.near = 1;
       camera.position.x += (Math.random() - 0.5) * shake; camera.position.y += (Math.random() - 0.5) * shake; camera.position.z += (Math.random() - 0.5) * shake;
     } else {
-      g.camFwd.lerp(_fwd, 1 - Math.exp(-4 * dt)).normalize();
-      const by = Math.atan2(-g.camFwd.x, -g.camFwd.z), bp = Math.asin(clamp(g.camFwd.y, -1, 1));
-      const yaw = by + g.camYaw, pitch = clamp(bp * 0.75 + g.camPitch - 0.16, -1.5, 1.5), dist = s.cam.dist * g.zoom * (g.state === 'dead' ? 2.5 + 2 * G.smoothstep(0, 2.5, g.deadT) : 1);
-      _a.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
-      _b.copy(f.pos); _b.y += s.cam.height * 0.35;
-      camera.position.copy(_b).addScaledVector(_a, -dist);
-      const gh = g.world.groundHeight(camera.position.x, camera.position.z) + 1.5; if (camera.position.y < gh) camera.position.y = gh;
-      camera.up.set(0, 1, 0); camera.lookAt(_b);
-      camera.fov = 58 + clamp(f.V / 340, 0, 2) * 6; camera.near = 1;
-      camera.position.x += (Math.random() - 0.5) * shake; camera.position.y += (Math.random() - 0.5) * shake; camera.position.z += (Math.random() - 0.5) * shake;
+      _view.dead = g.state === 'dead'; _view.zoom = g.zoom * (_view.dead ? 2.5 + 2 * G.smoothstep(0, 2.5, g.deadT) : 1); G.Feel.chase(camera, f, s, dt, _view);
     }
     finishCamera(dt, f.pos);
   }
@@ -1114,10 +1100,12 @@
     if (g.state === 'fly') {
       const k = keys, J = G.pad, rocket = g.spec.rocket, add = (a, b) => clamp(a + b, -1, 1); // keyboard and joystick work together
       const side = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0), rud = (k.KeyE ? 1 : 0) - (k.KeyQ ? 1 : 0);
+      _keyed.pitch = (k.KeyS || k.ArrowDown ? 1 : 0) - (k.KeyW || k.ArrowUp ? 1 : 0); _keyed.roll = rocket ? rud : side; _keyed.yaw = rocket ? side : rud;
+      const hand = rocket ? _keyed : G.Feel.stick.read(_keyed, dt); // the keys move a stick, they are not one
       const input = {
-        pitch: add((k.KeyS || k.ArrowDown ? 1 : 0) - (k.KeyW || k.ArrowUp ? 1 : 0), J.pitch),
-        roll: rocket ? add(rud, J.yaw) : add(side, J.roll),
-        yaw: rocket ? add(side, J.roll) : add(rud, J.yaw),
+        pitch: add(hand.pitch, J.pitch),
+        roll: add(hand.roll, rocket ? J.yaw : J.roll),
+        yaw: add(hand.yaw, rocket ? J.roll : J.yaw),
         throttleDelta: add((k.ShiftLeft || k.ShiftRight || k.Equal || k.PageUp ? 1 : 0) - (k.KeyZ || k.ControlLeft || k.Minus || k.PageDown ? 1 : 0), Math.abs(J.thr) > 0.05 ? J.thr : 0) * 0.45,
         brake: !!(k.KeyB || J.held.KeyB)
       };
@@ -1197,8 +1185,7 @@
     g.audioTransonic = g.state === 'fly' ? (G.audio.ctx ? G.audio.transonic || 0 : Math.exp(-Math.pow((f.mach - 1) / 0.055, 2))) : 0;
     if (G.audio.boomed) { G.audio.boomed = false; msg('SONIC BOOM — Mach 1', 'big'); fx.shake = Math.max(fx.shake, 0.6); }
     setOp(elFlash, clamp(fx.flash, 0, 1));
-    const gl = f.nz > 7 ? (f.nz - 7) / 3 : f.nz < -2 ? (-2 - f.nz) / 2 : 0;
-    g.vig = (g.vig || 0) + (clamp(gl, 0, 0.92) - (g.vig || 0)) * Math.min(1, dt * 1.5);
+    g.vig = (g.vig || 0) + ((g.state === 'fly' && !g.spec.rocket ? G.Feel.gDark(f.nz, dt) : 0) - (g.vig || 0)) * Math.min(1, dt * 3);
     setOp(elVig, g.state === 'fly' ? g.vig : 0);
     const ext = g.view !== 1; if (elObj._ext !== ext) { elObj._ext = ext; elObj.classList.toggle('ext', ext); } // points to the cockpit view, where the markers are
     if (g.state === 'fly') { G.drawHUD(g); G.Story.hud(g.hctx); if (g.mode === 'free' && f.onGround && f.V < 1 && f.throttle < 0.05 && !G.Walk.why()) G.Walk.prompt(g.hctx, 'Enter', 'Get out and walk'); panelT -= dt; if (cockpit && panelT <= 0) { panelT = 0.1; G.drawPanel(g); } }
