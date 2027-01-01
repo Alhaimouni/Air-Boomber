@@ -233,16 +233,28 @@
       }
       if (G.fx) { if (this.active) G.fx.wind.set(this.amb.x * 1.3, 0, this.amb.z * 1.3); else G.fx.wind.set(5, 0, 2); } // smoke drifts with it
       if (!f) return;
-      if (!this.active || f.pos.y > 20000) { this.wind.set(0, 0, 0); f.wind.set(0, 0, 0); f.gustRoll = 0; f.wet = 0; this.air.rain = this.air.cloud = this.air.sigma = 0; this.shearF = 0; return; }
+      if (!this.active || f.pos.y > 20000) { this.wind.set(0, 0, 0); this._still(dt, f); f.wet = 0; this.air.rain = this.air.cloud = this.air.sigma = 0; this.shearF = 0; return; }
       const agl = Math.max(0, f.agl), m = this.flow(f.pos.x, f.pos.y, f.pos.z, agl, this.mean), V = Math.max(f.V, 12), sg = this.sigma * (f.onGround ? 0.35 : 1);
       // turbulence: random gusts whose size depends on height (Dryden), met sooner the faster you fly
-      const L = clamp(agl, 60, 530), k = Math.min(1, V / L * dt), k2 = Math.min(1, V / L * 3 * dt), n1 = this.n1, n2 = this.n2;
-      for (let i = 0; i < 4; i++) { n1[i] += -n1[i] * k + Math.sqrt(2 * k) * gauss(); n2[i] += (n1[i] - n2[i]) * k2; }
+      const n2 = this._gusts(dt, agl, V);
       this.gust.set(n2[0], n2[1] * (f.onGround ? 0 : 1), n2[2]).multiplyScalar(sg * 1.15); this.wind.copy(m).add(this.gust);
       if (f.onGround) this.wind.y = 0;
       f.wind.copy(this.wind); f.gustRoll = n2[3] * sg * 0.05 * clamp(14 / (f.spec.span || 14), 0.2, 1); this.at(f.pos.x, f.pos.y, f.pos.z, this.air); f.wet = clamp(this.air.rain / 6, 0, 1);
       // windshear (F-factor): how fast the changing wind is eating the aircraft's energy
       const hv = Math.hypot(f.vel.x, f.vel.z); if (hv > 25 && dt > 0) { const tail = (m.x * f.vel.x + m.z * f.vel.z) / hv, F = (tail - this.tail) / dt / 9.81 - m.y / hv; this.tail = tail; this.shearF += (clamp(F, -1, 1) - this.shearF) * Math.min(1, dt / 1.2); } else this.shearF = 0;
+    }
+
+    _gusts(dt, agl, V) {
+      const L = clamp(agl, 60, 530), k = Math.min(1, V / L * dt), k2 = Math.min(1, V / L * 3 * dt), n1 = this.n1, n2 = this.n2;
+      for (let i = 0; i < 4; i++) { n1[i] += -n1[i] * k + Math.sqrt(2 * k) * gauss(); n2[i] += (n1[i] - n2[i]) * k2; }
+      return n2;
+    }
+    // even on a clear, calm day the air is never quite still: warm ground sends up bubbles of air by day, the sea and the night much less, and high up it is smooth.
+    // It moves the aircraft a few centimetres, never enough to spoil an approach
+    _still(dt, f) {
+      if (f.onGround || f.pos.y > 20000 || !(dt > 0)) { f.wind.set(0, 0, 0); f.gustRoll = 0; return; }
+      const agl = Math.max(0, f.agl), sea = this.world.groundHeight(f.pos.x, f.pos.z) <= 0.5, sg = (0.1 + (sea ? 0.15 : 0.6) * (1 - smoothstep(500, 2400, agl)) * (0.25 + 0.75 * clamp(G.SUN.y * 2, 0, 1))) * smoothstep(0, 90, agl), n = this._gusts(dt, agl, Math.max(f.V, 12));
+      f.wind.set(n[0], n[1], n[2]).multiplyScalar(sg); f.gustRoll = n[3] * sg * 0.05 * clamp(14 / (f.spec.span || 14), 0.2, 1);
     }
 
     _strike(c, f) {

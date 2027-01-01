@@ -100,6 +100,8 @@
         cl = clmin * Math.max(0.55, 1 + (alpha - aSn) * 2.2) * Math.max(0, Math.cos(alpha));
         stallDrag = 1.3 * Math.sin(alpha) * Math.sin(alpha);
       } else cl = cl0 + s.CLa * alpha;
+      // close to the ground the air under the wings has nowhere to go: a little more lift and much less drag, so an aircraft floats before it touches
+      const hb = (Math.max(0, this.agl) + s.gearH) / s.span * 16 * 0.5, ge = hb > 30 ? 1 : hb * hb / (1 + hb * hb), cush = 1 + 0.06 * (1 - ge); cl *= cush;
       this.stalled = alpha > aS * 0.97 && !this.onGround && V > 5;
 
       // transonic / supersonic wave drag
@@ -109,7 +111,7 @@
       }
       const past = Math.max(0, mach - s.machLimit) * Math.max(0.2, s.CDw * 6); // a wall at the type's own limit, also for the types whose limit lies below the transonic rise
       const over = s.vq ? Math.max(0, kias / s.vq - 1) : 0; // the Mach 3 types reach their speed only in thin air: low down the air pressure holds them back
-      const cd = s.CD0 + s.k * cl * cl + wave * s.CDw + past + over * over * 0.35 + this.gear * 0.022 + this.flaps * 0.035 +
+      const cd = s.CD0 + s.k * cl * cl * (0.55 + 0.45 * ge) + wave * s.CDw + past + over * over * 0.35 + this.gear * 0.022 + this.flaps * 0.035 +
         this.brake * (this.onGround ? 0.05 : 0.065) + (this.gearOver ? 0.01 : 0) + stallDrag + 0.6 * beta * beta +
         (this.health < 50 ? 0.01 : 0);
 
@@ -146,23 +148,28 @@
       let wx, wy, wz;
       if (this.onGround) {
         const weightOnWheels = clamp(1 - this.nz, 0, 1);
-        wx = c.pitch > 0.05 ? c.pitch * s.pitchRate * auth * 0.7 : -0.25 - 0.5 * (1 - auth);
+        // the nose comes up at a few degrees a second, and after landing it sinks slowly: the tail holds it until the speed is gone
+        const na = 1 - auth; wx = c.pitch > 0.05 && auth > 0.1 ? Math.min(c.pitch * s.pitchRate * auth * 0.7, 0.17) : -0.04 - 0.2 * na * na - 0.08 * this.brake + Math.min(0, c.pitch) * 0.15;
+        wx = this.w.x + (wx - this.w.x) * clamp(dt / 0.25, 0, 1);
         const steer = clamp(c.yaw + c.roll * 0.6, -1, 1);
         const vs = clamp(V / 8, 0, 1) * (0.25 + 0.75 / (1 + V / 25));
         wy = -steer * 0.7 * vs * (0.3 + 0.7 * weightOnWheels) - (3.0 * betaG + 0.35 * (beta - betaG)) * auth; // a crosswind gently turns the nose into the wind
         wz = 0;
         this.w.set(wx, wy, 0);
       } else {
-        const nTrim = clamp(_up.y, -0.3, 1);
-        const aTrim = qbar > 50 ? clamp((nTrim * s.mass * g0 / (qbar * s.S) - cl0) / s.CLa, -0.1, aS * 0.85) : aS * 0.85;
+        // with the stick let go the aircraft holds its path: in a bank of up to about 50 degrees the wings carry as much more as a level turn needs; steeper than that the pilot has to pull
+        const uy = _up.y, lvl = uy > 0.25 ? G.smoothstep(0.25, 0.6, uy) : 0, gv = V > 40 ? g0 / V : 0;
+        const nTrim = clamp(uy, -0.3, 1) * (1 - lvl) + (lvl ? lvl * (1 - _fwd.y * _fwd.y) / uy : 0);
+        const aTrim = qbar > 50 ? clamp((nTrim * s.mass * g0 / (qbar * s.S * (1 + (cush - 1) * 0.6)) - cl0) / s.CLa, -0.1, aS * 0.85) : aS * 0.85;
         const Ka = 2.2, Kb = 3.2;
-        wx = pc * s.pitchRate * auth * hiQ * stallAuth - Ka * (alpha - aTrim) * Math.min(1, auth * 1.5 + 0.15);
-        wy = -c.yaw * s.yawRate * auth * hiQ - Kb * beta * Math.min(1, auth * 1.5 + 0.15);
-        wz = -c.roll * s.rollRate * auth * hiQ * stallAuth;
+        const hold = Math.min(1, auth * 1.5 + 0.15);
+        wx = pc * s.pitchRate * auth * hiQ * stallAuth - Ka * (alpha - aTrim) * hold + clamp(this.nz - uy, -2, 9) * gv; // the last part turns the nose along with the flight path
+        wy = -c.yaw * s.yawRate * auth * hiQ - Kb * beta * hold + _right.y * gv; // ... and round the turn a bank makes
+        wz = -c.roll * s.rollRate * auth * hiQ * stallAuth * (1 - 0.45 * clamp(alpha / aS, 0, 1) * clamp(alpha / aS, 0, 1)); // a wing that already works hard rolls slowly
         if (this.stalled) wz += Math.sin(this.pos.y * 0.37 + this.pos.x * 0.11) * 0.5; // wing drop
         if (this.health < 50) wz += 0.12;
         wz += this.gustRoll;
-        const kp = clamp(dt / s.tauPitch, 0, 1), kr = clamp(dt / s.tauRoll, 0, 1);
+        const kp = clamp(dt / s.tauPitch, 0, 1), kr = clamp(dt / (s.tauRoll * (Math.abs(wz) < Math.abs(this.w.z) ? 0.6 : 1)), 0, 1); // a roll is stopped more firmly than it is begun
         this.w.x += (wx - this.w.x) * kp; this.w.y += (wy - this.w.y) * kp; this.w.z += (wz - this.w.z) * kr;
       }
 
