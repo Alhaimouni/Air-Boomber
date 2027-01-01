@@ -385,17 +385,7 @@
     return g;
   };
 
-  G.buildSubmarine = function () {
-    const g = new T.Group(), hull = std(0x1e2226, 0.3, 0.6), dk = std(0x15181b, 0.3, 0.7);
-    g.add(fus([[-55, 0], [-53, 2.6], [-46, 4.8], [-30, 5.5], [25, 5.5], [42, 3.6], [55, 0.6]], 1, 1, hull, 20));
-    g.add(at(box(3.2, 9, 16, dk), 0, 8.5, -22)); g.add(at(box(2.4, 1.2, 12, dk), 0, 13.2, -22));
-    g.add(at(box(11, 0.5, 4, dk), 0, 10, -24));
-    [0, 1, 2].forEach((i) => g.add(at(new T.Mesh(new T.CylinderGeometry(0.18, 0.18, 6 + i * 2, 6), dk), 0, 15 + i, -26 + i * 3)));
-    g.add(at(box(16, 0.6, 5, dk), 0, 0, 48)); g.add(at(box(0.6, 14, 5, dk), 0, 0, 48));
-    const prop = new T.Mesh(new T.CylinderGeometry(2.6, 2.6, 0.5, 7), std(0x8a7440, 0.9, 0.3)); prop.rotation.x = Math.PI / 2; prop.position.z = 56; g.add(prop);
-    g.add(at(box(9.5, 0.3, 70, dk), 0, 5.3, 0));
-    return g;
-  };
+  G.buildSubmarine = () => G.buildShip('sub'); // js/navy.js. The origin is the middle of the hull, bow to -z
 
   G.buildMissile = function () {
     const g = new T.Group();

@@ -215,7 +215,7 @@
         .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\nreflectedLight.directDiffuse *= cloudShade(vCw.xz); reflectedLight.indirectDiffuse += diffuseColor.rgb * uWx[${S0 + 3}].rgb * (0.38 + 0.62 * gWx) * mix(vec3(0.13, 0.125, 0.10), vec3(0.17, 0.25, 0.38), cWn.y * 0.5 + 0.5);`);
     };
     G.sunShadow(m); const base = m.onBeforeCompile; m.onBeforeCompile = function (sh, R) { base.call(this, sh, R); sh.fragmentShader = sh.fragmentShader.replace('fsh = sunFar()', 'fsh = vCk > 5.5 && vCk < 6.5 ? 1.0 : sunFar()'); }; // the coarse and the fine copy of a rock would shade each other in patches
-    m.customProgramCacheKey = () => 'country|' + which; if (which === 'yard') { m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -2; } return m;
+    m.customProgramCacheKey = () => 'country|' + which; if (which === 'yard') { m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -2; G.holed(m); } return m;
   };
 
   // ---------- the same colours without any detail: whole squares of country far away, pylons, masts, and the groves

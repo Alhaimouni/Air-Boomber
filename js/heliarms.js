@@ -20,10 +20,11 @@
     _a.set(0, 0, -1).applyQuaternion(f.q); const el = Math.asin(clamp(_a.y, -1, 1)), hd = Math.hypot(_a.x, _a.z) || 1, hx = _a.x / hd, hz = _a.z / hd;
     let best = null, ba = 0.34; const tryIt = (o, x, y, z) => { const dx = x - f.pos.x, dy = y - f.pos.y, dz = z - f.pos.z, d = Math.hypot(dx, dy, dz); if (d > D.range || d < 40) return; const az = Math.acos(clamp((dx * hx + dz * hz) / (Math.hypot(dx, dz) || 1), -1, 1)) * (o === aim.was ? 0.6 : 1); if (az < ba && dy / d > -0.95) { ba = az; best = [o, x, y, z]; } };
     W.sams.forEach((s) => { if (s.alive) tryIt(s, s.x, W.groundHeight(s.x, s.z) + 2.5, s.z); }); (g.subs || []).forEach((s) => { if (s.alive && !s.friendly && s.depth < 0.6) tryIt(s, s.m.position.x, s.m.position.y + 3, s.m.position.z); });
+    g.navy.ships.forEach((s) => { if (s.alive && s.side === 'enemy' && s.gone == null) tryIt(s, s.x, G.SEA + 5, s.z); });
     aim.was = best && best[0];
     if (best) { aim.p.set(best[1], best[2], best[3]); aim.target = best[0]; aim.ok = true; } else {
       const down = clamp(Math.max(0.11 - el * 0.9, Math.atan(Math.max(0, f.agl) / (D.range * 0.62))), -0.15, 1), c = Math.cos(down), dx = hx * c, dy = -Math.sin(down), dz = hz * c; let d = 25, hit = false;
-      while (d < D.range) { _b.set(f.pos.x + dx * d, f.pos.y + dy * d, f.pos.z + dz * d); const gh = Math.max(W.groundHeight(_b.x, _b.z), G.SEA); if (_b.y <= gh) { _b.y = gh; hit = true; break; } if (_b.y < gh + 320 && W.collide(_b, 1)) { hit = true; break; } d += clamp((_b.y - gh) * 0.55, 7, 60); }
+      while (d < D.range) { _b.set(f.pos.x + dx * d, f.pos.y + dy * d, f.pos.z + dz * d); const gh = Math.max(W.groundHeight(_b.x, _b.z), G.SEA); if (_b.y <= gh) { _b.y = gh; hit = true; break; } if (_b.y < gh + 320 && W.collide(_b, 1) || g.navy.touch(_b, 1)) { hit = true; break; } d += clamp((_b.y - gh) * 0.55, 7, 60); }
       if (!hit) return false; aim.p.copy(_b); aim.ok = true;
     }
     const far = aim.p.distanceTo(f.pos); aim.t = far / D.speed; aim.ok = far > 45; return aim.ok; // no mark under its own nose
@@ -46,9 +47,9 @@
     G.Story.onEvent({ type: 'bomb' });
   }
   function strike(s) { // a round of the gun: a puff where it lands, and a little harm
-    const p = s.pos, W = g.world, d = g.camera.position.distanceTo(p), wet = W.surfaceAt(p.x, p.z) === 'water' && p.y < G.SEA + 1.5, wall = W.collide(p, 1.5);
-    if (wet) G.fx.splash(p, 0.5); else { G.fx.fire.spawn(p.x, p.y + 0.4, p.z, 0, 2, 0, 0.16, 2.6, 1, 1, 0.75, 0.4, 1, 0, 0); G.fx.smoke.spawn(p.x, p.y + 0.5, p.z, (rnd() - 0.5) * 4, 4 + rnd() * 5, (rnd() - 0.5) * 4, 1.3 + rnd(), 1, 5.5, wall ? 0.6 : 0.5, wall ? 0.58 : 0.44, wall ? 0.55 : 0.35, 0.6, 1.3, 1.5); if (rnd() < 0.4) G.fx.chunks.spawn(p.x, p.y + 0.6, p.z, (rnd() - 0.5) * 12, 5 + rnd() * 10, (rnd() - 0.5) * 12, 0.2 + rnd() * 0.25); }
-    if (G.audio.ctx && rnd() < 0.5) G.audio.explosion(d, 0.08); const r = W.blast(p, s.D.radius, s.D.power, null, true); api.subs(p, s.D.radius); G.Story.blast(p, s.D.radius, s.D);
+    const p = s.pos, W = g.world, d = g.camera.position.distanceTo(p), wet = W.surfaceAt(p.x, p.z) === 'water' && p.y < G.SEA + 1.5, ship = g.navy.touch(p, 2), wall = ship || W.collide(p, 1.5);
+    if (wet && !ship) G.fx.splash(p, 0.5); else { G.fx.fire.spawn(p.x, p.y + 0.4, p.z, 0, 2, 0, 0.16, 2.6, 1, 1, 0.75, 0.4, 1, 0, 0); G.fx.smoke.spawn(p.x, p.y + 0.5, p.z, (rnd() - 0.5) * 4, 4 + rnd() * 5, (rnd() - 0.5) * 4, 1.3 + rnd(), 1, 5.5, wall ? 0.6 : 0.5, wall ? 0.58 : 0.44, wall ? 0.55 : 0.35, 0.6, 1.3, 1.5); if (rnd() < 0.4) G.fx.chunks.spawn(p.x, p.y + 0.6, p.z, (rnd() - 0.5) * 12, 5 + rnd() * 10, (rnd() - 0.5) * 12, 0.2 + rnd() * 0.25); }
+    if (G.audio.ctx && rnd() < 0.5) G.audio.explosion(d, 0.08); const r = W.blast(p, s.D.radius, s.D.power, null, true); api.subs(p, s.D.radius); g.navy.hit(p, s.D.radius); G.Story.blast(p, s.D.radius, s.D);
     if (r.penalty) api.earn(-r.penalty, 'You hit your own base'); if (r.destroyed) { api.earn(r.money, r.destroyed + (r.destroyed === 1 ? ' building' : ' buildings') + ' destroyed'); r.names.slice(0, 2).forEach((n) => api.msg(n + ' destroyed', 'big')); if (r.names.indexOf('SAM site') >= 0) g.flares = g.spec.flares; }
   }
   function update(dt) {
@@ -56,11 +57,11 @@
     for (let i = shots.length - 1; i >= 0; i--) {
       const s = shots[i], D = s.D, k = D.kind; s.t += dt; let end = s.t > D.range / D.speed * 1.7 + 1;
       if (k === 'rocket') s.v = Math.min(D.speed, s.v + 750 * dt); else if (k === 'missile') {
-        s.v = Math.min(D.speed, s.v + 260 * dt); if (s.target && s.target.alive && s.target.m) s.to.copy(s.target.m.position); _a.copy(s.to); const d = _a.distanceTo(s.pos); _a.y += clamp((d - 350) * 0.16, 0, 130); _a.sub(s.pos).normalize(); // it climbs a little and comes down on the target from above
+        s.v = Math.min(D.speed, s.v + 260 * dt); const tg = s.target; if (tg && tg.alive) { if (tg.S) s.to.set(tg.x, G.SEA + 4, tg.z); else if (tg.m) s.to.copy(tg.m.position); } _a.copy(s.to); const d = _a.distanceTo(s.pos); _a.y += clamp((d - 350) * 0.16, 0, 130); _a.sub(s.pos).normalize(); // it climbs a little and comes down on the target from above
         const ang = s.dir.angleTo(_a), m = (s.t < 0.35 ? 0.2 : d < 400 ? 4 : 1.5) * dt; if (ang > 1e-4) s.dir.lerp(_a, Math.min(1, m / ang)).normalize();
       }
       const L = s.v * dt, n = Math.max(1, Math.ceil(L / (k === 'gun' ? 6 : 5))), x0 = s.pos.x, y0 = s.pos.y, z0 = s.pos.z; let hit = false;
-      for (let j = 0; j < n && !hit; j++) { s.pos.addScaledVector(s.dir, L / n); const gh = Math.max(W.groundHeight(s.pos.x, s.pos.z), G.SEA); if (s.pos.y <= gh) { s.pos.y = gh; hit = true; } else if (s.t > 0.06 && s.pos.y < gh + 330 && W.collide(s.pos, 0.6)) hit = true; else if (k !== 'gun' && s.pos.distanceToSquared(s.to) < 9) hit = true; }
+      for (let j = 0; j < n && !hit; j++) { s.pos.addScaledVector(s.dir, L / n); const gh = Math.max(W.groundHeight(s.pos.x, s.pos.z), G.SEA); if (s.pos.y <= gh) { s.pos.y = gh; hit = true; } else if (s.t > 0.06 && (s.pos.y < gh + 330 && W.collide(s.pos, 0.6) || g.navy.touch(s.pos, 0.5))) hit = true; else if (k !== 'gun' && s.pos.distanceToSquared(s.to) < 9) hit = true; }
       s.mesh.position.copy(s.pos); if (k === 'gun') s.mesh.scale.z = clamp(s.t * 8, 0.2, 1); s.mesh.quaternion.setFromUnitVectors(FWD, s.dir);
       if (k !== 'gun') { // smoke laid evenly along the way it came
         s.acc += L; const st = k === 'rocket' ? 5 : 3.2, burn = k === 'rocket' ? 1.1 : 3; if (s.t < burn) { for (; s.acc > st; s.acc -= st) { const q = s.acc / Math.max(L, 1e-3); G.fx.trail(s.pos.x + (x0 - s.pos.x) * Math.min(1, q), s.pos.y + (y0 - s.pos.y) * Math.min(1, q), s.pos.z + (z0 - s.pos.z) * Math.min(1, q), k === 'rocket' ? 0.55 : 0.8, k === 'rocket' ? 0.34 : 0.5, k === 'rocket' ? 1.5 : 2.6); } burst(s.pos.x - s.dir.x, s.pos.y - s.dir.y, s.pos.z - s.dir.z, k === 'rocket' ? 0.8 : 1.2, 0.05, 0, 0, 0); } else s.acc = 0;
