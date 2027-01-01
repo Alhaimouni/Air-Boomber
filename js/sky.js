@@ -143,7 +143,7 @@
           c *= (1.0 - space); c += haze * mix(vec3(0.30, 0.55, 1.0), vec3(1.0), exp(-h * 90.0)) * exp(-h * 42.0) * space; vec3 dc = mix(uSunC / max(max(uSunC.r, uSunC.g), 1e-3), vec3(1.0), 0.15) * smoothstep(-0.03, 0.0, sun.y); // the disc stays bright to the end, only redder
           c += dc * vec3(1.0,0.93,0.8) * (smoothstep(0.999925, 0.999965, s) * mix(14.0, 45.0, uDay) + pow(s, 5000.0) * 3.0) * disc * uSee * uSee * step(-0.012, d.y);
           c = mix(c, uFogA, uIn);
-          gl_FragColor = vec4(c * gain, 1.0);
+          gl_FragColor = vec4(c * gain, uWx[0].z < 0.9 ? 1.0 : 1.0 - disc); /* open sky leaves 0 in alpha, which is how the glare of the sun finds it (js/render.js). Straight on the canvas (exponent below 1) that would be a hole in the page */
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
           if (uWx[0].x > 0.5) { vec3 w = wxSee(wxGet(d * 160000.0)); if (w.y > 0.0) gl_FragColor.rgb = wxMix(gl_FragColor.rgb, uWx[0].z < 0.9 ? uFogD : haze, w, uWx[0].z); }

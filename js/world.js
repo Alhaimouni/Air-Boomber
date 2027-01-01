@@ -524,7 +524,7 @@
       c = mix(c, vec3(0.52), (aab(a, -0.1, 0.1, w) * aab(fract(p.y / 9.0), 0.0, 0.4, w / 9.0) + aab(a, vSt.z - 0.75, vSt.z - 0.6, w)) * 0.75); if (nl > 0.0) gPool = vec3(1.0, 0.8, 0.55) * 0.14 * nl;`, 'field');
   function makeCityMaterial(env) {
     const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0.0, side: T.DoubleSide });
-    m.onBeforeCompile = cityPatch; G.sunShadow(m); if (env) { m.envMap = env; m.envMapIntensity = 1; } return m;
+    m.onBeforeCompile = cityPatch; G.sunShadow(m); if (env) { m.envMap = env; m.envMapIntensity = 1; m.defines = Object.assign(m.defines || {}, { OWN_GROUND: 1 }); } return m; /* towers mirror streets of their own */
   }
 
   // ---------- World
@@ -784,40 +784,45 @@ ${far ? '' : `/* the edge of a town: gardens, paddocks, yards and waste ground, 
           .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= cloudShade(vTp.xz); reflectedLight.indirectDiffuse += diffuseColor.rgb * uWx[' + (G.WX.S0 + 3) + '].rgb * (0.38 + 0.62 * gWx) * mix(vec3(0.10, 0.10, 0.08), vec3(0.17, 0.25, 0.38), gN.y * 0.5 + 0.5);');
       };
       G.sunShadow(landMat); const key = 'land' + (far ? 1 : 0); landMat.customProgramCacheKey = () => key; return landMat; };
-      this.land = new TR.Land(this.scene, hs, SIZE, makeLand(false)); heightU.value = this.land.tex;
+      this.land = new TR.Land(this.scene, hs, SIZE, makeLand(false)); heightU.value = this.land.tex; G.LandLight.build(hs, TR.NF, cim, CS, CITIES);
       this.abroad = new TR.Land(this.scene, null, LD.FS, makeLand(true), LD.patches());
       // Animated sea: two long swells plus scrolling ripples from the noise picture, shallows and surf from the height map.
       // It is laid only where there is water, so the GPU spends nothing on sea hidden under the land.
-      const seaU = this.seaU = { time: { value: 0 }, amp: { value: 1 } };
+      const seaU = this.seaU = { time: { value: 0 }, amp: { value: 1 }, wind: { value: 0.35 } }; // wind: 0 calm, 1 a storm
       // far: the ocean beyond the home map. It is one sheet that closes round the whole planet, so it has no edge
-      const makeSea = (far) => { const seaMat = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.10, metalness: 0 }); seaMat.customProgramCacheKey = () => 'sea' + (far ? 1 : 0); seaMat.onBeforeCompile = (sh) => {
-        Object.assign(sh.uniforms, U, LD.U, { uTime: seaU.time, uAmp: seaU.amp });
+      const makeSea = (far) => { const seaMat = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.10, metalness: 0 }); seaMat.defines.WATER = 1; seaMat.customProgramCacheKey = () => 'sea' + (far ? 1 : 0); seaMat.onBeforeCompile = (sh) => {
+        Object.assign(sh.uniforms, U, LD.U, { uTime: seaU.time, uAmp: seaU.amp, uWind: seaU.wind });
         sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;' + LD.BEND).replace('#include <begin_vertex>', `#include <begin_vertex>\nvWp = (modelMatrix * vec4(transformed, 1.0)).xyz; transformed = bend(transformed);`);
         sh.fragmentShader = sh.fragmentShader
           .replace('#include <common>', `#include <common>
-            varying vec3 vWp; uniform vec2 uAnchor; uniform sampler2D tOcean; ${far ? LD.FAR + LD.GLOBE : ''} uniform float uTime; uniform float uAmp; uniform sampler2D tDet; uniform sampler2D tGeo; uniform float uCloudT; ${far ? '' : SHORE}
+            varying vec3 vWp; uniform vec2 uAnchor; uniform sampler2D tOcean; ${far ? LD.FAR + LD.GLOBE : ''} uniform float uTime; uniform float uAmp; uniform float uWind; uniform sampler2D tDet; uniform sampler2D tGeo; uniform float uCloudT; ${far ? '' : SHORE}
             ${TR.CLOUDS}`)
           .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
             vec2 p = vWp.xz; ${far ? `float depth = max(abs(p.x), abs(p.y)) < ${(LD.FH - 2000).toFixed(1)} ? ${SEA.toFixed(1)} - farGround(p).x : 74.0; if (depth < -5.5) discard;`
             : `float depth = -((texture2D(tGeo, ${GUV}).a - 0.5) * 24.0); if (depth < -5.7) discard; if (depth < 5.0 && length(vWp - cameraPosition) < 9000.0) { depth = -waterline(p); if (depth < 0.0) discard; } /* metres of water */`}`)
           .replace('#include <color_fragment>', `#include <color_fragment>
             float sDist = length(vWp - cameraPosition), sFade = uAmp / (1.0 + sDist * 0.00016);
-            vec2 q1 = p * 0.0021 + uTime * vec2(0.0031, 0.0019), q2 = p.yx * 0.0083 + uTime * vec2(-0.0068, 0.0052), q3 = mat2(0.80, 0.60, -0.60, 0.80) * p * 0.029 + uTime * vec2(0.021, -0.017);
-            vec4 w1 = texture2D(tDet, q1), w2 = texture2D(tDet, q2), w3 = texture2D(tDet, q3 + w1.r * 0.6), wl = texture2D(tDet, p * 0.00017 + 0.6); if (sDist > 30000.0) wl = mix(wl, textureLod(tDet, p * 0.0000059 + 0.1, 0.0), smoothstep(30000.0, 160000.0, sDist) * 0.85);
-            float ph1 = dot(p, vec2(0.0168, 0.0126)) + uTime * 0.9 + w1.r * 5.0, ph2 = dot(p, vec2(-0.0235, 0.0404)) + uTime * 1.3 + w1.g * 4.0;
-            vec2 sw = vec2(0.8, 0.6) * cos(ph1) * 0.030 + vec2(-0.5, 0.86) * cos(ph2) * 0.032; sw *= clamp(1.3 - sDist / 1400.0, 0.0, 1.0) * (0.35 + 1.3 * smoothstep(0.35, 0.65, wl.r * 0.5 + w1.g * 0.5)); if (sDist < 700.0) sw += (texture2D(tDet, p * 0.093 + w2.rg * 0.4 + uTime * vec2(0.05, 0.03)).ba - 0.5) * 0.5 * (1.0 - sDist / 700.0); sw += (w1.ba - 0.5) * 0.22 + (w2.ba - 0.5) * 0.42 + (w3.ba - 0.5) * 0.55;
+            /* everything runs before the wind (WD): crests lie across it, three sizes of them, each as fast as real waves of its length, and turned a little against each other */
+            const vec2 WD = vec2(0.906, 0.423); const mat2 T1 = mat2(0.906, -0.423, 0.423, 0.906), T2 = mat2(0.707, -0.707, 0.707, 0.707), T3 = mat2(0.988, -0.156, 0.156, 0.988); /* T * p: along the run of the waves, and across */
+            vec2 e1 = T1 * p, e2 = T2 * p, e3 = T3 * p; const vec2 ST = vec2(1.0, 0.42); vec4 w1 = texture2D(tDet, e1 * ST * 0.0021 - vec2(uTime * 0.0200, 0.0)), w2 = texture2D(tDet, e2 * ST * 0.0079 - vec2(uTime * 0.038, 0.0) + 0.31), w3 = texture2D(tDet, e3 * ST * 0.027 - vec2(uTime * 0.070, 0.0) + w1.r * 0.25), wl = texture2D(tDet, p * 0.00017 + 0.6), wg = texture2D(tDet, e1.yx * vec2(0.00061, 0.00037) + wl.rg * 0.2 - uTime * vec2(0.0, 0.002)); if (sDist > 30000.0) wl = mix(wl, textureLod(tDet, p * 0.0000059 + 0.1, 0.0), smoothstep(30000.0, 160000.0, sDist) * 0.85);
+            float ph1 = dot(p, vec2(0.0380, 0.0177)) - uTime * 0.64 + w1.r * 3.0 + wl.g * 9.0, ph2 = dot(p, vec2(0.0330, 0.0560)) - uTime * 0.80 + w1.g * 4.0;
+            float gust = smoothstep(0.30, 0.72, wl.r * 0.5 + wg.r * 0.5); /* patches of fresher wind, darker and rougher from above */
+            vec2 sw = WD * cos(ph1) * 0.034 + vec2(0.508, 0.861) * cos(ph2) * 0.026; sw *= clamp(1.3 - sDist / 2600.0, 0.0, 1.0) * (0.4 + 1.2 * gust); if (sDist < 700.0) sw += (texture2D(tDet, p * 0.093 + w2.rg * 0.4 - WD * uTime * 0.07).ba - 0.5) * 0.45 * (1.0 - sDist / 700.0);
+            sw += ((w1.ba - 0.5) * ST * 0.34 * T1 + (w2.ba - 0.5) * ST * 0.60 * T2 + (w3.ba - 0.5) * ST * 0.70 * T3) * (0.62 + 0.6 * gust) * (0.75 + 0.7 * uWind);
             depth = max(depth, 0.0); float open = ${far ? '1.0' : `texture2D(tOcean, p / ${SIZE.toFixed(1)} + 0.5).r`}; vec4 gl = vec4(0.0);
             vec3 deepC = mix(vec3(0.034, 0.047, 0.034), mix(vec3(0.006, 0.030, 0.050), vec3(0.010, 0.044, 0.058), wl.r), open), shalC = mix(vec3(0.080, 0.082, 0.050), vec3(0.075, 0.180, 0.165), open); /* rivers carry silt, the open sea is clear */
             diffuseColor.rgb = mix(shalC, deepC, 1.0 - exp(-max(depth, 0.0) * ${far ? '0.09' : 'mix(0.55, 0.22, open)'}));
             sFade *= mix(0.45, 1.0, open); // lakes and rivers lie calmer than the sea
-            float cap = open * smoothstep(0.74, 0.92, w1.r * 0.45 + w2.g * 0.35 + (sin(ph1) * 0.5 + 0.5) * 0.28 + (wl.g - 0.5) * 0.3) * smoothstep(0.44, 0.62, w3.g * 0.45 + w2.r * 0.35 + w1.g * 0.2) * clamp(1.3 - sDist * 0.00022, 0.0, 1.0) * uAmp;
+            float crest = w1.r * 0.42 + w2.r * 0.40 + w3.r * 0.18 + (wg.g - 0.5) * 0.34 + (gust - 0.5) * 0.10, lim = 0.77 - 0.12 * uWind, cap = smoothstep(lim, lim + 0.07, crest) * smoothstep(0.40, 0.62, w3.g * 0.6 + w2.g * 0.4); /* a crest breaks where waves of all sizes stand on top of each other */
+            float trail = smoothstep(lim - 0.11, lim + 0.06, crest); if (trail > 0.0 && sDist < 5000.0) trail *= smoothstep(0.52, 0.80, textureLod(tDet, e1 * vec2(0.006, 0.055) - vec2(uTime * 0.008, 0.0), max(0.0, log2(sDist * 0.02))).g) * 0.30 * (1.0 - sDist / 5000.0); else trail = 0.0; /* and leaves thin foam drawn out down the wind */
+            cap = max(cap, trail) * open * clamp(1.4 - sDist * 0.00016, 0.0, 1.0) * uAmp;
             float surf = (1.0 - smoothstep(0.5, 2.6, depth + (w2.r - 0.5) * 2.2 + sin(uTime * 0.55 + w1.r * 12.0) * 0.5)) * (0.45 + 0.55 * w3.g) * open;
             cap = clamp(max(cap * 0.55, surf * 0.75), 0.0, 0.8); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.86, 0.88), cap);
             ${far ? 'float beyond = smoothstep(620000.0, 780000.0, length(p)); if (beyond > 0.0) { gl = globeAt(p + (texture2D(tDet, p * 0.0000019).rg - 0.5) * 2.4e5 + (texture2D(tDet, p.yx * 0.000011).rg - 0.5) * 5.0e4, sDist); gl.a *= beyond; diffuseColor.rgb = mix(diffuseColor.rgb, gl.rgb, gl.a); }' : ''} // land and cloud on the rest of the planet`)
           .replace('#include <normal_fragment_maps>', 'vec2 hq = p - uAnchor; float hl = length(hq), ha = hl > 40000.0 ? hl / 6371000.0 : 0.0; normal = normalize((viewMatrix * vec4(normalize(vec3(-sw.x * sFade * 1.7 * (1.0 - gl.a), cos(ha), -sw.y * sFade * 1.7 * (1.0 - gl.a)) + vec3(hq.x, 0.0, hq.y) * (sin(ha) / max(hl, 1.0))), 0.0)).xyz);')
-          .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor + 0.13 * clamp(sDist / 400.0, 0.0, 1.0) + 0.12 * clamp(sDist / 9000.0, 0.0, 1.0), 0.7, cap); roughnessFactor = mix(roughnessFactor, 1.0, gl.a);')
+          .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor + 0.13 * clamp(sDist / 400.0, 0.0, 1.0) + (0.15 + 0.08 * uWind + 0.05 * gust) * clamp(sDist / 7000.0, 0.0, 1.0), 0.7, cap); roughnessFactor = mix(roughnessFactor, 1.0, gl.a);')
           .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= (1.0 - cap) * (1.0 - gl.a);')
-          .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n{ float cs = cloudShade(vWp.xz); reflectedLight.directDiffuse *= cs; reflectedLight.directSpecular *= cs * cs; }');
+          .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n{ float cs = cloudShade(vWp.xz); reflectedLight.directDiffuse *= cs; reflectedLight.directSpecular *= cs * cs * mix(1.0, 0.35 + 2.6 * w3.r * w3.r * (0.4 + 1.2 * w2.g), uAmp * clamp(1.0 - sDist / 9000.0, 0.0, 1.0)); } /* the path of the sun breaks up into glints */');
       }; return seaMat; };
       this.seas = [new T.Mesh(this.land.seaGeometry(SEA + 0.5), makeSea(false)), new T.Mesh(LD.oceanGeometry(), makeSea(true))].map((sea, k) => { sea.renderOrder = 82 + k; sea.position.y = SEA; sea.frustumCulled = false; sea.matrixAutoUpdate = false; sea.updateMatrix(); this.scene.add(sea); return sea; });
     }

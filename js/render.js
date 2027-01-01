@@ -134,6 +134,7 @@
       const mk = (n) => { const dt = new T.DepthTexture(n, n, T.UnsignedIntType); dt.format = T.DepthFormat; dt.minFilter = dt.magFilter = T.LinearFilter; dt.compareFunction = T.LessEqualCompare; return new T.WebGLRenderTarget(n, n, { depthTexture: dt, minFilter: T.NearestFilter, magFilter: T.NearestFilter }); };
       this.r = renderer; this.a = mk(1024); this.b = mk(512); this.cam = new T.OrthographicCamera(-1, 1, 1, -1, 0.5, 6); this.cam.layers.set(3); this.s = new T.Scene(); this.s.matrixWorldAutoUpdate = false;
       this.s.overrideMaterial = new T.MeshBasicMaterial({ side: T.DoubleSide, colorWrite: false }); G.nearDepth(this.s.overrideMaterial); this.bias = new T.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1); this.m = new T.Matrix4(); this.c = new T.Vector3(); this.f = new T.Vector3(); this.d = new T.Vector3(); this.e = new T.Vector3(); this.l = new T.Vector3(); CK.tCkS.value = this.a.depthTexture; CK.tCkA.value = this.b.depthTexture;
+      [this.a, this.b].forEach((t) => { renderer.setRenderTarget(t); renderer.clear(); }); renderer.setRenderTarget(null); // with shadows off they are never drawn, and a shader refuses to run on a depth map that does not exist yet: the cockpit went missing
     }
     draw(rt, dir, out, view, keep) {
       const c = this.cam; c.position.copy(this.c).addScaledVector(dir, 3); c.up.copy(this.f); if (Math.abs(this.f.dot(dir)) > 0.95) c.up.set(0, 1, 0); c.lookAt(this.c); c.updateMatrixWorld(); c.updateProjectionMatrix();
@@ -162,7 +163,7 @@
   const LV = 5;
   class Post {
     constructor(renderer, scene, samples) {
-      this.r = renderer; this.scene = scene; this.samples = samples; this.ok = !!(renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float'));
+      this.air = true; this.r = renderer; this.scene = scene; this.samples = samples; this.ok = !!(renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float'));
       if (!this.ok) return;
       const o = { type: T.HalfFloatType, minFilter: T.LinearFilter, magFilter: T.LinearFilter, depthBuffer: false, generateMipmaps: false };
       // nobody reads the depth of the frame, so it is not copied out with the colours
@@ -177,7 +178,7 @@
         void main(){ vec3 c = texture2D(t, vUv).rgb * 4.0; c += (texture2D(t, vUv + vec2(px.x, 0.0)).rgb + texture2D(t, vUv - vec2(px.x, 0.0)).rgb + texture2D(t, vUv + vec2(0.0, px.y)).rgb + texture2D(t, vUv - vec2(0.0, px.y)).rgb) * 2.0;
           c += texture2D(t, vUv + px).rgb + texture2D(t, vUv - px).rgb + texture2D(t, vUv + vec2(px.x, -px.y)).rgb + texture2D(t, vUv + vec2(-px.x, px.y)).rgb; gl_FragColor = vec4(c / 16.0, 1.0); }`, { t: { value: null }, px: { value: new T.Vector2() } }, true);
       this.fin = qmat(`uniform sampler2D t; uniform sampler2D b; uniform vec4 shock[2]; uniform vec4 shockK[2]; uniform vec3 upV; uniform vec2 tanF; uniform float seed; varying vec2 vUv;
-        uniform int hzN; uniform vec4 hz[24]; uniform vec4 hzB; uniform vec4 hzO; uniform vec2 hzF; uniform sampler2D tNz;
+        uniform int hzN; uniform vec4 hz[24]; uniform vec4 hzB; uniform vec4 hzO; uniform vec2 hzF; uniform sampler2D tNz; uniform sampler2D ry; uniform vec4 sunV; uniform vec3 sunC; uniform vec4 mv;
         ${VALID}
         void main(){ vec2 uv = vUv;
           // a shock front is a shell of dense air. It bends light only where the line of sight grazes it, so each pixel looks for the place where its ray passes the centre most closely; below the ground there is no such place
@@ -188,13 +189,25 @@
             float s = 0.0; for (int i = 0; i < 24; i++) { if (i >= hzN) break; vec2 d = (p - hz[i].xy) * hz[i].z; s += hz[i].w * exp(-dot(d, d) * 1.7); }
             if (s > 0.01) { vec2 q = (p - hzO.xy) * hzF.x, n = textureLod(tNz, q - hzO.zw, 3.0).rg + textureLod(tNz, q * 2.0 + vec2(hzO.w, -hzO.z) + 0.37, 3.0).ba * 0.5 - 0.75; vec3 g = valid(texture2D(t, vUv).rgb);
               uv += n * min(s, 1.0) * hzF.y * (1.0 - 0.85 * smoothstep(1.2, 3.0, max(g.r, max(g.g, g.b)))) / vec2(tanF.x / tanF.y, 1.0); } } } // the flame itself keeps its shape
-          vec3 c = valid(texture2D(t, uv).rgb) + texture2D(b, uv).rgb * 0.3; c *= 1.0 + lens;
+          vec4 tx = texture2D(t, uv); vec3 c = valid(tx.rgb);
+          // ground that rushes past close by smears while the shutter is open. How near it is stands in alpha (js/landlight.js); the aircraft travels with the camera and stays sharp
+          if (mv.w > 0.0 && tx.a > 1.0) { float far = 100.0 / (tx.a - 1.0); if (far > mv.w) { vec3 P = ray * far, Q = P - mv.xyz; Q.z = min(Q.z, -1.0); vec2 d = (Q.xy / -Q.z - P.xy / -P.z) / tanF * 0.5; d *= smoothstep(mv.w, mv.w * 1.5, far) * min(1.0, 0.028 / max(length(d * vec2(tanF.x / tanF.y, 1.0)), 1e-5));
+            if (dot(d, d) > 1.5e-6) { float n = 1.0, j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5, lim = 1.0 + 100.0 / mv.w; for (int i = 0; i < 5; i++) { vec4 s = textureLod(t, uv + d * ((float(i) + 0.5 + j) / 5.0 - 0.5), 0.0); if (s.a < lim) { c += valid(s.rgb); n += 1.0; } } c /= n; } } }
+          c += texture2D(b, uv).rgb * 0.3; c *= 1.0 + lens;
+          // the sun in one's eyes: light scattered in the air and the lens, with the shadows of whatever stands before the sun drawn through it
+          if (sunV.w > 0.0) { float s = max(dot(ray, sunV.xyz), 0.0), s2 = s * s, s8 = s2 * s2; s8 *= s8; float r = texture2D(ry, vUv).r; c += sunC * sunV.w * r * (s2 * s2 * 0.05 + s8 * s8 * 0.11 + pow(s, 90.0) * 0.16); }
           vec2 q = vUv - 0.5; c *= 1.0 - dot(q, q) * 0.34;
           gl_FragColor = vec4(c, 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
           vec3 o = gl_FragColor.rgb; o = mix(o, o * o * (3.0 - 2.0 * o), 0.16);
-          o += (fract(sin(dot(gl_FragCoord.xy + seed, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.012; gl_FragColor = vec4(o, 1.0); }`, { t: { value: this.rt.texture }, b: { value: this.mips[0].texture }, shock: { value: [new T.Vector4(), new T.Vector4()] }, shockK: { value: [new T.Vector4(), new T.Vector4()] }, upV: { value: new T.Vector3() }, tanF: { value: new T.Vector2() }, seed: { value: 0 }, hzN: { value: 0 }, hz: { value: Array.from({ length: 24 }, () => new T.Vector4()) }, hzB: { value: new T.Vector4() }, hzO: { value: new T.Vector4() }, hzF: { value: new T.Vector2() }, tNz: { value: G.AF.noise() } });
+          o += (fract(sin(dot(gl_FragCoord.xy + seed, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.012; gl_FragColor = vec4(o, 1.0); }`, { t: { value: this.rt.texture }, b: { value: this.mips[0].texture }, shock: { value: [new T.Vector4(), new T.Vector4()] }, shockK: { value: [new T.Vector4(), new T.Vector4()] }, upV: { value: new T.Vector3() }, tanF: { value: new T.Vector2() }, seed: { value: 0 }, hzN: { value: 0 }, hz: { value: Array.from({ length: 24 }, () => new T.Vector4()) }, hzB: { value: new T.Vector4() }, hzO: { value: new T.Vector4() }, hzF: { value: new T.Vector2() }, tNz: { value: G.AF.noise() }, ry: { value: null }, sunV: { value: new T.Vector4() }, sunC: { value: new T.Vector3() }, mv: { value: new T.Vector4() } });
+      // from each point towards the sun: how much of the way is open sky
+      this.ray = new T.WebGLRenderTarget(4, 4, o); this.fin.uniforms.ry.value = this.ray.texture;
+      this.rays = qmat(`uniform sampler2D t; uniform vec2 sun; varying vec2 vUv;
+        void main(){ vec2 d = sun - vUv; float l = length(d); d *= min(1.0, 0.75 / max(l, 1e-4)); float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), s = 0.0, n = 0.0;
+          for (int i = 0; i < 28; i++) { float k = (float(i) + j) / 28.0, w = 0.35 + k; vec2 q = clamp(vUv + d * k, 0.002, 0.998); s += w * (1.0 - min(textureLod(t, q, 0.0).a, 1.0)); n += w; }
+          s /= n; gl_FragColor = vec4(s * s * (3.0 - 2.0 * s), 0.0, 0.0, 1.0); }`, { t: { value: null }, sun: { value: new T.Vector2() } });
 
       this.fin.toneMapped = true;
       // what the outside view leaves out: the places the cockpit will cover, drawn first as nothing but depth
@@ -203,10 +216,10 @@
     }
     size() {
       const s = this.r.getDrawingBufferSize(this.sz); if (this.rt.width === s.x && this.rt.height === s.y) return;
-      this.rt.setSize(s.x, s.y); let w = s.x, h = s.y; this.mips.forEach((m) => { w = Math.max(2, w >> 1); h = Math.max(2, h >> 1); m.setSize(w, h); });
+      this.rt.setSize(s.x, s.y); this.ray.setSize(Math.max(2, s.x >> 2), Math.max(2, s.y >> 2)); let w = s.x, h = s.y; this.mips.forEach((m) => { w = Math.max(2, w >> 1); h = Math.max(2, h >> 1); m.setSize(w, h); });
     }
     pass(mat, src, dst) { const R = this.r; mat.uniforms.t.value = src.texture; if (mat.uniforms.px) mat.uniforms.px.value.set(1 / src.width, 1 / src.height); this.quad.material = mat; R.setRenderTarget(dst); R.render(this.qs, this.qc); }
-    render(camera, cockpit, shocks, haze) { // haze: from G.haze, or nothing
+    render(camera, cockpit, shocks, haze, move) { // haze: from G.haze, or nothing; move: how far the camera travels while the shutter is open (metres in the world, w: what is nearer than this travels along), or nothing
       const R = this.r, M = this.mips, S = this.scene; this.size();
       const au = R.shadowMap.autoUpdate, ac = R.autoClear, D = G.depth; R.setRenderTarget(this.rt);
       if (cockpit) { // laid down first as bare depth, so that nothing outside is worked out behind it; then the world; then the cockpit itself, with the depth started afresh
@@ -224,6 +237,9 @@
       // shock: centre as the camera sees it, radius. shockK: strength, thickness, ground level against the eye, how much the front shows as a pale line (weaker from the cockpit: this pass cannot tell the instrument panel from the view)
       for (let i = 0; i < 2; i++) { const s = shocks && shocks[i], u = U.shock.value[i], k = U.shockK.value[i]; k.x = 0; if (!s) continue; const v = this.v.copy(s.p).applyMatrix4(camera.matrixWorldInverse), d = v.length(); u.set(v.x, v.y, v.z, s.r); k.set(s.k * (cockpit ? 0.4 : 1), s.r * (s.gy === undefined ? 0.16 : 0.05) + d * 0.012, (s.gy === undefined ? -1e6 : s.gy) - camera.position.y, s.gy === undefined || cockpit ? 0 : 0.02); }
       U.hzN.value = haze ? haze.n : 0; if (haze) { U.hz.value = haze.d; U.hzB.value = haze.box; U.hzO.value = haze.o; U.hzF.value = haze.f; }
+      { const K = G.Sky, v = this.v.copy(K.sun).transformDirection(camera.matrixWorldInverse), l = K.light, k = cockpit || !this.air || K.el < -1.2 ? 0 : K.seeSun * G.smoothstep(0.02, 0.25, -v.z); U.sunV.value.set(v.x, v.y, v.z, k); U.sunC.value.set(l[0], l[1] * 0.93, l[2] * 0.8);
+        if (k > 0.01) { this.rays.uniforms.sun.value.set(v.x / -v.z / U.tanF.value.x * 0.5 + 0.5, v.y / -v.z / U.tanF.value.y * 0.5 + 0.5); this.pass(this.rays, this.rt, this.ray); } else U.sunV.value.w = 0; }
+      U.mv.value.w = 0; if (move) { const v = this.v.set(move.x, move.y, move.z), m = v.length(); if (m > 1e-4) { v.transformDirection(camera.matrixWorldInverse).multiplyScalar(m); U.mv.value.set(v.x, v.y, v.z, move.w); } }
       this.pass(this.fin, this.rt, null); R.autoClear = ac; R.shadowMap.autoUpdate = au;
     }
   }
