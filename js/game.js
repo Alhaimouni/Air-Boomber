@@ -186,7 +186,7 @@
     const own = owns(s.id);
     $('btnBuy').classList.toggle('hidden', own); $('btnBuy').disabled = save.money < s.price;
     $('btnBuy').textContent = 'Buy for ' + G.money(s.price);
-    save.last = hIdx; persist(); refreshMoney(); modeUI();
+    save.last = hIdx; persist(); refreshMoney(); modeUI(); G.Cockpits.need(s.id);
   }
   function buildHangarModel() {
     const s = hSpec();
@@ -237,7 +237,7 @@
     const s = g.spec = G.X15.spec(G.Maks.spec(g.forceSpec || G.AIRCRAFT[hIdx], !g.forceSpec && g.mode === 'free' && maksOn())); wing.toggle(false);
     G.audio.init(); G.audio.setAircraft(s);
     if (g.model) scene.remove(g.model);
-    g.model = G.buildAircraft(s, { paint: g.forcePaint || g.boarding || paintOf(s.id) }); scene.add(g.model); warmModel(); if (s.weapons.length && !s.heli) G.Release.hull(g.model, s); G.Heli.arms.clear();
+    g.model = G.buildAircraft(s, { paint: g.forcePaint || g.boarding || paintOf(s.id) }); scene.add(g.model); warmModel(); { const m = g.model; G.Cockpits.later(m, s, () => g.model === m && g.state === 'fly'); } if (s.weapons.length && !s.heli) G.Release.hull(g.model, s); G.Heli.arms.clear();
     g.flight = s.rocket ? new G.RocketFlight(s) : s.drop ? new G.X15.Flight(s) : s.heli ? new G.HeliFlight(s) : new G.Flight(s); if (s.drop) air = false;
     if (s.rocket) { air = false; G.Moon.init(scene, moon, g.world); }
     if (!s.rocket) G.Space.stop();

@@ -84,6 +84,7 @@
   function needle(x, a) { x.save(); x.translate(128, 128); x.rotate(a); x.shadowColor = 'rgba(0,0,0,0.8)'; x.shadowBlur = 6; x.shadowOffsetY = 3; x.fillStyle = '#f6f6f0'; x.beginPath(); x.moveTo(-24, -4); x.lineTo(84, -2.6); x.lineTo(98, 0); x.lineTo(84, 2.6); x.lineTo(-24, 4); x.fill(); x.shadowBlur = 0; x.fillStyle = '#16181a'; x.beginPath(); x.arc(0, 0, 13, 0, 7); x.fill(); x.restore(); }
 
   G.drawPanel = function (g) {
+    if (g.model && g.model.userData.cp && g.model.userData.cp.real) { G.Cockpits.draw(g); return; }
     const c = G.panelCanvas, x = c.getContext('2d'), f = g.flight, e = f.euler(), s = g.spec || {}, L = FIGHTER[s.id] || HEAVY[s.id], used = new Set((L ? (L.scr || L.pil.concat(L.mid)) : [[0], [1]]).map((q) => q[0])), bus = s.id === 'a320' || s.id === 'beluga';
     const U = G.units, mt = U.metric, spd = U.spd(f.ias), alt = f.pos.y * (mt ? 1 : G.FT), hdg = ((-e.y * 57.2958) % 360 + 360) % 360, w = g.currentWeapon ? g.currentWeapon() : null, hot = f.brakeTemp > 520;
     const T0 = (i, fn) => { if (!used.has(i)) return; const t = TILE[i]; x.save(); x.beginPath(); x.rect(t[0], t[1], t[2], t[2]); x.clip(); x.translate(t[0], t[1]); fn(); x.restore(); };
@@ -207,7 +208,7 @@
 
   // ---------- building one
   K.addCockpit = function (model, s) {
-    const c = new T.Group(), ud = model.userData, P = ud.cp = {}, e = s.cam.cockpit, heavy = !!HEAVY[s.id], L = FIGHTER[s.id] || HEAVY[s.id] || FIGHTER.f16, civ = !!s.civil; c.position.set(e[0], e[1], e[2]);
+    const c = new T.Group(), ud = model.userData, P = ud.cp = {}, e = s.cam.cockpit, heavy = !!HEAVY[s.id], real = K.realPit && K.realPit(s.id), /* modelled after the real one: js/pit.js */ L = FIGHTER[s.id] || HEAVY[s.id] || FIGHTER.f16, civ = !!s.civil; c.position.set(e[0], e[1], e[2]);
     const mk = (col, r, mt) => new T.MeshStandardMaterial({ color: col, roughness: r, metalness: mt || 0, envMapIntensity: 0.6 }); // no bump maps: on the rounded edges they show as white glitter
     const col = FACE[L.face], frame = heavy ? mk(0x3c4248, 0.6, 0.1) : mk((ud.baseColor || new T.Color(0x6a7078)).clone().multiplyScalar(0.42), 0.55, 0.2);
     const dark = mk(0x17191c, 0.85, 0), rubber = mk(0x101113, 0.95, 0), mid = mk(new T.Color(col[1]).multiplyScalar(0.9), 0.75, 0), grey = mk(new T.Color(col[0]), 0.7, 0), trim = mk(0x8f969d, 0.35, 0.8), hood = mk(0x2a2d31, 1, 0),
@@ -323,7 +324,8 @@
       if (P.wheel) P.turn = arm(-1, P.wheel, [gx, gy - 0.5, 0], [0, 0, 0], { r: 0.0175, short: 1 }, { turn: 1 }); else arm(-1, stick, [gx, gy, gz], [0, 0, 0], { stick: 1, trig: 1 });
       const hold = Math.min(nT, Math.max(2, Math.floor(0.12 / gap))); P.thrP = [cx - (nT > hold ? (nT - hold) / 2 * gap : 0) + 0.004, -0.5, -0.2, 0.15]; const th = P.thr = new T.Group(); put(th, P.thrP[0], -0.35, -0.2); P.thrZ = -0.2; P.thrRange = 0;
       arm(1, th, [0, 0, 0], [0, 0, Math.PI / 2 - 0.12], { r: 0.024 }, { out: 0.7 });
-    } else {
+    } else if (real) real(c, P, s, { arm, body: (z) => body(z, null, true), gm });
+    else {
       const skinM = lined(new T.Color(col[1]).multiplyScalar(1.0), 'sheet', 0.75), coam = lined(0x33363a, 'stitch', 1), tag = (key, w, h, x, y, z, ry, bg, lines) => { const m = flatP(w, h, pic(print('tag' + key, Math.round(w * 4000), Math.round(h * 4000), (q, W, H) => { q.fillStyle = bg; q.fillRect(0, 0, W, H); q.strokeStyle = q.fillStyle = bg === '#111' ? '#f0c62a' : '#ffffff'; q.lineWidth = 4; q.strokeRect(5, 5, W - 10, H - 10); const fs = H * 0.62 / lines.length; q.font = 'bold ' + Math.round(Math.min(fs, W / 5.2)) + 'px Arial, sans-serif'; lines.forEach((t, i) => q.fillText(t, W / 2, H * (0.5 + (i - (lines.length - 1) / 2) * 0.72 / lines.length), W - 20)); }))); m.rotation.y = ry; put(m, x, y, z); return m; };
       put(M(1.06, 0.04, 1.75, dark), 0, -1.03, -0.2); put(M(1.06, 0.768, 0.04, skinM), 0, -0.646, -1.1); put(M(1.06, 0.86, 0.05, skinM), 0, -0.6, 0.66); put(rbox(0.98, 0.06, 0.32, 0.02, frame), 0, -0.21, 0.54);     // floor, bulkheads, rear deck
       [-1, 1].forEach((sd) => {
