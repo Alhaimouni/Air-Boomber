@@ -1294,7 +1294,7 @@ ${far ? '' : `/* the edge of a town: gardens, paddocks, yards and waste ground, 
     fellHomes(p, R) {
       const d = new T.Object3D(), c = new T.Color(), ims = new Set(); let n = 0;
       for (let i = Math.floor((p.x - R) / 500); i <= Math.floor((p.x + R) / 500); i++) for (let j = Math.floor((p.z - R) / 500); j <= Math.floor((p.z + R) / 500); j++) (this.homes.get(i + ',' + j) || []).forEach((h) => {
-        const q = h[0]; if (q.down || Math.hypot(q[0] - p.x, q[2] - p.z) > R || p.y - q[1] > R || G.devGuard(q[0], q[2], 0)) return; q.down = true; n++; q[3] *= 1.12; q[5] *= 1.08; q[4] *= q[4] > 0 ? 0.13 + 0.07 * Math.random() : 1; q[7] = [0x5c564e, 0x6e675c, 0x4a4540][n % 3];
+        const q = h[0]; if (q.down || Math.hypot(q[0] - p.x, q[2] - p.z) > R || p.y - q[1] > R || G.devGuard(q[0], q[2], 0)) return; q.down = true; n++; q[3] *= 1.12; q[5] *= 1.08; q[4] *= q[4] > 0 ? 0.13 + 0.07 * Math.random() : 1; q[7] = [0xb4aa9a, 0xc8beac, 0x989084][n % 3];
         d.position.set(q[0], q[1], q[2]); d.scale.set(q[3], q[4], q[5]); d.rotation.set(0, q[6], 0); d.updateMatrix(); h[1].setMatrixAt(h[2], d.matrix); h[1].setColorAt(h[2], c.set(q[7])); ims.add(h[1]); });
       ims.forEach((m) => { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }); if (n && this.close) this.close.at.x = 1e9; return n;
     }
