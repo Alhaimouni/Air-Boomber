@@ -219,7 +219,7 @@
   const maksOn = () => !!save.maks && save.mode === 'free'; // the spaceplane rides along in free flight only
   function toHangar() {
     G.Flex.rest();
-    G.Walk.reset(); g.state = 'hangar'; save.weather = 'clear'; /* a chosen weather lasts for one flight and its restarts */ G.Story.clear(); g.weather.off_(); G.Sky.indoor(); persist(); if (document.pointerLockElement) document.exitPointerLock();
+    G.Walk.reset(); g.state = 'hangar'; save.weather = 'clear'; /* a chosen weather lasts for one flight and its restarts */ G.Story.clear(); g.weather.off_(); G.Sky.indoor(); G.LandLight.indoor(); persist(); if (document.pointerLockElement) document.exitPointerLock();
     ['pause', 'summary', 'help'].forEach((id) => $(id).classList.add('hidden'));
     $('hangar').classList.remove('hidden'); $('flightUI').classList.add('hidden'); g.hctx.clearRect(0, 0, g.W, g.H);
     G.audio.silence(); $('objective').classList.add('hidden'); hShown = ''; showHangarAircraft(); G.Menu.go(!g.mode ? 'home' : g.mode === 'story' ? 'story' : 'plane');
@@ -249,7 +249,7 @@
     const CV = G.CARRIER; let fromCarrier = !air && apIdx === G.AIRPORTS.length;
     if (s.rocket || s.drop) fromCarrier = false;
     if (fromCarrier && s.span > 22) { fromCarrier = false; g.tooBig = true; } else g.tooBig = false;
-    g.cat = fromCarrier;
+    g.cat = fromCarrier; G.AIRPORTS.forEach((a) => g.world.scars.mend(a.x + 150, a.z, 2100)); // the runways have been repaired since the last flight
     if (fromCarrier) { ap = g.homeAp = CV; g.flight.reset(new V3(CV.x - 4, CV.deckY + s.gearH, CV.z - 30), 0, 0); }
     else if (s.rocket) { ap = g.homeAp = G.PAD; g.flight.reset(new V3(G.PAD.x, s.gearH, G.PAD.z)); G.Space.start(s); }
     else if (s.drop) G.X15.begin(ap);
@@ -481,18 +481,18 @@
       G.fx.megaBlast(p, R, camera.position); G.audio.megaBlast(d, R / 1500);
       res = g.world.wipe(p, R, b.def.power); if (pd < R * 2.6) g.shocks.push({ t: pd / 450, dmg: pd < R * 1.3 ? 200 : 70 });
     } else if (b.def.pen) { // deep under the ground: earth thrown up, and whatever stands above loses its footing
-      G.fx.explosion(p, R, camera.position, {}); if (g.world.surfaceAt(p.x, p.z) !== 'water') for (let i = 0; i < 3; i++) G.fx.dirt(p, _c.set(0, 0, 0), 16 + i * 9); G.audio.explosion(d, R / 40); G.fx.shake = Math.max(G.fx.shake, clamp(900 / (d + 300), 0, 1.5));
+      G.fx.explosion(p, R, camera.position, { dig: true }); if (g.world.surfaceAt(p.x, p.z) !== 'water') for (let i = 0; i < 3; i++) G.fx.dirt(p, _c.set(0, 0, 0), 16 + i * 9); G.audio.explosion(d, R / 40); G.fx.shake = Math.max(G.fx.shake, clamp(900 / (d + 300), 0, 1.5));
       res = g.world.blast(p, R, b.def.power);
       if (pd < R * 0.7 && g.state === 'fly') hurt(90 * (1 - pd / (R * 0.7)), 'Caught in your own blast');
     } else {
-      const wl = g.world.wallAt(p); G.fx.explosion(p, R, camera.position, { n: wl }); G.audio.explosion(d, R / 50); if (wl || g.world.collide(p, R * 0.4)) G.audio.glass(d, R / 50);
+      const wl = g.world.wallAt(p); G.fx.explosion(p, R, camera.position, { n: wl, dig: true }); G.audio.explosion(d, R / 50); if (wl || g.world.collide(p, R * 0.4)) G.audio.glass(d, R / 50);
       res = g.world.blast(p, R, b.def.power);
       if (pd < R * 0.7 && g.state === 'fly') hurt(90 * (1 - pd / (R * 0.7)), 'Caught in your own blast');
       if (pd < R * 4 && g.state === 'fly' && !g.flight.onGround) { // pressure wave shoves the aircraft
         const k = 30 * (1 - pd / (R * 4)) * Math.min(1, 15000 / g.spec.mass + 0.3); _c.copy(g.flight.pos).sub(p).normalize(); g.flight.vel.addScaledVector(_c, k); g.flight.w.x += (Math.random() - 0.5) * k * 0.03; g.flight.w.z += (Math.random() - 0.5) * k * 0.06; G.fx.shake = Math.max(G.fx.shake, k / 25);
       }
     }
-    g.world.scars.hit(p, R, !!b.def.nuke); hitSubs(p, R); const storyHit = G.Story.blast(p, R, b.def);
+    g.world.scars.hit(p, R, !!b.def.nuke, b.def); hitSubs(p, R); const storyHit = G.Story.blast(p, R, b.def);
     if (res.penalty) earn(-res.penalty, 'You hit your own base');
     if (res.shield) msg('The ' + res.shield + ' cannot be destroyed', 'big');
     if (res.money) {
@@ -1046,6 +1046,8 @@
     { const w = g.state === 'fly' && !g.spec.rocket && g.flight.agl > 150 ? clamp(Math.max(g.spec.span, g.spec.length) * 0.62, 11, 90) : 90; if (sc.right !== w) { sc.left = sc.bottom = -w; sc.right = sc.top = w; sc.updateProjectionMatrix(); sun.shadow.normalBias = Math.max(0.018, 0.001 * w); } }
     sun.position.copy(at).addScaledVector(G.SUN, 500); sun.target.position.copy(at);
     const far = g.farShadow; if (far && !((g.spec.rocket || g.spec.space) && camera.position.y > 60000)) { _a.set(0, 0, -1).applyQuaternion(camera.quaternion); if (far.update(dt, camera.position, _a, !!eff().shadows, g.world.farDirty)) g.world.farDirty = false; }
+    { const gy = Math.max(g.world.groundHeight(at.x, at.z), G.SEA), A = g.weather.amb, wet = g.world.rawHeight(at.x, at.z) < G.SEA; // the mountains' shadows, and the ground in the aircraft's skin
+      G.LandLight.update(renderer, dt, !!eff().shadows && !(g.spec.rocket && camera.position.y > 60000), at, gy, wet, 1 - space); g.world.seaU.wind.value += (clamp(0.35 + Math.hypot(A.x, A.z) / 22, 0, 1) - g.world.seaU.wind.value) * Math.min(1, dt * 0.2); }
     g.weather.frame(dt, camera, 2 * Math.tan(camera.fov * 0.008727) / renderer.getDrawingBufferSize(_v2).y, clear, hdr, eff().fx);
     fx.setView(renderer.getDrawingBufferSize(_v2).y, camera, { density: Math.max(clear, K.inside * K.inside * 0.011) }, clamp(g.world.groundHeight(at.x, at.z), G.SEA, 0));
   }
@@ -1221,10 +1223,16 @@
 
   // overlay opacities are only written when they actually change, so an idle overlay costs no style work
   const elObj = $('objective'), elVig = $('vig'), elFlash = $('flash'), setOp = (el, v) => { v = Math.round(v * 200) / 200; if (el._op !== v) { el._op = v; el.style.opacity = v; } };
+  // how far the camera travels while its shutter is open: only low and fast is there anything near enough to smear
+  const _mv = new T.Vector4();
+  function rush() {
+    if (g.state !== 'fly' || !g.flight || g.spec.rocket || eff().fx < 0.7) return null; const f = g.flight, k = clamp(1 - f.agl / 900, 0, 1) * G.smoothstep(55, 130, f.V) * 0.009; if (k <= 0) return null;
+    return _mv.set(f.vel.x * k, f.vel.y * k, f.vel.z * k, g.view === 1 ? 6 : camera.position.distanceTo(f.pos) + Math.max(g.spec.span, g.spec.length) * 0.6);
+  }
   function renderWorld() {
     const cp = g.model && g.model.userData.cockpit; if (g.model && g.state === 'fly') G.Vapour.view(g.model, camera); if (!(g.spec && g.spec.rocket && G.Moon.away)) g.world.view(camera, scene.fog.density); if (g.state === 'cine' && cp) cp.visible = false;
     if (cp && cp.visible && g.view === 1) { const P = g.model.userData.cp, S = P.stick.rotation; P.light.move = S.x + S.z * 1.37 + P.thr.position.z * 3 + (P.co ? P.co.S.e * 0.4 : 0); g.cabin.update(cp, P.light, camera, eff().shadows); }
-    if (g.post && eff().post) { g.post.render(camera, cp && cp.visible && g.view === 1 ? cp : null, G.fx.shocks, g.state === 'fly' && g.view !== 1 && eff().fx >= 1 ? G.haze(g.model, g.flight, g.spec, camera, dtS, renderer.getDrawingBufferSize(_v2).y) : null); return; } // hot air only at high detail
+    if (g.post && eff().post) { g.post.render(camera, cp && cp.visible && g.view === 1 ? cp : null, G.fx.shocks, g.state === 'fly' && g.view !== 1 && eff().fx >= 1 ? G.haze(g.model, g.flight, g.spec, camera, dtS, renderer.getDrawingBufferSize(_v2).y) : null, rush()); return; } // hot air only at high detail
     renderer.setRenderTarget(null); renderer.render(scene, camera);
     if (cp && cp.visible && g.view === 1) {
       renderer.autoClear = false; renderer.shadowMap.autoUpdate = false; renderer.clearDepth(); camera.layers.set(1);

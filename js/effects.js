@@ -171,12 +171,12 @@
       this.mesh = new T.InstancedMesh(chunkGeo(), mat, n);
       this.mesh.instanceMatrix.setUsage(T.DynamicDrawUsage); this.mesh.frustumCulled = false; this.mesh.castShadow = false;
       const c = new T.Color(), d = new T.Object3D(); d.scale.set(0, 0, 0); d.updateMatrix();
-      for (let i = 0; i < n; i++) { const g = 0.25 + Math.random() * 0.3; this.mesh.setColorAt(i, c.setRGB(g, g * 0.97, g * 0.92)); this.mesh.setMatrixAt(i, d.matrix); }
+      for (let i = 0; i < n; i++) { const g = 0.13 + Math.random() * 0.15; this.mesh.setColorAt(i, c.setRGB(g, g * 0.97, g * 0.92)); this.mesh.setMatrixAt(i, d.matrix); }
       this.d = d; this.mesh.visible = false; scene.add(this.mesh);
     }
     // c: its colour (otherwise concrete), stone: it smokes where it strikes the ground
     spawn(x, y, z, vx, vy, vz, size, c, stone) {
-      const i = this.next, j = i * 3; if (c || this.own[i]) { const g = 0.25 + Math.random() * 0.3; this.mesh.setColorAt(i, this.c.setRGB(c ? c[0] : g, c ? c[1] : g * 0.97, c ? c[2] : g * 0.92)); this.mesh.instanceColor.needsUpdate = true; } this.own[i] = c ? 1 : 0; this.stone[i] = stone ? 1 : 0; this.next = (i + 1) % this.n;
+      const i = this.next, j = i * 3; if (c || this.own[i]) { const g = 0.13 + Math.random() * 0.15; this.mesh.setColorAt(i, this.c.setRGB(c ? c[0] : g, c ? c[1] : g * 0.97, c ? c[2] : g * 0.92)); this.mesh.instanceColor.needsUpdate = true; } this.own[i] = c ? 1 : 0; this.stone[i] = stone ? 1 : 0; this.next = (i + 1) % this.n;
       this.p[j] = x; this.p[j + 1] = y; this.p[j + 2] = z; this.v[j] = vx; this.v[j + 1] = vy; this.v[j + 2] = vz;
       this.r[j] = Math.random() * 6; this.r[j + 1] = Math.random() * 6; this.r[j + 2] = Math.random() * 6;
       this.w[j] = (Math.random() - 0.5) * 9; this.w[j + 1] = (Math.random() - 0.5) * 9; this.w[j + 2] = (Math.random() - 0.5) * 9;
@@ -303,9 +303,9 @@
       if (this.emitters.length > 80) this.emitters.shift();
     }
 
-    decal(p, r, deep) {
+    // a patch of soot. The holes bombs dig are made in js/scars.js (Scars.hit)
+    decal(p, r) {
       if (G.devGuard(p.x, p.z, r * 0.8)) return; // nor is its garden scorched
-      const w = G.game.world; if (deep && w && w.scars) { w.scars.mark(p, r); return; }
       const m = new T.Mesh(this.decalGeo, this.decalMat); m.position.set(p.x, (G.game.world ? G.game.world.groundHeight(p.x, p.z) : 0) + 0.45, p.z); m.rotation.y = Math.random() * 6.28; m.scale.set(r, 1, r); m.matrixAutoUpdate = false; m.updateMatrix(); this.scene.add(m);
       this.decals.push(m); if (this.decals.length > 160) this.scene.remove(this.decals.shift());
     }
@@ -319,7 +319,7 @@
       o = o || {}; const s = R / 50, rs = Math.sqrt(s), f = this.fire, sm = this.smoke, rnd = Math.random, q = clamp(this.quality || 1, 0.4, 1.4), N = (n) => Math.max(3, Math.round(n * q)), n = o.n, gy = G.game.world ? G.game.world.groundHeight(p.x, p.z) : 0, y = Math.max(p.y, gy + 1);
       const low = !o.air && p.y - gy < 25 * rs, dir = (sp, e0) => { const a = rnd() * 6.283, e = e0 + rnd() * (1.45 - e0), c = Math.cos(e); let x = Math.cos(a) * c, yy = Math.sin(e), z = Math.sin(a) * c; if (o.air || (n && !n.y)) yy = yy * 2 - 1; if (n) { const d = x * n.x + yy * n.y + z * n.z; if (d < 0) { x -= 2 * d * n.x; yy -= 2 * d * n.y; z -= 2 * d * n.z; } x += n.x * 0.55; yy += n.y * 0.55; z += n.z * 0.55; } return [x * sp, yy * sp, z * sp]; };
       const kind = low && !n && !o.hull && this.impacts.strike(p, R), wet = kind === 'water'; // open ground answers in its own way (js/impact.js)
-      if (kind) { if (!wet) { this.decal(p, R * 0.5, true); if (kind === 'soil') this.addEmitter({ x: p.x, y: gy + 2, z: p.z, size: 4 + 3 * s, life: 18 + 12 * s, fire: 5 + 3 * s }); } this.shock(p, R * 5, clamp(s, 0.5, 1.4) * (wet ? 0.6 : 1)); this.light(p, (wet ? 2500 : 7000) * s * s, wet ? 0.25 : 0.6); const d = camPos ? camPos.distanceTo(p) : 1000; this.shake = Math.max(this.shake, clamp(s * 130 / (d + 30), 0, 1.3)); return; }
+      if (kind) { if (!wet) { if (!o.dig) this.decal(p, R * 0.5); if (kind === 'soil') this.addEmitter({ x: p.x, y: gy + 2, z: p.z, size: 4 + 3 * s, life: 18 + 12 * s, fire: 5 + 3 * s }); } this.shock(p, R * 5, clamp(s, 0.5, 1.4) * (wet ? 0.6 : 1)); this.light(p, (wet ? 2500 : 7000) * s * s, wet ? 0.25 : 0.6); const d = camPos ? camPos.distanceTo(p) : 1000; this.shake = Math.max(this.shake, clamp(s * 130 / (d + 30), 0, 1.3)); return; }
       // the flash: a tenth of a second of white light
       f.spawn(p.x, y + 2 * s, p.z, 0, 0, 0, 0.13, 30 * s, 62 * s, 1, 1, 1, 1, 0, 0, 2.6, 2);
       for (let i = 0; i < N(26); i++) { const v = dir((22 + rnd() * 58) * rs, 0.05); this.boil(p.x, y, p.z, v[0], v[1], v[2], 2.4 + rnd() * 2.6, 7 * s, (24 + rnd() * 18) * s, 1.7 + rnd() * 0.5, 1.5 + rnd() * 1.1, 0.16 + rnd() * 0.08, 0.95, 3.1, -1.6); } // fireball
@@ -329,7 +329,7 @@
       if (low) { // the ground: a skirt of dust racing out, and earth thrown up in the middle
         for (let i = 0; i < N(30); i++) { const a = rnd() * 6.283, sp = (26 + rnd() * 30) * rs; sm.spawn(p.x + Math.cos(a) * 4 * s, gy + 1 + rnd() * 3, p.z + Math.sin(a) * 4 * s, Math.cos(a) * sp, 1 + rnd() * 5, Math.sin(a) * sp, 5 + rnd() * 6, 8 * s, (34 + rnd() * 26) * s, 0.62, 0.57, 0.49, 0.62, 1.25, -0.15); }
         for (let i = 0; i < N(16); i++) { const a = rnd() * 6.283, sp = rnd() * 16 * rs; sm.spawn(p.x, gy + 1, p.z, Math.cos(a) * sp, (24 + rnd() * 44) * rs, Math.sin(a) * sp, 2.6 + rnd() * 2.2, 5 * s, 22 * s, 0.4, 0.34, 0.27, 0.9, 0.9, 13); }
-        this.decal(p, R * 0.5, true); this.addEmitter({ x: p.x, y: gy + 2, z: p.z, size: 4 + 5 * s, life: 18 + 12 * s, fire: 6 + 4 * s });
+        if (!o.dig) this.decal(p, R * 0.5); this.addEmitter({ x: p.x, y: gy + 2, z: p.z, size: 4 + 5 * s, life: 18 + 12 * s, fire: 6 + 4 * s });
       }
       if (n) for (let i = 0; i < N(22); i++) { const v = dir((10 + rnd() * 26) * rs, 0); sm.spawn(p.x, y, p.z, v[0], v[1], v[2], 5 + rnd() * 6, 7 * s, (30 + rnd() * 20) * s, 0.72, 0.7, 0.66, 0.6, 1.5, 0.9); } // pulverised concrete off the wall
       if (!o.air) for (let i = 0; i < Math.round((8 + 8 * s) * q); i++) { const v = dir((10 + rnd() * 30) * rs, 0.1); this.chunks.spawn(p.x, y + 1, p.z, v[0], v[1], v[2], (0.5 + rnd() * rnd() * 1.8) * rs); }
@@ -377,7 +377,6 @@
     megaBlast(p, R, camPos) {
       const s = R / 1500, gy = G.game.world ? G.game.world.groundHeight(p.x, p.z) : 0, d = camPos ? camPos.distanceTo(p) : 5000; this.nukes.add(p, R);
       this.shock(p, R * 5, 2.2, G.Nukes.SPEED); this.shocks[this.shocks.length - 1].gy = gy;
-      this.decal(p, Math.min(R * 0.5, 1300), p.y - gy < R * 0.3);
       this.light(p, 9e6 * s * s, 5 * Math.sqrt(s), R * 0.35);
       const a = clamp(4000 * s / (d + 500), 0.25, 1) * 1.4; this.flash = Math.max(this.flash, a); this.pulse = { t: 0.16 * Math.sqrt(s), a: a * 0.9 }; // two flashes: the front of the fireball turns opaque for a moment and hides it
       this.pendingShake = { t: d / G.Nukes.SPEED, a: clamp(9000 * s / (d + 500), 0.3, 2.5) };

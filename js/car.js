@@ -31,7 +31,7 @@
   // y: how high the one asking stands; a deck well above that is a bridge to pass under
   function ground(x, z, y0) {
     const top = (y0 === undefined ? 1e9 : y0) + 0.9;
-    const h = world.groundHeight(x, z) + (world.kerbAt(x, z) || 0.07); onDeck = 0; if (!decks) deckMap();
+    const h = world.groundHeight(x, z) + (world.kerbAt(x, z) || 0.07); onDeck = 0; if (!decks) deckMap(); if (world.scars && world.scars.inside(x, z, 1.1)) return h; // the road is gone
     const L = decks.get(Math.floor(x / 200) + ',' + Math.floor(z / 200)); let y = h;
     if (L) for (let i = 0; i < L.length; i++) { const a = L[i][0], b = L[i][1], dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz), u = ((x - a.x) * dx + (z - a.z) * dz) / l, w = Math.abs((x - a.x) * dz - (z - a.z) * dx) / l, k = clamp(1 - Math.max(w - 13, -u, u - l, 0) / 6, 0, 1); if (k <= 0) continue; const r = h + (a.y + (b.y - a.y) * clamp(u / l, 0, 1) - h) * k; if (r > top) continue; if (r > y || !onDeck) { y = Math.max(y, r); onDeck = Math.max(onDeck, k); } }
     (world.roadEnds || []).forEach((e) => { const d = Math.hypot(x - e.x, z - e.z); if (d > 36) return; const k = clamp((36 - d) / 6, 0, 1), r = h + (e.y + (d < 9 ? 0.25 : 0.03) - h) * k; if (r > top) return; if (r > y) y = r; onDeck = Math.max(onDeck, k); });
