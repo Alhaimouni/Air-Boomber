@@ -1290,6 +1290,14 @@ ${far ? '' : `/* the edge of a town: gardens, paddocks, yards and waste ground, 
     // highway ribbons laid over the terrain between the cities (bridges where they cross water)
     // the land under a city is hidden by its streets and blocks, yet the graphics card would still work out every pixel of it. This map says where
     // nothing of it can show, so that it is left out there. Blocks with a landmark have their own ground and are not counted
+    // country houses inside a blast fall to a low heap of grey rubble
+    fellHomes(p, R) {
+      const d = new T.Object3D(), c = new T.Color(), ims = new Set(); let n = 0;
+      for (let i = Math.floor((p.x - R) / 500); i <= Math.floor((p.x + R) / 500); i++) for (let j = Math.floor((p.z - R) / 500); j <= Math.floor((p.z + R) / 500); j++) (this.homes.get(i + ',' + j) || []).forEach((h) => {
+        const q = h[0]; if (q.down || Math.hypot(q[0] - p.x, q[2] - p.z) > R || p.y - q[1] > R || G.devGuard(q[0], q[2], 0)) return; q.down = true; n++; q[3] *= 1.12; q[5] *= 1.08; q[4] *= q[4] > 0 ? 0.13 + 0.07 * Math.random() : 1; q[7] = [0x5c564e, 0x6e675c, 0x4a4540][n % 3];
+        d.position.set(q[0], q[1], q[2]); d.scale.set(q[3], q[4], q[5]); d.rotation.set(0, q[6], 0); d.updateMatrix(); h[1].setMatrixAt(h[2], d.matrix); h[1].setColorAt(h[2], c.set(q[7])); ims.add(h[1]); });
+      ims.forEach((m) => { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }); if (n && this.close) this.close.at.x = 1e9; return n;
+    }
     townNear(x, z) { const N = 2048, i = ((x + HALF) / SIZE * N) | 0, j = ((z + HALF) / SIZE * N) | 0; return i < 0 || j < 0 || i >= N || j >= N || !this.nearTown ? 0 : this.nearTown[j * N + i] / 255; }
     _paved() {
       const N = 2048, S = SIZE / N, d = new Uint8Array(N * N); (this.streetPlans || []).forEach((c) => {
@@ -1570,6 +1578,7 @@ ${far ? '' : `/* the edge of a town: gardens, paddocks, yards and waste ground, 
       const FAR = { rock: 6500, rock2: 6500, tent: 6000, olive: 6500, palm: 7000, pylon: 12000, greenhouse: 15000, flatHouse: 17000, flatHouse2: 17000, gableHouse: 17000, solar: 17000, waterTower: 20000, minaret: 22000, steeple: 22000 };
       const leafMat = K.cheap(true), simple = { pylon: 1, solar: 1, mast: 1, turbine: 1, waterTower: 1 };
       const lows = { rock: geos.rock, rock2: geos.rock2, boulder: geos.boulder, greenhouse: K.green(true), tent: K.tent(true), flatHouse: K.flat(true), flatHouse2: K.flat2(true), gableHouse: K.house(true), mesa: K.mesa(5, true), mesa2: K.mesa(23, true) }; // for whole chunks far away
+      this.homes = new Map(); // where every country house stands, for bombs
       lists.forEach((list, key) => {
         const buckets = new Map(), far = FAR[key] || 0, mesa = /^mesa/.test(key), house = /House/.test(key), CH = mesa || house || (far && far < 10000) ? 3000 : far ? 6000 : 8000, low = lows[key] || null;
         list.forEach((it) => { const k = Math.floor(it[0] / CH) + ',' + Math.floor(it[2] / CH); let a = buckets.get(k); if (!a) buckets.set(k, a = []); a.push(it); });
@@ -1577,6 +1586,7 @@ ${far ? '' : `/* the edge of a town: gardens, paddocks, yards and waste ground, 
           const im = new T.InstancedMesh(geos[key], flatKeys[key] ? (key === 'field' ? flatMat : ringMat) : key === 'olive' || key === 'palm' ? leafMat : simple[key] ? this.cheapMat : mat, items.length); let sx = 0, sz = 0;
           items.forEach((it, i) => { d.position.set(it[0], it[1], it[2]); d.scale.set(it[3], it[4], it[5]); d.rotation.set(0, it[6], 0); d.updateMatrix(); im.setMatrixAt(i, d.matrix); im.setColorAt(i, col.set(it[7])); sx += it[0]; sz += it[2]; });
           im.computeBoundingSphere(); im.matrixAutoUpdate = false; if (!flatKeys[key]) im.castShadow = false; im.receiveShadow = !!flatKeys[key] || /House|rock|boulder|mesa/.test(key); if (/House|rock|boulder|mesa|minaret|steeple|waterTower|tent|greenhouse/.test(key)) im.layers.enable(2); // these throw shadows on the land
+          if (house || key === 'minaret' || key === 'steeple') items.forEach((it, i) => { const k = Math.floor(it[0] / 500) + ',' + Math.floor(it[2] / 500); let a = this.homes.get(k); if (!a) this.homes.set(k, a = []); a.push([it, im, i]); });
           this.scene.add(im); this.treeChunks.push({ im, x: sx / items.length, z: sz / items.length, far, pad: CH * 0.75, low, full: geos[key], swap: house ? 1400 : /^(mesa|rock|boulder|tent)/.test(key) ? 3200 : 5500 });
         });
       });
