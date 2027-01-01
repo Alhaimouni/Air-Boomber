@@ -42,14 +42,14 @@
     const mesh = shapes()[D.kind].clone(); mesh.visible = true; mesh.position.copy(at); mesh.quaternion.setFromUnitVectors(FWD, dir); g.scene.add(mesh);
     shots.push({ D, mesh, pos: at, dir, v: D.kind === 'gun' ? D.speed : Math.max(40, f.V) + (D.kind === 'rocket' ? 60 : 20), to, target: D.kind === 'missile' ? aim.target : null, t: 0, acc: 0 });
     const c = A.ctx, t = c && c.currentTime;
-    if (D.kind === 'gun') { burst(at.x + dir.x * 0.7, at.y + dir.y * 0.7, at.z + dir.z * 0.7, 0.6, 0.045, f.vel.x, f.vel.y, f.vel.z); G.fx.shake = Math.max(G.fx.shake, 0.07); if (c) { A._hit(0, 0.07, 210, 0.75); A._hit(0, 0.04, 1500, 0.22); } }
+    if (D.kind === 'gun') { burst(at.x + dir.x * 0.7, at.y + dir.y * 0.7, at.z + dir.z * 0.7, 0.6, 0.045, f.vel.x, f.vel.y, f.vel.z); G.fx.shake = Math.max(G.fx.shake, 0.07); if (c) { A._hit(0, 0.07, 210, 0.6); if (!A._play(A.rec.gun, t, 0.55, 0.78 + rnd() * 0.08, 9000, 0.12)) A._hit(0, 0.04, 1500, 0.22); } }
     else { for (let i = 0; i < 3; i++) G.fx.trail(at.x - dir.x * (1 + i), at.y - dir.y, at.z - dir.z * (1 + i), 0.6, 0.24, 0.8, f.vel.x * 0.5, f.vel.y * 0.5, f.vel.z * 0.5); burst(at.x, at.y, at.z, 1.3, 0.09, f.vel.x, f.vel.y, f.vel.z); G.fx.shake = Math.max(G.fx.shake, D.kind === 'rocket' ? 0.1 : 0.2); if (c) { if (D.kind === 'missile') A.whoosh(); else { A._burst(t, 0.5, 1900, 0.42, A.turb, 0.5, A.ext); A._hit(0, 0.1, 320, 0.4); } } }
     G.Story.onEvent({ type: 'bomb' });
   }
   function strike(s) { // a round of the gun: a puff where it lands, and a little harm
     const p = s.pos, W = g.world, d = g.camera.position.distanceTo(p), wet = W.surfaceAt(p.x, p.z) === 'water' && p.y < G.SEA + 1.5, ship = g.navy.touch(p, 2), wall = ship || W.collide(p, 1.5);
     if (wet && !ship) G.fx.splash(p, 0.5); else { G.fx.fire.spawn(p.x, p.y + 0.4, p.z, 0, 2, 0, 0.16, 2.6, 1, 1, 0.75, 0.4, 1, 0, 0); G.fx.smoke.spawn(p.x, p.y + 0.5, p.z, (rnd() - 0.5) * 4, 4 + rnd() * 5, (rnd() - 0.5) * 4, 1.3 + rnd(), 1, 5.5, wall ? 0.6 : 0.5, wall ? 0.58 : 0.44, wall ? 0.55 : 0.35, 0.6, 1.3, 1.5); if (rnd() < 0.4) G.fx.chunks.spawn(p.x, p.y + 0.6, p.z, (rnd() - 0.5) * 12, 5 + rnd() * 10, (rnd() - 0.5) * 12, 0.2 + rnd() * 0.25); }
-    if (G.audio.ctx && rnd() < 0.5) G.audio.explosion(d, 0.08); const r = W.blast(p, s.D.radius, s.D.power, null, true); api.subs(p, s.D.radius); g.navy.hit(p, s.D.radius); G.Story.blast(p, s.D.radius, s.D);
+    if (G.audio.ctx && rnd() < 0.5) G.audio.explosion(d, 0.1, p); if (G.audio.ctx && wet && !ship && rnd() < 0.4) G.audio._play(G.audio.rec.splash2, G.audio.ctx.currentTime + d / 343, clamp(60 / (d + 60), 0, 0.6), 0.6 + rnd() * 0.3, 7000, 0); const r = W.blast(p, s.D.radius, s.D.power, null, true); api.subs(p, s.D.radius); g.navy.hit(p, s.D.radius); G.Story.blast(p, s.D.radius, s.D);
     if (r.penalty) api.earn(-r.penalty, 'You hit your own base'); if (r.destroyed) { api.earn(r.money, r.destroyed + (r.destroyed === 1 ? ' building' : ' buildings') + ' destroyed'); r.names.slice(0, 2).forEach((n) => api.msg(n + ' destroyed', 'big')); if (r.names.indexOf('SAM site') >= 0) g.flares = g.spec.flares; }
   }
   function update(dt) {

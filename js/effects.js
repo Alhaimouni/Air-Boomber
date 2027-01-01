@@ -435,7 +435,7 @@
       this.debris(b.x, 4, b.z, Math.round(clamp(b.top * 0.06, 3, 14)), 10 + Math.sqrt(b.top), clamp(b.hw * 0.1, 1, 3));
       const d = this.camPos.distanceTo(_tv.set(b.x, 0, b.z));
       this.shake = Math.max(this.shake, clamp(b.top * 0.9 / (d + 60), 0, 0.8));
-      if (b.top > 50 && G.audio) G.audio.explosion(d, clamp(b.top / 220, 0.3, 1.3));
+      if (b.top > 50 && G.audio) G.audio.explosion(d, clamp(b.top / 220, 0.3, 1.3), _tv, 'rock');
     }
     // a toppled tower slams down along (dx,dz)
     toppleImpact(px, pz, dx, dz, len, wid) {
@@ -446,7 +446,7 @@
       }
       const d = this.camPos.distanceTo(_tv.set(px + dx * len * 0.5, 0, pz + dz * len * 0.5));
       this.shake = Math.max(this.shake, clamp(len * 2.2 / (d + 60), 0, 1.4));
-      if (G.audio) G.audio.explosion(d, clamp(len / 150, 0.6, 1.8));
+      if (G.audio) G.audio.explosion(d, clamp(len / 150, 0.6, 1.8), _tv, 'rock');
     }
     // anti-aircraft shell burst
     flak(p) {
