@@ -484,14 +484,14 @@
       res = g.world.blast(p, R, b.def.power);
       if (pd < R * 0.7 && g.state === 'fly') hurt(90 * (1 - pd / (R * 0.7)), 'Caught in your own blast');
     } else {
-      const wl = g.world.wallAt(p); G.fx.explosion(p, R, camera.position, { n: wl, dig: true }); G.audio.explosion(d, R / 50); if (wl || g.world.collide(p, R * 0.4)) G.audio.glass(d, R / 50);
+      const wl = g.world.wallAt(p); G.fx.explosion(p, R, camera.position, { n: wl, dig: true, hull: !!g.navy.touch(p, 3) }); G.audio.explosion(d, R / 50); if (wl || g.world.collide(p, R * 0.4)) G.audio.glass(d, R / 50);
       res = g.world.blast(p, R, b.def.power);
       if (pd < R * 0.7 && g.state === 'fly') hurt(90 * (1 - pd / (R * 0.7)), 'Caught in your own blast');
       if (pd < R * 4 && g.state === 'fly' && !g.flight.onGround) { // pressure wave shoves the aircraft
         const k = 30 * (1 - pd / (R * 4)) * Math.min(1, 15000 / g.spec.mass + 0.3); _c.copy(g.flight.pos).sub(p).normalize(); g.flight.vel.addScaledVector(_c, k); g.flight.w.x += (Math.random() - 0.5) * k * 0.03; g.flight.w.z += (Math.random() - 0.5) * k * 0.06; G.fx.shake = Math.max(G.fx.shake, k / 25);
       }
     }
-    g.world.scars.hit(p, R, !!b.def.nuke, b.def); hitSubs(p, R); const storyHit = G.Story.blast(p, R, b.def);
+    g.world.scars.hit(p, R, !!b.def.nuke, b.def); hitSubs(p, R); const ships = g.navy.hit(p, R), storyHit = G.Story.blast(p, R, b.def) || ships.length;
     if (res.penalty) earn(-res.penalty, 'You hit your own base');
     if (res.shield) msg('The ' + res.shield + ' cannot be destroyed', 'big');
     if (res.money) {
@@ -528,7 +528,7 @@
         if (b.pos.y <= gh) { b.pos.y = gh; b.fuse = 0.45; scene.remove(b.mesh); if (gh > G.SEA + 0.1) G.fx.dirt(b.pos, _c.set(0, 0, 0), 5); else G.fx.splash(b.pos, 3); G.audio.explosion(camera.position.distanceTo(b.pos), 0.3); }
         continue;
       }
-      if (b.pos.y <= gh || (b.t > 0.5 && g.world.collide(b.pos, 1.5))) {
+      if (b.pos.y <= gh || (b.t > 0.5 && (g.world.collide(b.pos, 1.5) || g.navy.touch(b.pos, 1.5)))) {
         if (b.pos.y < gh) b.pos.y = gh;
         scene.remove(b.mesh); g.bombs.splice(i, 1); detonate(b, b.pos);
       }
@@ -728,7 +728,7 @@
 
   // ---------- submarines: cruise in a circle, surfacing and diving on a cycle
   function spawnNaval() {
-    g.subs = [];
+    g.navy = new G.Navy(scene, g.world, { msg, earn }); g.subs = [];
     const mk = (cx, cz, R, friendly, ph) => { const m = G.buildSubmarine(); scene.add(m); g.subs.push({ m, cx, cz, R, a: ph, t: ph * 23, friendly, alive: true, depth: 0 }); };
     const c = G.CARRIER;
     mk(c.x - 300, c.z, 1300, true, 0.6); mk(13500, -11000, 1800, false, 2.1); mk(15500, 45500, 1700, false, 4.0); mk(33000, 14000, 2200, false, 5.2);
@@ -762,6 +762,7 @@
     }
   }
   function updateNaval(dt) {
+    g.navy.update(dt, camera.position, g.state === 'fly' && !g.spec.civil && !g.flight.crashed && g.defence);
     (g.subs || []).forEach((s) => {
       if (!s.alive) { if (s.m.position.y > G.SEA - 40) { s.m.position.y -= 3 * dt; s.m.rotation.x += 0.05 * dt; } return; }
       s.t += dt; s.a += 7 / s.R * dt;
@@ -1151,6 +1152,7 @@
       if (!f.crashed) {
         const hit = w.collide(f.pos, g.spec.span * 0.28);
         if (hit) { f.crash('Flew into ' + (hit.name ? 'the ' + hit.name : 'a building')); buildingStrike(hit); }
+        else { const s = g.navy.touch(f.pos, g.spec.span * 0.2); if (s) { f.crash('Flew into a ' + s.name.toLowerCase()); g.navy.hurt(s, 30 + Math.min(200, g.spec.mass / 150)); } }
       }
       if (g.spec.rocket && !f.crashed) {
         G.Space.after();
@@ -1229,7 +1231,7 @@
     return _mv.set(f.vel.x * k, f.vel.y * k, f.vel.z * k, g.view === 1 ? 6 : camera.position.distanceTo(f.pos) + Math.max(g.spec.span, g.spec.length) * 0.6);
   }
   function renderWorld() {
-    const cp = g.model && g.model.userData.cockpit; if (g.model && g.state === 'fly') G.Vapour.view(g.model, camera); if (!(g.spec && g.spec.rocket && G.Moon.away)) g.world.view(camera, scene.fog.density); if (g.state === 'cine' && cp) cp.visible = false;
+    const cp = g.model && g.model.userData.cockpit; if (g.model && g.state === 'fly') G.Vapour.view(g.model, camera); if (!(g.spec && g.spec.rocket && G.Moon.away)) { g.world.view(camera, scene.fog.density); g.navy.view(camera); } if (g.state === 'cine' && cp) cp.visible = false;
     if (cp && cp.visible && g.view === 1) { const P = g.model.userData.cp, S = P.stick.rotation; P.light.move = S.x + S.z * 1.37 + P.thr.position.z * 3 + (P.co ? P.co.S.e * 0.4 : 0); g.cabin.update(cp, P.light, camera, eff().shadows); }
     if (g.post && eff().post) { g.post.render(camera, cp && cp.visible && g.view === 1 ? cp : null, G.fx.shocks, g.state === 'fly' && g.view !== 1 && eff().fx >= 1 ? G.haze(g.model, g.flight, g.spec, camera, dtS, renderer.getDrawingBufferSize(_v2).y) : null, rush()); return; } // hot air only at high detail
     renderer.setRenderTarget(null); renderer.render(scene, camera);
@@ -1300,7 +1302,7 @@
 
   // ---------- boot
   setTimeout(async () => {
-    await G.Terrain.loadRelief();
+    await Promise.all([G.Terrain.loadRelief(), G.Navy.load()]);
     G.fx = new G.FX(scene);
     g.world = new G.World(scene, cityEnv);
     const shared = /intel|uhd|iris|mali|adreno|powervr/i.test(gpuName()) && !/arc\(tm\) a/i.test(gpuName()); // graphics built into the processor share its memory: two samples a pixel cost them a fifth of the frame less than four
