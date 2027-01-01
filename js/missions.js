@@ -54,6 +54,18 @@
     }, label: (S, s) => ' ' + S.p + ' / ' + s.pts.length, bar: (S) => S.meter, warn: true
   };
 
+  // a bomb that would come down close to a moving target is led the rest of the way: somebody holds a laser on it. vx, vz: how the target moves
+  function laser(b, dt, x, y, z, vx, vz, reach) {
+    const up = b.pos.y - y; if (up < 6) return; const t = (b.vel.y + Math.sqrt(b.vel.y * b.vel.y + 19.62 * up)) / 9.81, ex = x + vx * t - b.pos.x - b.vel.x * t * 0.98, ez = z + vz * t - b.pos.z - b.vel.z * t * 0.98; if (hyp(ex, ez) > reach) return;
+    const k = Math.min(1, dt * 2.5) / Math.max(0.5, t); b.vel.x += ex * k; b.vel.z += ez * k;
+  }
+  // moving targets on the ground or the water. list: {x, y, z, alive}, go(q): [vx, vz]. Leads the bombs in, and sets the cue: a bomb let go now would be caught
+  function chaseBombs(S, dt, list, go, reach) {
+    S.cue = false; const i = g.impact; list.forEach((q) => { if (!q.alive) return; const v = go(q); if (i && g.ammoCount() > 0 && !g.flight.onGround && hyp(q.x + v[0] * g.impactT - i.x, q.z + v[1] * g.impactT - i.z) < reach * 0.8) S.cue = true; });
+    g.bombs.forEach((b) => { if (b.ally || b.fresh) return; let n = null, d = reach, w = null; list.forEach((q) => { if (!q.alive) return; const v = go(q), up = b.pos.y - (q.y || G.SEA), t = up > 6 ? (b.vel.y + Math.sqrt(b.vel.y * b.vel.y + 19.62 * up)) / 9.81 : 0, m = hyp(q.x + v[0] * t - b.pos.x - b.vel.x * t * 0.98, q.z + v[1] * t - b.pos.z - b.vel.z * t * 0.98); if (m < d) { d = m; n = q; w = v; } }); if (n) laser(b, dt, n.x, n.y || G.SEA, n.z, w[0], w[1], reach); });
+  }
+  const cueHud = (x, S) => { if (!S.cue || performance.now() % 300 > 190) return; x.fillStyle = '#ffc341'; x.textAlign = 'center'; x.font = 'bold 24px Consolas, monospace'; x.fillText('RELEASE', g.W / 2, g.H * 0.64); };
+
   // ---------- lorries on the road. The models are those of the batteries, on wheels and painted for the desert
   let truckM = null; const truckG = {};
   function truck(kind) {
@@ -72,6 +84,12 @@
   }
   function onRoad(R, s, out) { let a = 0, b = R.length - 1; while (b - a > 1) { const m = (a + b) >> 1; if (R[m].s > s) b = m; else a = m; } const p = R[a], q = R[b], k = clamp((s - p.s) / Math.max(0.01, q.s - p.s), 0, 1); out.x = p.x + (q.x - p.x) * k; out.z = p.z + (q.z - p.z) * k; out.h = Math.atan2(p.x - q.x, p.z - q.z); out.y = Math.max(p.y + (q.y - p.y) * k, g.world.groundHeight(out.x, out.z) + 0.1); out.p = Math.atan2(q.y - p.y, Math.max(1, q.s - p.s)); return out; }
   const _r = {};
+  // for the films: the column on its way, and the satellite. Both are gone when the film gives way to the flight
+  let par = null; const gone = () => { if (par) { par.L.forEach(K.drop); par = null; } };
+  M.parade = (list, s0, speed) => { if (!par || !par.R) { gone(); par = { R: road(list), s: s0, v: speed, L: [], p: [0, 0, 0] }; for (let i = 0; i < 6; i++) { const q = i === 1 || i === 5 ? truck('truck') : launcher(); par.L.push(K.put(q)); } M.cine(0); } return par.p; };
+  M.showEye = (at) => { gone(); const o = satellite(); o.position.set(at[0], at[1], at[2]); o.rotation.set(0.25, 0.9, 0.12); par = { L: [o], p: at }; return at; };
+  M.cine = (dt) => { if (!par || !par.R) return; par.s += par.v * dt; par.L.forEach((q, i) => { onRoad(par.R, par.s + 130 - 52 * i - (i % 2) * 9, _r); q.position.set(_r.x - Math.cos(_r.h) * 3, _r.y, _r.z + Math.sin(_r.h) * 3); _e.set(_r.p, _r.h, 0, 'YXZ'); q.quaternion.setFromEuler(_e); if (i === 2) { par.p[0] = q.position.x; par.p[1] = q.position.y; par.p[2] = q.position.z; } if (dt && Math.random() < dt * 9) G.fx.smoke.spawn(q.position.x + Math.sin(_r.h) * 7, q.position.y + 0.6, q.position.z + Math.cos(_r.h) * 7, Math.random() - 0.5, 1.2, Math.random() - 0.5, 4, 2, 11, 0.62, 0.54, 0.42, 0.26, 0.5, 0); }); };
+  M.endFilm = gone;
   TY.convoy = {
     start(S, s) {
       S.road = road(s.road); S.run = S.run || 0; S.list = []; // a checkpoint starts the column again from the beginning
@@ -85,13 +103,14 @@
       if (first) { lampAt(S, first.x, first.y, first.z); S.head = s.skip + S.off - first.back; } return first;
     },
     tick(S, s, dt) {
-      const q = this.move(S, s, dt), n = S.list.filter((t) => t.alive).length; if (!q) return true; const gone = S.off / s.len;
+      const q = this.move(S, s, dt), n = S.list.filter((t) => t.alive).length; if (!q) return true; chaseBombs(S, dt, S.list, (t) => [-Math.sin(t.m.rotation.y) * s.speed, -Math.cos(t.m.rotation.y) * s.speed], 75); const gone = S.off / s.len;
       if (gone >= 1) { Story.lose('The column reached the pass, and the mountain hid it'); return 'film'; }
       if (!S.warned && gone > 0.72) { S.warned = true; say([['HADDAD', 'They are almost at the pass. Hurry!']]); }
       if (n < S.left) { S.left = n; Story.mid(); Story.show(); api.msg(n + (n === 1 ? ' vehicle left' : ' vehicles left'), 'big'); }
       if (S.st > 18 + S.shots * 34 && !g.missiles.length && g.flight.agl > 90) { S.shots++; const t = S.list.filter((c) => c.alive && !c.truck), c = t[Math.floor(Math.random() * t.length)]; if (c && flat(c.x, c.z) < 9000) api.launchMissile({ x: c.x, y: c.y + 7, z: c.z }); }
       return false;
     },
+    hud: cueHud,
     blast(S, s, p, R, def) {
       let hit = false; S.list.forEach((q) => { const d = hyp(q.x - p.x, q.z - p.z); if (!q.alive || d > Math.max(38, R * 0.85)) return; hit = true; q.hp -= def.power * clamp(1.5 - d / (R * 0.85), 0.3, 1); if (q.hp > 0) return; q.alive = false; boom(new V3(q.x, q.y + 2, q.z), q.truck ? 24 : 38, { hull: true });
         q.m.rotation.z = (Math.random() - 0.5) * 0.7; q.m.position.y -= 0.5; q.m.traverse((o) => { if (o.isMesh) o.material = K.std(0x1b1a19, 0.2, 0.9); }); G.fx.addEmitter({ x: q.x, y: q.y + 1.5, z: q.z, size: 7, life: 160, fire: 90 }); }); return hit;
@@ -111,12 +130,12 @@
       S.list.forEach((q) => {
         if (!q.alive) { if (!q.counted) { q.counted = true; S.sunk++; if (!q.through) api.msg('Boat sunk', 'big'); Story.show(); } return; }
         live++; const dx = cv.x - q.x, dz = cv.z - q.z, d = hyp(dx, dz); near = Math.min(near, d); const want = Math.atan2(-dx, -dz) + Math.sin(S.st * 0.35 + q.ph) * 0.45 * clamp(d / 4000 - 0.3, 0, 1); let e = want - q.yaw; e = Math.atan2(Math.sin(e), Math.cos(e)); q.yaw += clamp(e, -0.22 * dt, 0.22 * dt); q.v = q.sp; q.x -= Math.sin(q.yaw) * q.sp * dt; q.z -= Math.cos(q.yaw) * q.sp * dt;
-        q.shot -= dt; if (q.shot < 0 && g.missiles.length < 1 && flat(q.x, q.z) < 6500 && g.flight.agl > 60) { q.shot = 30 + Math.random() * 14; api.launchMissile({ x: q.x, y: G.SEA + 6, z: q.z }); }
+        q.shot -= dt; if (q.shot < 0 && g.missiles.length < 1 && flat(q.x, q.z) < 6500 && g.flight.agl > 60) { q.shot = 46 + Math.random() * 20; api.launchMissile({ x: q.x, y: G.SEA + 6, z: q.z }); }
         if (d < s.reach) { q.through = q.counted = true; S.through++; S.sunk++; S.alerts++; const p = new V3(cv.x + (Math.random() - 0.5) * 24, cv.deckY - 4, cv.z + (Math.random() - 0.5) * 160); boom(p, 42, { hull: true }); G.fx.addEmitter({ x: p.x, y: p.y, z: p.z, size: 9, life: 45, fire: 25 }); g.navy.remove(q); q.alive = false; live--; api.msg('The carrier is hit', 'bad'); say([['HADDAD', S.through > 1 ? 'Another hit! She will not take many more.' : 'One got through. She is burning, but she floats.']]); Story.show(); }
       });
-      S.near = near; if (S.through >= s.lose) { Story.lose('The carrier was lost'); return 'film'; } if (!live && !this.next(S, s)) return true; return false;
+      chaseBombs(S, dt, S.list, (q) => [-Math.sin(q.yaw) * q.sp, -Math.cos(q.yaw) * q.sp], 150); S.near = near; if (S.through >= s.lose) { Story.lose('The carrier was lost'); return 'film'; } if (!live && !this.next(S, s)) return true; return false;
     },
-    stop() { if (g.navy) g.navy.clear('story'); },
+    stop() { if (g.navy) g.navy.clear('story'); }, hud: cueHud,
     label: (S, s) => ' ' + S.sunk + ' / ' + s.waves.reduce((n, w) => n + w.n, 0), bar: (S, s) => clamp(1 - (S.near - s.reach) / 7000, 0, 1), warn: true
   };
 
@@ -212,7 +231,7 @@
       const h = f.pos.y - v.pos.y, t = h > 20 ? Math.sqrt(2 * h / 9.81) : 0; _b.copy(f.vel).multiplyScalar(t * 0.97).add(f.pos); _c.set(-Math.sin(v.h) * v.sp, 0, -Math.cos(v.h) * v.sp).multiplyScalar(t).add(v.pos); const miss = hyp(_b.x - _c.x, _b.z - _c.z);
       S.cue = h > 25 && t < 9 && miss < 110 && g.ammoCount() > 0; S.mark = { x: v.pos.x, y: v.pos.y, z: v.pos.z, n: h < 25 && d < 3000 ? 'GET ABOVE IT' : 'BLACK MRIYA', c: S.cue ? '#6dff8f' : '#ff8a3a' };
       for (let i = g.bombs.length - 1; i >= 0; i--) { const b = g.bombs[i]; if (b.ally || b.fresh) continue;
-        { const up = b.pos.y - v.pos.y; if (up > 6) { const fall = (b.vel.y + Math.sqrt(b.vel.y * b.vel.y + 19.62 * up)) / 9.81; _b.copy(b.vel).multiplyScalar(fall).add(b.pos); _c.set(-Math.sin(v.h) * v.sp, 0, -Math.cos(v.h) * v.sp).multiplyScalar(fall).add(v.pos); const ex = _c.x - _b.x, ez = _c.z - _b.z; if (hyp(ex, ez) < 260) { const k = Math.min(1, dt * 2.5) / Math.max(0.5, fall); b.vel.x += ex * k; b.vel.z += ez * k; } } } // Strake's laser leads it in
+        laser(b, dt, v.pos.x, v.pos.y, v.pos.z, -Math.sin(v.h) * v.sp, -Math.cos(v.h) * v.sp, 260); // Strake's laser leads it in
         _a.copy(b.pos).sub(v.pos).applyQuaternion(_q.copy(v.m.quaternion).invert()); if (Math.abs(_a.x) < BOX.x && Math.abs(_a.y) < BOX.y && Math.abs(_a.z) < BOX.z && (Math.abs(_a.x) < 9 || Math.abs(_a.z) < 15)) { g.scene.remove(b.mesh); g.bombs.splice(i, 1); this.hit(S, s, b.pos.clone(), clamp(b.def.power, 0.9, 2)); } }
       if (v.hp <= 0) { Story.show(); const o = v; S.v = null; Story.film(s.fall(o), () => { g.scene.remove(o.m); Story.next(); }); return 'film'; }
       S.burns.forEach((q) => { _a.copy(q).applyQuaternion(v.m.quaternion).add(v.pos); G.fx.darkTrail(_a.x, _a.y, _a.z, 4); G.fx.flame(_a.x, _a.y, _a.z, 3.5); });
@@ -220,7 +239,7 @@
       if (d < 46) f.crash('Collision with the black Mriya'); return false;
     },
     hit(S, s, p, n) { const v = S.v; v.hp -= n; boom(p, 34, { air: true }); G.fx.shake = Math.max(G.fx.shake, 0.4); _a.copy(p).sub(v.pos).applyQuaternion(_q.copy(v.m.quaternion).invert()); if (S.burns.length < 5) S.burns.push(_a.clone().setY(1.5)); if (v.hp > 0) api.msg('Hit. It is burning', 'big'); Story.mid(); Story.show(); },
-    hud(x, S) { if (!S.cue || performance.now() % 300 > 190) return; x.fillStyle = '#ffc341'; x.textAlign = 'center'; x.font = 'bold 24px Consolas, monospace'; x.fillText('RELEASE', g.W / 2, g.H * 0.64); },
+    hud: cueHud,
     label: (S, s) => ' ' + Math.round(clamp(S.v ? S.v.hp / s.hp : 0, 0, 1) * 100) + '% left'
   };
 

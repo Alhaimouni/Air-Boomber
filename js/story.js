@@ -100,7 +100,7 @@
     film(shots, done, opt) {
       if (g.state !== 'fly' && g.state !== 'cine') return; g.missiles.forEach((m) => g.scene.remove(m.mesh)); g.missiles.length = 0; g.flakBursts.length = 0; g.locked = false; g.vig = 0;
       if (!(opt && opt.quick)) { if (document.pointerLockElement) document.exitPointerLock(); radio.clear(); G.audio.silence(); }
-      g.state = 'cine'; g.hctx.clearRect(0, 0, g.W, g.H); film.play(g, shots, () => { g.state = 'fly'; g.samGrace = Math.max(g.samGrace, 6); if (done) done(); }, opt);
+      g.state = 'cine'; g.hctx.clearRect(0, 0, g.W, g.H); film.play(g, shots, () => { G.Missions.endFilm(); g.state = 'fly'; g.samGrace = Math.max(g.samGrace, 6); if (done) done(); }, opt);
     },
     // begin the current step
     step() {
@@ -153,7 +153,7 @@
     clearProps() { if (S) { S.props.forEach(drop); S.props = []; } },
     // take everything of the story out of the world
     clear() {
-      if (!g) return; film.stop(); radio.clear(); music.play(null); g.hotCity = null; g.forceSpec = null; g.forcePaint = null; G.Air.clear(); if (g.navy) g.navy.clear('story'); C.choose(null); $('summary').classList.remove('win'); $('sumStars').classList.add('hidden'); if (S) { this.clearProps(); this.dropStrake(); if (S.wing) g.scene.remove(S.wing); } while (props.length) drop(props[0]); clearCore(); S = null;
+      if (!g) return; film.stop(); G.Missions.endFilm(); radio.clear(); music.play(null); g.hotCity = null; g.forceSpec = null; g.forcePaint = null; G.Air.clear(); if (g.navy) g.navy.clear('story'); C.choose(null); $('summary').classList.remove('win'); $('sumStars').classList.add('hidden'); if (S) { this.clearProps(); this.dropStrake(); if (S.wing) g.scene.remove(S.wing); } while (props.length) drop(props[0]); clearCore(); S = null;
     },
 
     // ---------- the objective box
@@ -318,7 +318,7 @@
       try { c.drawImage(s, (s.width - w) / 2, (s.height - h) / 2, w, h, 0, 0, 600, 340); } catch (e) { /* no picture */ } c.strokeStyle = '#fff'; c.lineWidth = 2; c.strokeRect(210, 100, 180, 140); G.fx.flash = 0.8; G.audio.pop(); setTimeout(() => d.remove(), 5300);
     },
     // every frame of a film
-    cine(dt) { animCore(dt); film.tick(dt); },
+    cine(dt) { animCore(dt); G.Missions.cine(dt); film.tick(dt); },
     get slow() { return film.on ? film.slow : 1; }, get focus() { return film.focus; },
     skip(all) { if (!C.choosing) film.skip(all); }, pressed: (code) => C.key(code), crate(p) { if (S && S.s && TY[S.s.type] && TY[S.s.type].crate) TY[S.s.type].crate(S, S.s, p); },
     // every frame, whatever the game is doing

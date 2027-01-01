@@ -11,7 +11,7 @@
   const sam = (city, i) => () => { const s = G.game.world.sams.filter((q) => q.city === city), q = s[i % s.length]; return [q.x, q.y, q.z]; }; // a defence site, standing or not
   const tube = (city, i) => () => { const w = G.game.world, l = w.sams.filter((q) => q.city === city), p = w.airdef.muzzle(l[i % l.length]); return [p.x, p.y, p.z]; }; // the mouth of one of its launch tubes
   const samOff = (city, i, x, y, z) => () => { const p = sam(city, i)(); return [p[0] + x, p[1] + y, p[2] + z]; };
-  const card = (title, text) => ({ top: '#', title, text }), part = (n, title) => ({ d: 5.5, music: 'dark', hideMe: true, cam: ['pan', [CORE.x - 2600, 2600, CORE.z + 5200], [CORE.x - 1400, 2300, CORE.z + 4200], [-20000, 600, 10000], [-20000, 600, 6000], 50, 46], card: { mega: true, top: 'Part ' + n, title } });
+  const card = (title, text) => ({ top: '#', title, text }), part = (n, title, cam, look) => ({ d: 5.5, music: 'dark', hideMe: true, look, cam, card: { mega: true, top: 'Part ' + n, title } });
   const BLACK = { scheme: 'custom', c1: '#15161a', c2: '#3a0e0e', pat: 'splinter' }; // Strake's paint
   const runway = (o) => Object.assign({ d: 6, cam: ['on', 'me', [-16, 2.2, -22], [-11, 5, -15], 42] }, o); // the player's aircraft waiting on the runway
 
@@ -86,7 +86,7 @@
             mid: [['SALMA', 'I have not flown this low since flying school. My passengers are applauding. I think they are applauding.'], ['STRAKE', 'Somebody is in the valley. I can hear the engines. Who is that?'], ['SALMA', 'Trees. I can see individual trees.'], ['HADDAD', 'The last bend. The runway is right behind it.']], done: [['SALMA', 'Runway in sight! I can see it! I can see the runway!']] }
         ],
         outro: [
-          { d: 7, music: 'hero', look: 'warm', hideMe: true, cam: ['pan', [-95, 5, 1250], [-80, 7, 1050], [0, 60, 2600], [0, 12, 1350], 40, 46], act: [{ key: 'v', id: 'a380', gear: true, from: [0, 92, 3000], to: [0, 9, 1250], pitch: 0.09, bob: 0 }], say: [['SALMA', 'Flight 880, on the ground. Fuel for four minutes. I would like to buy that pilot a coffee.']] },
+          { d: 7, music: 'hero', look: 'warm', hideMe: true, cam: ['pan', [-120, 6, 1000], [-105, 8, 900], [0, 40, 2000], [0, 12, 1060], 34, 48], act: [{ key: 'v', id: 'a380', gear: true, from: [0, 62, 2250], to: [0, 8, 1050], pitch: 0.07, bob: 0 }], say: [['SALMA', 'Flight 880, runway under the wheels. Fuel for four minutes. I would like to buy that pilot a coffee.']] },
           { d: 7, look: 'glitch', hideMe: true, cam: ['orbit', sam('Brackhollow', 0), 60, 15, 1.2, 1.8, 42], ev: [[0, 'glitch', 0.6]], say: [['STRAKE', 'An airliner. You brought down an airliner, alive.'], ['STRAKE', 'Ten years too late, Kestrel. But well done.'], ['ROOK', 'Ten years too late for what?']] }
         ]
       },
@@ -132,15 +132,15 @@
         about: 'The carrier is the only airfield Strake cannot reach by road. So he sends boats, fast ones, out of the sunrise.',
         bonus: [['alerts', 0, 'Let no boat reach the carrier'], ['time', 600, 'Finish in under 10 minutes']],
         intro: [
-          part('two', 'Iron and salt'),
+          part('two', 'Iron and salt', ['pan', [CV.x + 1500, 14, CV.z + 2600], [CV.x + 1200, 60, CV.z + 2300], [CV.x - 4000, 120, CV.z - 9000], [CV.x - 4000, 200, CV.z - 9000], 50, 46], 'cold'),
           { d: 6, music: 'calm', look: 'warm', cam: ['pan', [CV.x - 360, 26, CV.z + 420], [CV.x - 300, 40, CV.z + 250], [CV.x, 20, CV.z], [CV.x + 20, 20, CV.z - 60], 46, 42], card: card('Wolves at dawn', 'Aboard the carrier. 06:18. A flat sea.') },
           { d: 6, cam: ['pan', [CV.x + 5200, 9, CV.z - 2400], [CV.x + 5000, 6, CV.z - 2300], [CV.x, 20, CV.z], [CV.x, 20, CV.z], 30, 24], look: 'red', music: 'dark', ev: [[0.3, 'glitch', 0.6]], say: [['STRAKE', 'A ship is a city that can run away. Let us see how fast.']] },
           runway({ cut: true, music: 'tense', cam: ['on', 'me', [10, 2, -16], [8, 3.4, -12], 42], say: [['HADDAD', 'Small boats, fast, coming from the sun. Each one carries a missile with this ship\'s name on it. Three of those and we are all swimming.'], ['ROOK', 'I would come, but somebody took my engine.']] })
         ],
         steps: [
           { type: 'takeoff', text: 'Launch from the carrier', hint: 'Hold Shift. The catapult does the rest. Pull up when you leave the deck.' },
-          { type: 'boats', reach: 1500, lose: 3, text: 'Stop the boats', hint: 'They head straight for the carrier, so come at them along their path. A near miss is enough for a small boat.', music: 'action',
-            waves: [{ n: 3, type: 'attack', a: 1.25, d: 7600, speed: 17, hp: 1 }, { n: 4, type: 'gofast', a: -0.35, d: 6900, speed: 24, hp: 0.5 }], radio: [['HADDAD', 'Three contacts in the east. Seven kilometres and closing.']], mid: [['HADDAD', 'More of them, from the north! Small and very quick!']], done: [['HADDAD', 'The sea is clear. I can hear the whole deck cheering.']] },
+          { type: 'boats', reach: 1500, lose: 3, text: 'Stop the boats', hint: 'Put the aim point a little ahead of a boat and let go at RELEASE. The carrier holds a laser on them and leads your bombs in.', music: 'action',
+            waves: [{ n: 3, type: 'attack', a: 1.25, d: 7600, speed: 17, hp: 1 }, { n: 3, type: 'gofast', a: -0.35, d: 6900, speed: 20, hp: 0.5 }], radio: [['HADDAD', 'Three contacts in the east. Seven kilometres and closing.']], mid: [['HADDAD', 'More of them, from the north! Small and very quick!']], done: [['HADDAD', 'The sea is clear. I can hear the whole deck cheering.']] },
           { type: 'hunt', missiles: 6, text: 'Shoot down the two fighters', hint: 'Point your nose at one until it is boxed, wait for LOCK, then Space. If a missile comes for you: C, and turn hard.', music: 'duel', waves: [[{ id: 'mig29', d: 6500, a: 0.5, up: 500, skill: 0.1, flares: 0 }, { id: 'mig29', d: 7300, a: 0.65, up: 700, skill: 0.15, flares: 1 }]],
             radio: [['HADDAD', 'Two aircraft behind the boats. You have missiles of your own this time. Use them.']], mid: [['ROOK', 'One down! I am watching this from the bridge. It is better than television.']], done: [['HADDAD', 'Both down. Come home, Kestrel. They have made breakfast.']] },
           { type: 'land', at: ['cv', 0], text: 'Land on the carrier, or at Capital Intl', hint: 'Gear G, flaps F twice. The carrier catches you with a wire; Capital Intl is longer and kinder.', music: 'calm' }
@@ -168,26 +168,26 @@
         about: 'Six vehicles are on the road to Dunmarrow, where the patients are. Once they reach the pass nobody will find them again. Take the A-10 and stop them.',
         bonus: [['hull', 60, 'Finish with the hull at 60% or better'], ['time', 360, 'Finish in under 6 minutes']],
         intro: [
-          { d: 6, music: 'tense', look: 'warm', cam: ['pan', [-35300, 60, 23900], [-35100, 75, 23300], [-34600, 40, 21500], [-34300, 60, 20500], 46, 40], card: card('The long road', 'Forty launch tubes, driving into the evening.') },
+          { d: 6.5, music: 'tense', look: 'warm', cam: ['orbit', () => G.Missions.parade([[-35700, 23700], [-27300, 8700]], 900, 13.5), 62, 11, 0.55, 0.15, 44], card: card('The long road', 'Forty launch tubes, driving into the evening.') },
           { d: 6, cam: ['on', 'v', [-22, 3, -20], [-12, 2, -24], 42], act: [{ key: 'v', id: 'a10', from: [-46500, 620, 26900], to: [-45600, 600, 26700], bank: 0.2, bank1: -0.1 }], say: [['HADDAD', 'They brought four launchers, and two lorries that keep them running. On the road they cannot use their big radar. They can still shoot.'], ['ROOK', 'I love that aeroplane. It is a tractor that hates people.']] }
         ],
         steps: [
-          { type: 'convoy', road: [[-35700, 23700], [-27300, 8700]], skip: 900, n: 6, speed: 13.5, len: 5600, text: 'Stop the column', hint: 'Fly along the road, not across it. Your bombs fall in a line, and so do they. The bar is how close they are to the pass.', music: 'action',
+          { type: 'convoy', road: [[-35700, 23700], [-27300, 8700]], skip: 900, n: 6, speed: 13.5, len: 5600, text: 'Stop the column', hint: 'Fly along the road, not across it, and let go at RELEASE. The bar is how close they are to the pass.', music: 'action',
             radio: [['HADDAD', 'The column of light is on the first one. Dust on the road behind it.']], mid: [['ROOK', 'That one is scrap. Lovely.'], ['STRAKE', 'Drivers, keep your distance from each other. Keep driving.'], ['HADDAD', 'Half of them gone. Keep going, Kestrel.'], ['ROOK', 'They are leaving the lorries and running. Let the men run.'], ['HADDAD', 'One more!']], done: [['HADDAD', 'The road is empty. Dunmarrow can sleep tonight.']] },
           { type: 'evade', text: 'Get out of there', secs: 30, site: 'Zerindal', hint: 'The batteries of Zerindal heard that. Flares with C, and stay low.', music: 'action', radio: [['STRAKE', 'I taught you to look at the whole sky, Kestrel, not only at the road.']], done: [['ROOK', 'Still in one piece. I told you. A tractor.']] }
         ],
         outro: [
           { d: 7, music: 'sad', look: 'warm', hideMe: true, cam: ['on', 'm', [-30, 6, 34], [-20, 4, 26], 42], act: [{ key: 'm', id: 'a10', from: off(0, 0, 0), to: off(-700, 50, -500), bank: 0.1, bank1: -0.05 }], say: [['HADDAD', 'One of the drivers gave himself up. He says they are not afraid of Strake. They are afraid of what sees them from above.'], ['OWEIS', 'Above? Nothing we have flies that high.']] },
-          { d: 5, music: 'dark', hideMe: true, cam: ['pan', [-20000, 21000, 40000], [-20000, 24000, 38000], [-20000, 26000, 0], [-20000, 40000, -10000], 52, 46], say: [['HADDAD', 'I know something that does.']] }
+          { d: 5.5, music: 'dark', hideMe: true, cam: ['orbit', () => G.Missions.showEye([-20000, 90000, 30000]), 46, -9, 0.5, 0.95, 44], say: [['HADDAD', 'I know something that does.']] }
         ]
       },
       { // 9
-        id: 'eye', name: 'The eye above', place: 'The edge of space', where: [2500, 6500], cast: ['x15', 'b52'], time: 12.2, plane: 'x15', from: 0, weather: 'clear', whole: true, level: 1, reward: 220000,
+        id: 'eye', name: 'The eye above', place: 'The edge of space', where: [2500, 6500], cast: ['x15', 'b52'], time: 12.2, plane: 'x15', from: 0, weather: 'clear', whole: true, core: 'seen', level: 1, reward: 220000,
         about: 'LANTERN watches the whole coast from one satellite. Nobody can shoot that high. But one old rocket aircraft can fly there.',
         bonus: [['hull', 90, 'Bring the X-15 home with the hull at 90% or better'], ['time', 660, 'Finish in under 11 minutes']],
         intro: [
           { d: 7, music: 'wonder', cam: ['on', 'me', [-44, 8, -46], [-34, 2, -36], 46], card: card('The eye above', '14 km up, under the wing of a B-52.') },
-          { d: 7, cut: true, cam: ['on', 'me', [-15, -3, -13], [-11, -2, -15], 42], say: [['HADDAD', 'She is from 1959. She goes at six times the speed of sound, and she has fuel for ninety seconds.'], ['OWEIS', 'There is a small box of mine under your wing. Carry it past the satellite. The box does the rest.']] },
+          { d: 7, cut: true, cam: ['on', 'me', [13, -1.5, -15], [9, -0.5, -12], 42], say: [['HADDAD', 'She is from 1959. She goes at six times the speed of sound, and she has fuel for ninety seconds.'], ['OWEIS', 'There is a small box of mine under your wing. Carry it past the satellite. The box does the rest.']] },
           { d: 4, cut: true, cam: ['on', 'me', [5, 2, 20], [4, 1, 16], 44], say: [['ROOK', 'Ninety seconds of fuel and then it falls like a brick. Why does nobody ever ask me?']] }
         ],
         steps: [
@@ -209,7 +209,7 @@
         about: 'Strake is in the air over the desert in a black Su-57. Stay behind him until Dr. Oweis has read his codes.',
         bonus: [['hull', 60, 'Finish with the hull at 60% or better'], ['time', 420, 'Finish in under 7 minutes']],
         intro: [
-          part('three', 'Master and pupil'),
+          part('three', 'Master and pupil', ['pan', [-57500, 420, 53500], [-56600, 520, 52400], [-50000, 300, 47000], [-50000, 320, 46000], 52, 46], 'warm'),
           { d: 6, music: 'dark', look: 'warm', cam: ['pan', [-29000, 700, 38500], [-30500, 520, 37500], [-36000, 500, 34000], [-40000, 700, 33000], 48, 42], card: card('The teacher', 'West of Qasmira. Clear air, no cover.') },
           { d: 6, music: 'action', cam: ['on', 'v', [-24, 3, -20], [-10, 5, -26], 40], act: [{ key: 'v', id: 'su57', paint: BLACK, from: [-31500, 900, 35200], to: [-33400, 900, 35500], bank: 0.5, bank1: -0.3, ab: true, trail: true }], ev: [[0.1, 'glitch', 0.5]], say: [['STRAKE', 'You came. Good. Let us see what you kept of my lessons.']] },
           { d: 4, cut: true, cam: ['track', 'v', [-34500, 860, 35560], 34, 24], act: [{ key: 'v', id: 'su57', paint: BLACK, from: [-33600, 900, 35500], to: [-35600, 940, 35700], ab: true, trail: true }], say: [['OWEIS', 'Stay close behind him. My receiver on your wing needs forty seconds of his radio.']] }
@@ -227,7 +227,7 @@
         bonus: [['alerts', 0, 'Never be seen'], ['bombs', 1, 'Use only one bomb']],
         intro: [
           { d: 6, music: 'night', look: 'cold', cam: ['pan', [-46500, 800, 23000], [-46200, 560, 24500], [-44000, 60, 31000], [-44000, 60, 32000], 48, 42], card: card('Night moth', 'North of Rashadun. 01:12. No moon to speak of.') },
-          { d: 7, cam: ['on', 'v', [-20, 5, -18], [-13, 2, -20], 42], act: [{ key: 'v', id: 'f117', from: [-45600, 900, 11800], to: [-45500, 760, 13300], bank: 0.1, bank1: -0.1 }], say: [['HADDAD', 'The Nighthawk has no gun, no flares and no radio. It has one idea: not being there.'], ['OWEIS', 'Every radar sees as far as its red circle. On your map too. Between the circles you do not exist.']] }
+          { d: 7, cam: ['on', 'v', [20, 8, 24], [13, 5.5, 19], 42], act: [{ key: 'v', id: 'f117', from: [-45600, 560, 20300], to: [-45300, 500, 21800], bank: 0.1, bank1: -0.1 }], say: [['HADDAD', 'The Nighthawk has no gun, no flares and no radio. It has one idea: not being there.'], ['OWEIS', 'Every radar sees as far as its red circle. On your map too. Between the circles you do not exist.']] }
         ],
         steps: [
           { type: 'sneak', radar: 1900, r: 620, sites: [['Orbesh', 0], ['Orbesh', 1], ['Orbesh', 2], ['Zerindal', 0], ['Zerindal', 1], ['Zerindal', 2], ['Rashadun', 0], ['Rashadun', 1], ['Rashadun', 2]], text: 'Slip between the radars', hint: 'Green lights show the way, red domes are the radars. The bar fills while you are inside one.', music: 'night', pts: [[-45500, 400, 21500], [-45400, 400, 27400], [-43250, 400, 31850]],
@@ -236,7 +236,7 @@
           { type: 'reach', r: 1300, text: 'Disappear', hint: 'Go north-east, over the dark hills.', pts: [[-34500, 700, 29500]], music: 'tense', shots: [5], site: 'Zerindal', radio: [['HADDAD', 'That was not Strake on the radio.'], ['OWEIS', 'No.']] }
         ],
         outro: [
-          { d: 9, music: 'sad', look: 'cold', hideMe: true, cam: ['on', 'm', [-24, 7, 26], [-16, 4, 20], 42], act: [{ key: 'm', id: 'f117', from: off(0, 0, 0), to: off(600, 40, -700), bank: 0.1, bank1: -0.05 }], say: [['OWEIS', 'There is a file. Flight 207. The night we switched LANTERN on. It saw an airliner with a broken radio, and it was sure. It was so very sure.'], ['OWEIS', 'Sixty-one people. Strake\'s wife. His daughter. They told me to sign that it was a storm. I signed.']] },
+          { d: 9, music: 'sad', look: 'cold', hideMe: true, cam: ['on', 'm', [-20, 9, -25], [-14, 6, -19], 42], act: [{ key: 'm', id: 'f117', from: [-45300, 520, 24000], to: [-45000, 600, 22200], bank: 0.1, bank1: -0.05 }], say: [['OWEIS', 'There is a file. Flight 207. The night we switched LANTERN on. It saw an airliner with a broken radio, and it was sure. It was so very sure.'], ['OWEIS', 'Sixty-one people. Strake\'s wife. His daughter. They told me to sign that it was a storm. I signed.']] },
           { d: 6, music: 'dark', look: 'glitch', hideMe: true, cam: ['orbit', sam('Rashadun', 2), 64, 14, 0.2, 0.8, 42], ev: [[0, 'glitch', 0.6]], say: [['STRAKE', 'Now you know. I do not want a throne, Kestrel. I want everybody to see what it is.'], ['HADDAD', 'By holding eight cities under it?'], ['STRAKE', 'Would you have listened to anything less?']] }
         ]
       },
@@ -274,7 +274,7 @@
         outro: [{ d: 8, music: 'sad', look: 'warm', hideMe: true, cam: ['on', 'm', [60, 14, 56], [46, 10, 42], 42], act: [{ key: 'm', id: 'b1', from: off(0, 0, 0), to: off(900, 60, 700), bank: 0.12, bank1: -0.05, trail: true }], say: [['HADDAD', 'Broken leg, terrible mood. The first thing Rook said was that you flew it like a bus.'], ['STRAKE', 'I did not want it to be Rook. Meet me over the red rocks, Kestrel. Nobody else. You know why.']] }]
       },
       { // 14
-        id: 'duel', name: 'The last lesson', place: 'The red rocks of Sandrith', where: [-47000, 49500], cast: ['f16jo', 'su57'], time: 17.1, plane: 'f16jo', air: [-49500, 1500, 55500, 0.25, 230], weather: 'clear', level: 3, reward: 260000,
+        id: 'duel', name: 'The last lesson', place: 'The red rocks of Sandrith', where: [-47000, 49500], cast: ['f16jo', 'su57'], time: 17.1, plane: 'f16jo', air: [-49500, 1500, 55500, 0.25, 230], weather: 'clear', core: 'seen', level: 3, reward: 260000,
         about: 'Strake shot down Rook, and now he waits over the red rocks. Nobody else is coming. One pupil, one teacher, and six missiles.',
         bonus: [['hull', 60, 'Finish with the hull at 60% or better'], ['time', 300, 'Finish in under 5 minutes']],
         intro: [
@@ -299,7 +299,7 @@
         about: 'LANTERN now fires at everything that flies, and no one tells it to. There is one aircraft it cannot catch. Photograph its three strongholds in a single pass.',
         bonus: [['alerts', 0, 'Bring back three sharp pictures'], ['hull', 90, 'Finish with the hull at 90% or better']],
         intro: [
-          part('four', 'No hand on the switch'),
+          part('four', 'No hand on the switch', ['orbit', () => [CORE.x, 130, CORE.z], 1500, 260, 0.4, 0.8, 46], 'cold'),
           { d: 6, music: 'dark', look: 'red', cam: ['orbit', sam('Zahrium', 2), 66, 14, 2.2, 2.8, 44], ev: [[0, 'glitch', 0.7], [1, 'missile', tube('Zahrium', 2), () => { const p = sam('Zahrium', 2)(); return [p[0] + 900, p[1] + 1500, p[2] - 700]; }, 4]], say: [['HADDAD', 'It shot down a weather balloon. It shot down a flock of geese. It does not ask any more.']] },
           { d: 7, music: 'race', cam: ['on', 'v', [-34, 6, -26], [-22, 3, -34], 42], act: [{ key: 'v', id: 'sr71', from: [-35600, 18200, -123000], to: [-35500, 18200, -120000], ab: true }], card: card('Three times the sound', '18 km up, over the northern border.') },
           { d: 6, cut: true, cam: ['on', 'v', [14, 3, 30], [9, 3, 24], 44], act: [{ key: 'v', id: 'sr71', from: [-35500, 18200, -120000], to: [-35500, 18200, -118200], ab: true }], say: [['OWEIS', 'I need to see the cables under the Core. One straight line, north to south. Do not turn. At that speed a turn is as wide as the country.'], ['HADDAD', 'Four thousand aeroplanes have tried to slow down for a better look. Do not slow down.']] }
