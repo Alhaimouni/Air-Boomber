@@ -72,12 +72,18 @@
   const mats = {};
   function material(kind, reach) { // kind: car (moving, lit), parked, post, signal
     if (mats[kind]) return mats[kind]; const m = mats[kind] = new T.MeshStandardMaterial({ roughness: kind === 'post' || kind === 'signal' ? 0.7 : 0.38, metalness: 0.0 }), S0 = G.WX.S0;
+    const pole = kind === 'post' || kind === 'signal', wreck = kind === 'wreck'; if (wreck) m.roughness = 0.85;
     m.onBeforeCompile = (sh) => { sh.uniforms.uPhase = Street.phase;
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 tone; attribute vec4 glow; attribute vec4 paint; varying vec3 vTone; varying vec3 vGl; varying float vDk; uniform float uPhase;')
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 tone; attribute vec4 glow; attribute vec4 paint; varying vec3 vTone; varying vec3 vGl; varying float vDk; uniform float uPhase;' + (wreck ? ' varying vec3 vLoc; varying float vHurt;' : ''))
         .replace('#include <begin_vertex>', `#include <begin_vertex>\nvTone = mix(tone.rgb, tone.rgb * paint.rgb, max(tone.a, 0.0)); vDk = tone.a < -0.5 ? 0.12 : 1.0; vGl = glow.rgb; float away = distance(cameraPosition, instanceMatrix[3].xyz); transformed *= smoothstep(${reach.toFixed(1)}, ${(reach * 0.88).toFixed(1)}, away);
+          ${pole ? `{ vec2 bd = paint.gb; float A = length(bd); if (A > 0.01) { bd /= A; float h0 = A > 1.0 ? 0.9 : 7.0, y = max(transformed.y, 0.0), t = min(y, h0), k = A / h0, over = max(y - h0, 0.0), ox = (1.0 - cos(k * t)) / k + over * sin(A), oy = sin(k * t) / k + over * cos(A); /* bent along its length, or snapped over near the foot */
+            float al = dot(transformed.xz, bd), th = k * t; vec2 side = transformed.xz - bd * al; transformed = vec3(side.x + bd.x * (ox + al * cos(th)), oy - al * sin(th), side.y + bd.y * (ox + al * cos(th))); vec3 nn = normal; float nl2 = dot(nn.xz, bd); vec2 ns2 = nn.xz - bd * nl2; vNormal = normalize(normalMatrix * mat3(instanceMatrix) * vec3(ns2 + bd * (nl2 * cos(th) + nn.y * sin(th)), nn.y * cos(th) - nl2 * sin(th)).xzy); } vGl *= 1.0 - paint.a; vTone *= 1.0 - 0.45 * paint.a; }` : ''}
+          ${wreck ? `vLoc = transformed; vHurt = paint.a; { float hu = paint.a, up = smoothstep(0.55, 1.35, transformed.y), sd = fract(instanceMatrix[3].x * 0.37 + instanceMatrix[3].z * 0.61) * 6.28; /* the roof caved in, the sides pushed in */
+            vec3 w = vec3(sin(transformed.z * 2.3 + sd) + 0.6 * sin(transformed.x * 4.1 + sd * 2.0), sin(transformed.z * 1.7 + transformed.x * 2.2 + sd * 3.0), sin(transformed.x * 2.9 + sd)); transformed.y -= up * hu * (0.34 + 0.20 * w.y) ; transformed += w * vec3(0.10, 0.05, 0.10) * hu * smoothstep(0.2, 0.7, transformed.y); transformed.z *= 1.0 - 0.07 * hu; }` : ''}
           ${kind === 'signal' ? 'float ph = mod(uPhase + paint.r * 85.0, 170.0), on = ph > 38.0 && ph < 84.0 ? 3.0 : ph >= 26.0 && ph <= 38.0 ? 2.0 : 1.0; vGl *= step(abs(glow.w - on), 0.1);' : ''}`);
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTone; varying vec3 vGl; varying float vDk;').replace('#include <opaque_fragment>', 'outgoingLight *= vDk;\n#include <opaque_fragment>').replace('#include <color_fragment>', 'diffuseColor.rgb = vTone;')
-        .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vGl * ' + (kind === 'signal' ? '1.0' : kind === 'parked' ? '0.0' : 'uWx[' + S0 + '].y') + ';'); };
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTone; varying vec3 vGl; varying float vDk;' + (wreck ? ` varying vec3 vLoc; varying float vHurt; float wh(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); } float wn(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(wh(i), wh(i + vec3(1, 0, 0)), f.x), mix(wh(i + vec3(0, 1, 0)), wh(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(wh(i + vec3(0, 0, 1)), wh(i + vec3(1, 0, 1)), f.x), mix(wh(i + vec3(0, 1, 1)), wh(i + vec3(1, 1, 1)), f.x), f.y), f.z); }` : '')).replace('#include <opaque_fragment>', 'outgoingLight *= vDk;\n#include <opaque_fragment>').replace('#include <color_fragment>', wreck ? `{ float n = wn(vLoc * 2.3) * 0.6 + wn(vLoc * 7.0) * 0.4, n2 = wn(vLoc * 1.3 + 9.0), fire = smoothstep(0.45, 0.62, vHurt + (n - 0.5) * 0.5); vec3 dust = mix(vTone, vec3(0.21, 0.19, 0.165), smoothstep(0.25, 0.8, n * 0.6 + 0.35 * smoothstep(0.5, 1.4, vLoc.y)) * min(1.0, 0.45 + vHurt));
+ vec3 burnt = mix(vec3(0.020, 0.018, 0.017), mix(vec3(0.070, 0.036, 0.022), vec3(0.13, 0.118, 0.108), smoothstep(0.50, 0.85, n2)), smoothstep(0.30, 0.80, n) * 0.85); diffuseColor.rgb = mix(dust, burnt, fire); }` /* dusty and dented, or burnt: soot, rust and white ash */ : 'diffuseColor.rgb = vTone;')
+        .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vGl * ' + (kind === 'signal' ? '1.0' : kind === 'parked' || wreck ? '0.0' : 'uWx[' + S0 + '].y') + ';'); };
     G.sunShadow(m); m.customProgramCacheKey = () => 'street|' + kind; return m;
   }
 
@@ -98,7 +104,7 @@
     constructor(world) {
       this.w = world; this.at = new T.Vector3(1e9, 0, 0); this.eye = new T.Vector3(); this.dir = new T.Vector3(); this.segs = []; const mk = (geo, kind, reach, max) => { const g = geo.clone(), pa = new T.InstancedBufferAttribute(new Float32Array(max * 4), 4); pa.setUsage(T.DynamicDrawUsage); g.setAttribute('paint', pa); const m = new T.InstancedMesh(g, material(kind, reach), max); m.instanceMatrix.setUsage(T.DynamicDrawUsage); m.frustumCulled = false; m.count = 0; m.visible = false; m.receiveShadow = true; m.matrixAutoUpdate = false; world.scene.add(m); m.max = max; m.pa = pa; return m; };
       const S = [carShape(false), carShape(true), carShape(false, true), carShape(true, true)], N = [90, 60, 500, 300]; this.park = S.map((g, i) => mk(g, 'parked', NEAR, N[i])); this.move = S.map((g, i) => mk(g, 'car', NEAR + 20, N[i])); // saloon and tall, then both again simpler for further off
-      this.post = mk(postShape(), 'post', POSTS, 900); this.sig = mk(signalShape(), 'signal', POSTS, 300); this.L = { park: [], post: [], sig: [], wreck: [] }; this.burnt = [mk(carShape(false, false, true), 'parked', NEAR, 160), mk(carShape(true, false, true), 'parked', NEAR, 90)]; this.all = [...this.park, ...this.move, ...this.burnt, this.post, this.sig];
+      this.post = mk(postShape(), 'post', POSTS, 900); this.sig = mk(signalShape(), 'signal', POSTS, 300); this.L = { park: [], post: [], sig: [], wreck: [] }; this.burnt = [mk(carShape(false, false, true), 'wreck', NEAR, 200), mk(carShape(true, false, true), 'wreck', NEAR, 110)]; this.all = [...this.park, ...this.move, ...this.burnt, this.post, this.sig];
       this.hw = []; (world.roadRuns || []).forEach((R) => { for (let i = 1; i < R.length; i++) if (R[i].on) this.hw.push([R[i - 1], R[i]]); });
       (world.roadLinks || []).forEach((L) => this.hw.push(L));
     }
@@ -106,7 +112,7 @@
     _done(m) { m.visible = m.count > 0; if (!m.count) return; m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, m.count * 16); m.instanceMatrix.needsUpdate = true; m.pa.clearUpdateRanges(); m.pa.addUpdateRange(0, m.count * 4); m.pa.needsUpdate = true; }
     // everything that stands still, laid out again whenever the camera has moved a little
     _still(cam) {
-      const c = this.city, put = (L, u, v, y, yaw, h) => { const e = c.plan.lie(u, v), a = c.plan.at(u, v); L.push(a[0], y, a[1], yaw - e.rot, h); }; this.segs.length = 0; const L = this.L, w = this.w; L.park.length = L.post.length = L.sig.length = L.wreck.length = 0; const scars = this.scars = w.scars ? w.scars.near(cam.x, cam.z, NEAR + 300) : [];
+      const c = this.city, put = (L, u, v, y, yaw, h) => { const e = c.plan.lie(u, v), a = c.plan.at(u, v); if (L === this.L.park) { L.push(a[0], y, a[1], yaw - e.rot, h); return; } const q = this._felled(a[0], a[1], yaw - e.rot); if (q !== null) L.push(a[0], y, a[1], yaw - e.rot, h, q ? q[0] : 0, q ? q[1] : 0, q ? q[2] : 0); }; /* posts and signals: also how they are bent */ this.segs.length = 0; const L = this.L, w = this.w; L.park.length = L.post.length = L.sig.length = L.wreck.length = 0; const scars = this.scars = w.scars ? w.scars.near(cam.x, cam.z, NEAR + 300) : [];
       if (c) {
         const o = c.plan.back(cam.x - c.x, cam.z - c.z), cx = o[0], cz = o[1], R = POSTS * 1.15, i0 = Math.floor((cx - R) / BS), i1 = Math.ceil((cx + R) / BS), j0 = Math.floor((cz - R) / BS), j1 = Math.ceil((cz + R) / BS), has = c.has;
         for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
@@ -120,8 +126,9 @@
               if (Math.abs(sx - cx) > NEAR + 70 || Math.abs(sz - cz) > NEAR + 70) continue;
               this._row(i, j, ns, sd, (u, v, yaw, h) => {
                 const a = c.plan.at(u, v), hit = scars.length ? w.scars.at(a[0], a[1], scars) : null; if (!hit) { put(L.park, u, v, 0.06, yaw, h); return; }
-                const k = w.scars.k, r1 = h * 53 % 1, r2 = h * 97 % 1; if (k < 0.16) return; const o = Math.max(k * hit.R, 1), far = (1 - k) * (hit.nuke ? 9 : 6) * (0.5 + r1), roll = k < 0.42 ? Math.PI * (r2 < 0.5 ? 1 : -1) : k < 0.66 && r2 > 0.35 ? Math.PI / 2 * (r1 < 0.5 ? 1 : -1) : 0; // near the blast on its roof, further off on its side, then only burnt
-                L.wreck.push(a[0], 0.06, a[1], yaw - c.plan.lie(u, v).rot, h, (a[0] - hit.x) / o * far, (a[1] - hit.z) / o * far, roll, (1 - k) * 9 * (roll ? 1 : 0.05), hit.t + o / 450, (r1 - 0.5) * (roll ? 2.5 : 0.5)); });
+                // how a car looks after a blast: none left at the hole, crushed and burnt near it, burnt out further off, then dented and dusty with its glass gone. Few end up on their side or roof
+                const k = w.scars.k, r1 = h * 53 % 1, r2 = h * 97 % 1, r3 = h * 211 % 1, o = Math.max(k * hit.R, 1); if (o < hit.rc * 1.45 || k < 0.05) return; const n = 1 - k, heavy = hit.nuke ? 1.15 : 1, hurt = clamp(n * 1.25 * heavy + (r1 - 0.5) * 0.35, 0.12, 1), far = Math.pow(n, 2.2) * (hit.nuke ? 26 : 11) * (0.4 + r1), over = hurt > 0.6 && r2 < 0.22 ? (r2 < 0.07 ? Math.PI : Math.PI / 2) * (r3 < 0.5 ? 1 : -1) : 0;
+                L.wreck.push(a[0], 0.06, a[1], yaw - c.plan.lie(u, v).rot, h, (a[0] - hit.x) / o * far, (a[1] - hit.z) / o * far, over, over ? 1.5 + n * 5 : n * n * 2.2, hit.t + o / 450, (r3 - 0.5) * (0.15 + far * 0.16), hurt); });
             }
           }
           const n4 = has(i, j) + has(i + 1, j) + has(i, j + 1) + has(i + 1, j + 1), X = i * BS + 85, Z = j * BS + 85; if (n4 < 3 || (minor(i) && minor(j)) || c.one(i, j, i + 1, j) || c.one(i, j, i, j + 1) || c.one(i + 1, j, i + 1, j + 1) || c.one(i, j + 1, i + 1, j + 1) || Math.abs(X - cx) > R || Math.abs(Z - cz) > R) continue;
@@ -130,6 +137,13 @@
       }
       this.near = this.hw.filter((s) => Math.min(Math.hypot(s[0].x - cam.x, s[0].z - cam.z), Math.hypot(s[1].x - cam.x, s[1].z - cam.z)) < NEAR + 120);
     }
+    // what a blast made of a post: nothing left of it (null), untouched (0), or [bend to its side, bend ahead, when]. The bend is an angle; over 1 it has snapped and lies on the ground
+    _felled(x, z, yaw) {
+      const S = this.w.scars, H = this.scars; if (!H || !H.length) return 0; const h = S.at(x, z, H); if (!h) return 0; const k = S.k, d = k * h.R; if (d < h.rc * 1.3) return null;
+      const r = Math.abs(Math.sin(x * 12.99 + z * 78.23) * 43758.5) % 1, a = h.nuke ? (k < 0.55 + 0.25 * r ? 1.38 + 0.14 * r : k < 0.92 ? 0.25 + 0.7 * (1 - k) * (1 + r) : r < 0.3 ? 0.12 : 0) : k < 0.30 + 0.25 * r ? 1.36 + 0.16 * r : k < 0.65 && r < 0.6 ? 0.18 + 0.7 * (0.65 - k) : 0; if (!a) return 0;
+      const t = Math.atan2(x - h.x, z - h.z) + (r - 0.5) * 0.7 - yaw; return [Math.sin(t) * a, Math.cos(t) * a, h.t + d / 450]; // in the post's own axes
+    }
+    _bent(m, k, Q, i, now) { const e = m.pa.array, t = clamp((now - Q[i + 7]) / 1.1, 0, 1), f = t * t; e[k * 4 + 1] = Q[i + 5] * f; e[k * 4 + 2] = Q[i + 6] * f; e[k * 4 + 3] = (Q[i + 5] || Q[i + 6]) && t > 0 ? 1 : 0; }
     _traffic(now) {
       const c = this.city;
       if (c) for (let n = 0; n < this.segs.length; n++) {
@@ -149,12 +163,14 @@
     }
     // nobody drives where a bomb has fallen
     _shut(x, z) { const H = this.scars; for (let i = 0; i < H.length; i++) if (Math.hypot(H[i].x - x, H[i].z - z) < H[i].R) return true; return false; }
-    // a car thrown by a blast: along its arc, then lying where it came down
+    // a car caught by a blast: pushed along or thrown, then standing or lying where it came to rest, on the ground as it is there now
     _wreck(Q, i, now) {
-      const t = now - Q[i + 9], T0 = Q[i + 7] ? 1.5 : 0.4; if (t < 0) { this._car(this.park, Q[i], Q[i + 1], Q[i + 2], Q[i + 3], Q[i + 4]); return; } const k = Math.min(1, t / T0), x = Q[i] + Q[i + 5] * k, z = Q[i + 2] + Q[i + 6] * k; if (!this._seen(x, 2, z, 8, NEAR)) return;
-      const h = Q[i + 4], tall = h * 37 % 1 > 0.68, m = this.burnt[tall ? 1 : 0], roll = Q[i + 7] * k * (Q[i + 7] && k < 1 ? 1 + 0.6 * (1 - k) : 1), up = Math.abs(Math.sin(Q[i + 7])) > 0.5 ? 0.9 : Q[i + 7] ? (tall ? 1.72 : 1.36) : -0.12, n = this._put(m, x, Q[i + 1] + up * (Q[i + 7] ? k : 1) + Q[i + 8] * 4 * k * (1 - k), z, Q[i + 3] + Q[i + 10] * k, -1); if (n < 0) return;
+      const t = now - Q[i + 9], over = Q[i + 7], hurt = Q[i + 11], T0 = over ? 1.5 : 0.5 + Q[i + 8] * 0.3; if (t < 0) { this._car(this.park, Q[i], Q[i + 1], Q[i + 2], Q[i + 3], Q[i + 4]); return; } const q = Math.min(1, t / T0), k = over ? q : 1 - (1 - q) * (1 - q), x = Q[i] + Q[i + 5] * k, z = Q[i + 2] + Q[i + 6] * k, w = this.w; if (!this._seen(x, 2, z, 8, NEAR)) return;
+      const h = Q[i + 4], tall = h * 37 % 1 > 0.68, m = this.burnt[tall ? 1 : 0], roll = over * k + (over ? 0 : Math.sin(q * Math.PI) * 0.12), side = Math.abs(Math.sin(over)) > 0.5, up = side ? 0.9 : over ? (tall ? 1.72 : 1.36) - 0.4 * hurt : hurt > 0.5 ? -0.20 : hurt > 0.3 ? -0.08 : 0; // burnt tyres let it down on its rims
+      const yaw = Q[i + 3] + Q[i + 10] * k, n = this._put(m, x, w.groundHeight(x, z) + Q[i + 1] + up * (over ? k : Math.min(1, t)) + Q[i + 8] * 4 * q * (1 - q), z, yaw, -1); if (n < 0) return;
       const e = m.instanceMatrix.array, o = n * 16, c = Math.cos(roll), s = Math.sin(roll); for (let j = 0; j < 3; j++) { const a = e[o + j], b = e[o + 4 + j]; e[o + j] = a * c + b * s; e[o + 4 + j] = b * c - a * s; }
-      const f = Math.min(1, t * 1.5), rust = 0.02 + 0.03 * (h * 71 % 1); colour(h, m.pa.array, n * 4); const pa = m.pa.array; pa[n * 4] += (rust * 1.7 - pa[n * 4]) * f; pa[n * 4 + 1] += (rust - pa[n * 4 + 1]) * f; pa[n * 4 + 2] += (rust * 0.75 - pa[n * 4 + 2]) * f;
+      const lean = (h * 131 % 1 - 0.5) * 0.10 * hurt * k; for (let j = 0; j < 3; j++) { const a = e[o + 4 + j], b = e[o + 8 + j]; e[o + 4 + j] = a - b * lean; e[o + 8 + j] = b + a * lean; }
+      colour(h, m.pa.array, n * 4); m.pa.array[n * 4 + 3] = hurt * Math.min(1, t * 2.5);
     }
     // is a thing of this size in the picture? Leaves its squared distance in d2
     _seen(x, y, z, r, far) { const e = this.eye, f = this.dir, dx = x - e.x, dy = y - e.y, dz = z - e.z; this.d2 = dx * dx + dy * dy + dz * dz; if (this.d2 > far * far) return false; const a = dx * f.x + dy * f.y + dz * f.z + r; return a > 0 && (this.d2 < r * r || this.d2 * this.cone < a * a); }
@@ -164,7 +180,7 @@
       if (!this.on || y - this.w.groundHeight(p.x, p.z) > 1.3) return;
       const out = (q, hx, hz) => { const dx = q.x, dz = q.z, cx = clamp(dx, -hx, hx), cz = clamp(dz, -hz, hz), ex = dx - cx, ez = dz - cz, d = Math.hypot(ex, ez); if (d >= r) return; if (d > 1e-4) { q.x += ex / d * (r - d); q.z += ez / d * (r - d); } else if (hx - Math.abs(dx) < hz - Math.abs(dz)) q.x += (dx < 0 ? -1 : 1) * (hx - Math.abs(dx) + r); else q.z += (dz < 0 ? -1 : 1) * (hz - Math.abs(dz) + r); };
       const P = this.L.park; for (let i = 0; i < P.length; i += 5) { const dx = p.x - P[i], dz = p.z - P[i + 2]; if (Math.abs(dx) > 4 || Math.abs(dz) > 4) continue; const c = Math.cos(P[i + 3]), n = Math.sin(P[i + 3]), q = { x: dx * c - dz * n, z: dx * n + dz * c }, x0 = q.x, z0 = q.z; out(q, 0.92, 2.25); if (q.x !== x0 || q.z !== z0) { p.x = P[i] + q.x * c + q.z * n; p.z = P[i + 2] - q.x * n + q.z * c; } }
-      [this.L.post, this.L.sig].forEach((Q) => { for (let i = 0; i < Q.length; i += 5) { const dx = p.x - Q[i], dz = p.z - Q[i + 2]; if (Math.abs(dx) < 2 && Math.abs(dz) < 2) { const q = { x: dx, z: dz }; out(q, 0.2, 0.2); p.x = Q[i] + q.x; p.z = Q[i + 2] + q.z; } } });
+      [this.L.post, this.L.sig].forEach((Q) => { for (let i = 0; i < Q.length; i += 8) { if (Math.hypot(Q[i + 5], Q[i + 6]) > 1) continue; const dx = p.x - Q[i], dz = p.z - Q[i + 2]; if (Math.abs(dx) < 2 && Math.abs(dz) < 2) { const q = { x: dx, z: dz }; out(q, 0.2, 0.2); p.x = Q[i] + q.x; p.z = Q[i + 2] + q.z; } } });
     }
     // called with the camera as it will be drawn: only what is in the picture is sent to the graphics card
     view(camera) {
@@ -174,9 +190,9 @@
       const p = camera.projectionMatrix.elements, tx = 1 / p[0], ty = 1 / p[5], wide = 1 / Math.sqrt(1 + tx * tx + ty * ty); camera.getWorldDirection(this.dir); this.cone = wide * wide * 0.97; this.fine = Math.pow(FINE * clamp(p[5] / 1.5, 1, 6), 2);
       this.all.forEach((m) => { m.count = 0; }); const L = this.L, P = L.park, Q = L.post, S = L.sig;
       for (let i = 0; i < P.length; i += 5) this._car(this.park, P[i], P[i + 1], P[i + 2], P[i + 3], P[i + 4]);
-      for (let i = 0; i < Q.length; i += 5) if (this._seen(Q[i], 4, Q[i + 2], 9, POSTS)) this._put(this.post, Q[i], Q[i + 1], Q[i + 2], Q[i + 3], -1);
-      for (let i = 0; i < S.length; i += 5) if (this._seen(S[i], 4, S[i + 2], 12, POSTS)) { const k = this._put(this.sig, S[i], S[i + 1], S[i + 2], S[i + 3], -1); if (k >= 0) this.sig.pa.array[k * 4] = S[i + 4]; }
-      for (let i = 0; i < L.wreck.length; i += 11) this._wreck(L.wreck, i, w.now);
+      for (let i = 0; i < Q.length; i += 8) if (this._seen(Q[i], 4, Q[i + 2], 9, POSTS)) { const k = this._put(this.post, Q[i], Q[i + 1], Q[i + 2], Q[i + 3], -1); if (k >= 0) this._bent(this.post, k, Q, i, w.now); }
+      for (let i = 0; i < S.length; i += 8) if (this._seen(S[i], 4, S[i + 2], 12, POSTS)) { const k = this._put(this.sig, S[i], S[i + 1], S[i + 2], S[i + 3], -1); if (k >= 0) { this.sig.pa.array[k * 4] = S[i + 4]; this._bent(this.sig, k, S, i, w.now); } }
+      for (let i = 0; i < L.wreck.length; i += 12) this._wreck(L.wreck, i, w.now);
       this._traffic(w.now); this.all.forEach((m) => this._done(m));
     }
   }
