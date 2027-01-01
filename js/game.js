@@ -237,7 +237,7 @@
     const s = g.spec = G.X15.spec(G.Maks.spec(g.forceSpec || G.AIRCRAFT[hIdx], !g.forceSpec && g.mode === 'free' && maksOn())); wing.toggle(false);
     G.audio.init(); G.audio.setAircraft(s);
     if (g.model) scene.remove(g.model);
-    g.model = G.buildAircraft(s, { paint: g.boarding || paintOf(s.id) }); scene.add(g.model); warmModel(); { const m = g.model; G.Cockpits.later(m, s, () => g.model === m && g.state === 'fly'); } if (s.weapons.length && !s.heli) G.Release.hull(g.model, s); G.Heli.arms.clear();
+    g.model = G.buildAircraft(s, { paint: g.forcePaint || g.boarding || paintOf(s.id) }); scene.add(g.model); warmModel(); { const m = g.model; G.Cockpits.later(m, s, () => g.model === m && g.state === 'fly'); } if (s.weapons.length && !s.heli) G.Release.hull(g.model, s); G.Heli.arms.clear();
     g.flight = s.rocket ? new G.RocketFlight(s) : s.drop ? new G.X15.Flight(s) : s.heli ? new G.HeliFlight(s) : new G.Flight(s); if (s.drop) air = false;
     if (s.rocket) { air = false; G.Moon.init(scene, moon, g.world); }
     if (!s.rocket) G.Space.stop();
@@ -293,7 +293,7 @@
       if (code === 'KeyL') { G.Lights.press(code, save.lights, hModel, 1); persist(); return; }
       G.Menu.key(code, target); return;
     }
-    if (g.state === 'cine') { if (code === 'Escape') G.Story.skip(true); else if (code === 'Enter') G.Story.skip(); else if (code === 'KeyM') mute(); return; }
+    if (g.state === 'cine') { if (G.Story.pressed(code)) return; if (code === 'Escape') G.Story.skip(true); else if (code === 'Enter') G.Story.skip(); else if (code === 'KeyM') mute(); return; }
     if (code === 'KeyP' || code === 'Escape') { if (g.state === 'fly' || g.state === 'walk') { g.paused = g.state; g.state = 'pause'; $('pause').classList.remove('hidden'); $('pauseNote').classList.add('hidden'); G.audio.silence(); G.Car.silence(); if (document.pointerLockElement) document.exitPointerLock(); } else if (g.state === 'pause') resume(); return; }
     if (code === 'KeyM') msg(mute() ? 'Sound off' : 'Sound on');
     if (code === 'KeyH') G.Menu.help($('help').classList.contains('hidden'));
@@ -321,7 +321,7 @@
   // joystick and gamepad: buttons act as their keys in flight; in the hangar and on the pause and summary screens they drive the menu
   function padMenu(what) {
     if (!$('settings').classList.contains('hidden')) { if (what === 'back') $('btnSettingsClose').click(); return; }
-    if (g.state === 'cine') { if (what === 'ok') G.Story.skip(); else if (what === 'back') G.Story.skip(true); return; }
+    if (g.state === 'cine') { if (G.Story.pressed({ ok: 'Enter', left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowLeft', down: 'ArrowRight' }[what])) return; if (what === 'ok') G.Story.skip(); else if (what === 'back') G.Story.skip(true); return; }
     if (!$('quests').classList.contains('hidden')) { if (what === 'back') $('qClose').click(); return; }
     if (g.state === 'hangar') {
       if (wing.open) { if (what === 'back') wing.toggle(false); else if (what === 'left') $('btnPrev').click(); else if (what === 'right') $('btnNext').click(); } else G.Menu.pad(what);
@@ -461,7 +461,7 @@
 
   // ---------- weapons
   function dropBomb() {
-    const w = g.currentWeapon(), f = g.flight; if (!w || w.count <= 0 || f.onGround) return;
+    const w = g.currentWeapon(), f = g.flight; if (!w || w.count <= 0 || f.onGround) return; if (w.def.aam) { G.Air.fire(); return; }
     if (w.def.kind) { G.Heli.arms.fire(w); return; }
     const D = w.def, wd = bombWind(), at = G.Release.station(new V3(), g.model, g.spec, w, g.weaponIdx === 0); if (D.chute) predictImpact(); // before the rack is one lighter: where this one goes
     w.count--; g.dropT = D.nuke ? 1.2 : 0.16;
@@ -471,13 +471,14 @@
     const kick = D.m * G.Release.push(D) / g.spec.mass; f.vel.addScaledVector(_up.set(0, 1, 0).applyQuaternion(f.q), kick); f.w.z += clamp(at.x * kick / Math.pow(g.spec.span * 0.12, 2) * 0.5, -0.25, 0.25); G.fx.shake = Math.max(G.fx.shake, Math.min(0.35, kick * 0.8));
     for (let i = 0; i < 3; i++) G.fx.smoke.spawn(b.pos.x, b.pos.y, b.pos.z, f.vel.x * 0.97 + (Math.random() - 0.5) * 3, f.vel.y * 0.97 + (Math.random() - 0.5) * 3, f.vel.z * 0.97 + (Math.random() - 0.5) * 3, 0.35, 0.25, 1.3, 0.62, 0.62, 0.64, 0.3, 1.5, 0); // the cartridge that drives the rack
     G.audio.release(); G.Story.onEvent({ type: 'bomb' });
-    if (w.def.chute) { // how long there is to get away, and whether that is enough at this speed
+    if (w.def.crate) return; if (w.def.chute) { // how long there is to get away, and whether that is enough at this speed
       const t = g.impactT || 0, R = w.def.radius, near = _a.copy(f.pos).addScaledVector(f.vel, t).distanceTo(g.impact) < R * 1.45;
       msg(w.def.name + (near ? ' released too low! Full power, get away' : ' released — turn away at full power'), 'bad'); msg('Detonation in about ' + Math.round(t) + ' seconds', '');
     } else if (w.def.nuke) msg('Special weapon released — turn away and climb', 'bad');
   }
   function detonate(b, p) {
     const d = camera.position.distanceTo(p), pd = g.flight.pos.distanceTo(p), R = b.def.radius;
+    if (b.def.crate) { G.Story.crate(p); return; }
     let res;
     if (b.def.nuke) {
       G.fx.megaBlast(p, R, camera.position); G.audio.megaBlast(d, R / 1500);
