@@ -101,7 +101,7 @@
           vec4 node(int i){ return texelFetch(tTrk, ivec2(clamp(i, 0, ${ROWS - 1}), int(wA.x + 0.5)), 0); }`)
         .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0, 1.0, 0.0);')
         .replace('#include <begin_vertex>', `int wi = int(position.z + 0.5); vec4 n0 = node(wi), a0 = node(wi - 1), a1 = node(wi + 1); vec2 tn = normalize(a0.xy - a1.xy + vec2(1e-5, 0.0)), sd = vec2(-tn.y, tn.x); // tn: the way the ship went, sd: to starboard
-          float halfW = max(wA.z * 1.6, wA.z * 0.5 + 0.40 * n0.z); halfW = min(halfW, wA.z * 0.5 + 4.0 + wA.w * 8.0); vA = wA; vB = wB; vQ = vec4(n0.z, position.x * halfW, n0.w, halfW); vec2 wp = n0.xy + sd * position.x * halfW; vPt = vec4(wp, tn);
+          float halfW = max(wA.z * 1.6, wA.z * 0.5 + 0.40 * n0.z); halfW = min(halfW, wA.z * 0.5 + 4.0 + wA.w * 6.0); halfW = mix(halfW, min(halfW, wA.z * 0.8 + 0.6 * sqrt(max(n0.z, 0.0))), smoothstep(1.8, 4.0, n0.z / (wA.y + 20.0))); vA = wA; vB = wB; vQ = vec4(n0.z, position.x * halfW, n0.w, halfW); vec2 wp = n0.xy + sd * position.x * halfW; vPt = vec4(wp, tn);
           vec3 transformed = vec3(wp.x, ${(G.SEA + 0.14).toFixed(2)}, wp.y);`);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
           flat varying vec4 vA, vB; varying vec4 vQ, vPt; uniform float uT; uniform vec3 uSunW; float gW; vec2 gTl;
