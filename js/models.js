@@ -376,7 +376,7 @@
   }
   G.buildBomb = function (w) {
     const g = new T.Group();
-    const mat = std(w.color, 0.4, 0.6);
+    const mat = std(w.color, 0.4, 0.6); if (w.crate) { const q = G.Missions.crate(), c = g.userData.chute = parachute(w); q.rotation.x = -Math.PI / 2; g.add(q); c.position.z = 1.2; c.visible = false; g.add(c); return g; }
     const L = w.len, r = w.r, S = K.full ? 20 : 10; mat.userData.noPaint = true; const yel = std(0xd2a92a, 0.1, 0.5); yel.userData.noPaint = true;
     g.add(fus([[-L * 0.5, 0], [-L * 0.47, r * 0.22], [-L * 0.4, r * 0.58], [-L * 0.3, r * 0.88], [-L * 0.18, r], [L * 0.14, r], [L * 0.3, r * 0.78], [L * 0.42, r * 0.46], [L * 0.5, r * 0.4], [L * 0.5, 0]], 1, 1, mat, S)); g.add(fus([[-L * 0.27, r * 0.95], [-L * 0.24, r * 0.985]], 1, 1, yel, S));
     if (w.shape) { g.clear(); bigBomb(g, w, mat, S); if (w.chute) { const c = g.userData.chute = parachute(w); c.position.z = L * 0.48; c.visible = false; g.add(c); } return g; }

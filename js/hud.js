@@ -128,12 +128,13 @@
     if (range < 100000) G.AIRPORTS.forEach((a) => { x.fillStyle = '#e8edf2'; x.fillRect((a.x - f.pos.x) * ppm - 1.5, (a.z - 1800 - f.pos.z) * ppm, 3, Math.max(4, 3600 * ppm)); });
     wd.sams.forEach((sm) => { if (sm.alive && Math.abs(sm.x - f.pos.x) < range && Math.abs(sm.z - f.pos.z) < range) dot(sm.x, sm.z, '#ff3b30', 3.2); });
     if (g.mission && g.mission.phase === 'attack') g.mission.targets.forEach((t) => { if (t.alive) { x.strokeStyle = '#ffffff'; x.lineWidth = 1.2; x.beginPath(); x.arc((t.x - f.pos.x) * ppm, (t.z - f.pos.z) * ppm, 6, 0, 6.283); x.stroke(); } });
+    if (g.landNav && g.landNav.phase === 'attack') g.landNav.targets.forEach((t) => { if (!t.alive) return; if (t.tag) dot(t.x, t.z, '#ff3b30', 3); x.strokeStyle = '#ffffff'; x.lineWidth = 1.2; x.beginPath(); x.arc((t.x - f.pos.x) * ppm, (t.z - f.pos.z) * ppm, 6, 0, 6.283); x.stroke(); });
     const rtbP = g.mission && g.mission.phase === 'rtb' ? g.mission.rtb : g.landNav ? g.landNav.rtb : null;
     if (rtbP) { x.strokeStyle = '#6dff8f'; x.lineWidth = 2; x.beginPath(); x.arc((rtbP.x - f.pos.x) * ppm, (rtbP.z - f.pos.z) * ppm, 8, 0, 6.283); x.stroke(); }
     if (range >= 30000 && range < 100000) { x.fillStyle = '#e8edf2'; x.font = '10px Consolas, monospace'; x.textAlign = 'center'; G.CITIES.forEach((ct) => { if (ct.town) return; x.save(); x.translate((ct.x - f.pos.x) * ppm, (ct.z - f.pos.z) * ppm); x.rotate(-yaw); x.fillText(ct.name, 0, -8); x.restore(); }); }
     g.traffic.forEach((t) => { if (t.model.visible) dot(t.model.position.x, t.model.position.z, '#ffffff', 2); });
     { const D = G.DEVHOUSE, hx = (D.x - f.pos.x) * ppm, hy = (D.z - f.pos.z) * ppm; if (Math.hypot(hx, hy) < mr) { x.save(); x.translate(hx, hy); x.rotate(-yaw); x.fillStyle = '#ff5a7a'; x.beginPath(); x.moveTo(0, 5); x.bezierCurveTo(-9, -2, -4, -8, 0, -3); x.bezierCurveTo(4, -8, 9, -2, 0, 5); x.fill(); x.restore(); } } // home
-    g.missiles.forEach((m) => dot(m.pos.x, m.pos.z, '#ffe04a', 2.5));
+    G.Air.dots(dot); g.missiles.forEach((m) => dot(m.pos.x, m.pos.z, '#ffe04a', 2.5));
     (g.balloons || []).forEach((b) => { if (b.alive) dot(b.m.position.x, b.m.position.z, '#ffd24a', 2.4); });
     (g.subs || []).forEach((s) => { if (s.alive && s.depth < 0.6) dot(s.m.position.x, s.m.position.z, s.friendly ? '#4ad8ff' : '#ff8a3a', 2.6); });
     x.fillStyle = '#e8edf2'; x.fillRect((G.CARRIER.x - f.pos.x) * ppm - 2, (G.CARRIER.z - 166 - f.pos.z) * ppm, 4, Math.max(6, 332 * ppm));
@@ -309,7 +310,7 @@
     // mission target markers and steering cue
     const ms = g.mission || g.landNav;
     if (ms && (g.landNav || g.assistLevel() >= 1) && (ms.phase === 'attack' || ms.phase === 'rtb')) {
-      const pts = ms.phase === 'attack' ? ms.targets.filter((t) => t.alive).map((t) => ({ x: t.x, y: 10, z: t.z, n: 'SAM' })) : [{ x: ms.rtb.x, y: 2, z: ms.rtb.z + 1700, n: 'LAND ' + ms.rtb.name.toUpperCase() }];
+      const pts = ms.phase === 'attack' ? ms.targets.filter((t) => t.alive).map((t) => ({ x: t.x, y: t.tag ? (t.y || 0) + 4 : 10, z: t.z, n: t.tag || 'SAM' })) : [{ x: ms.rtb.x, y: 2, z: ms.rtb.z + 1700, n: 'LAND ' + ms.rtb.name.toUpperCase() }];
       let best = null, bd = 1e12; x.font = '12px Consolas, monospace';
       pts.forEach((t) => {
         const d = Math.hypot(t.x - f.pos.x, t.z - f.pos.z); if (d < bd) { bd = d; best = t; }

@@ -2,14 +2,23 @@
 // story's own markers on the head-up display. Game mode code in game.js hands over through G.Story.init(api).
 (function () {
   'use strict';
-  const T = THREE, V3 = T.Vector3, clamp = G.clamp, $ = (id) => document.getElementById(id), C = G.Cinema, film = C.film, radio = C.radio, music = C.music, D = G.STORY, CH = D.chapters;
+  const T = THREE, V3 = T.Vector3, clamp = G.clamp, $ = (id) => document.getElementById(id), C = G.Cinema, film = C.film, radio = C.radio, music = C.music, D = G.STORY, CH = D.chapters, TY = G.Missions.TY;
   const KEY = 'airboomber.story.v1';
-  // done: {chapter: {stars, time}}, cp: checkpoint inside a chapter, side: progress of the side quests
-  let sv = { v: 1, open: 0, sel: 0, done: {}, cp: null, side: {}, music: true };
-  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v === 1) sv = Object.assign(sv, s); } catch (e) { /* no story save */ }
-  const isObj = (o) => o && typeof o === 'object' && !Array.isArray(o);
-  if (!isObj(sv.done)) sv.done = {}; if (!isObj(sv.side)) sv.side = {}; sv.open = clamp(sv.open | 0, 0, CH.length - 1); sv.sel = clamp(sv.sel | 0, 0, sv.open);
-  if (!isObj(sv.cp) || !CH[sv.cp.ch] || !CH[sv.cp.ch].steps[sv.cp.i] || !['x', 'y', 'z', 'h'].every((k) => isFinite(sv.cp[k]))) sv.cp = null;
+  // done: {chapter id: {stars, time}}, sel: id of the chosen chapter, open: ids that were opened, cp: checkpoint inside a chapter (step: its type, so that
+  // a chapter that was rewritten since does not go on in the wrong place), side: progress of the side quests, end: which ending was chosen last
+  const isObj = (o) => o && typeof o === 'object' && !Array.isArray(o), fresh = () => ({ v: 2, sel: CH[0].id, open: [CH[0].id], done: {}, cp: null, side: {}, music: true, end: null }), idx = (id) => CH.findIndex((c) => c.id === id);
+  let sv = fresh();
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY));
+    if (s && s.v === 2) sv = Object.assign(sv, s);
+    else if (s && s.v === 1) { // the first story had eight chapters and counted them by number: what was won there stays won
+      const old = ['first', 'lights', 'radar', 'mercy', 'sea', 'teacher', 'heavy', 'last']; Object.keys(s.done || {}).forEach((i) => { if (old[i]) sv.done[old[i]] = s.done[i]; }); if (isObj(s.side)) sv.side = s.side; sv.music = s.music;
+      for (let i = 0; i <= Math.min(7, s.open | 0); i++) sv.open.push(old[i]); CH.forEach((c, i) => { if (i <= Math.max(...sv.open.map(idx)) || (i && sv.done[CH[i - 1].id])) sv.open.push(c.id); }); const todo = CH.find((c) => !sv.done[c.id] && sv.open.indexOf(c.id) >= 0); if (todo) sv.sel = todo.id;
+    }
+  } catch (e) { /* no story save */ }
+  if (!isObj(sv.done)) sv.done = {}; if (!isObj(sv.side)) sv.side = {}; if (!Array.isArray(sv.open)) sv.open = []; if (idx(sv.sel) < 0) sv.sel = CH[0].id;
+  const opened = (i) => i === 0 || !!sv.done[CH[i].id] || !!sv.done[CH[i - 1].id] || sv.open.indexOf(CH[i].id) >= 0, sel = () => Math.max(0, idx(sv.sel)), cpOf = (i) => (sv.cp && sv.cp.ch === CH[i].id ? sv.cp : null);
+  { const c = isObj(sv.cp) && CH[idx(sv.cp.ch)], s = c && c.steps[sv.cp.i]; if (!s || s.type !== sv.cp.step || !['x', 'y', 'z', 'h'].every((k) => isFinite(sv.cp[k]))) sv.cp = null; }
   const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(sv)); } catch (e) { /* storage is full or blocked */ } };
   music.on = sv.music !== false;
   let g, api, S = null; // S: the chapter being flown
@@ -66,23 +75,22 @@
 
   // ---------- starting, checkpoints, ending
   const Story = G.Story = {
-    get save() { return sv; }, get cur() { return S; },
-    init(game, a) { g = game; api = a; C.build(); buildUI(); },
+    get save() { return sv; }, get cur() { return S; }, get T() { return S ? S.t : 0; },
+    init(game, a) { g = game; api = a; C.build(); buildUI(); const kit = { put, drop, column, glow, std, dish }; G.Missions.init(g, a, kit, Story); G.Air.init(g, a, Story); },
     names: () => CH.map((c) => c.name),
     // start the chosen chapter: from its checkpoint when there is one, otherwise from the opening film
     start(fresh) {
-      const n = sv.sel, c = CH[n]; if (fresh && sv.cp && sv.cp.ch === n) { sv.cp = null; persist(); } const cp = sv.cp && sv.cp.ch === n ? sv.cp : null;
-      g.forceSpec = G.aircraftById(c.plane); const air = !!cp || !!c.air; if (!air) g.forceAp = c.from; if (c.toward) g.forceCity = G.CITIES.find((q) => q.name === c.toward);
+      const n = sel(), c = CH[n]; if (fresh && cpOf(n)) { sv.cp = null; persist(); } const cp = cpOf(n);
+      g.forceSpec = G.aircraftById(c.plane); if (c.weapons) g.forceSpec = Object.assign({}, g.forceSpec, { weapons: c.weapons }); g.forcePaint = c.paint || null; (c.cast || []).forEach((id) => G.Blend.need(id)); const air = !!cp || !!c.air; if (!air) g.forceAp = c.from; if (c.toward) g.forceCity = G.CITIES.find((q) => q.name === c.toward);
       api.startFlight(air, true); G.Sky.hours = c.time; G.Sky.rate = 1 / 300; G.Sky.lutEl = 99; $('help').classList.add('hidden'); g.helpHidden = true;
-      g.diff = api.diffFor(c.level); g.diff.cool *= 1.5; const f = g.flight; this.quietField(c.from);
-      S = { n, c, i: cp ? cp.i : 0, t: cp ? cp.t || 0 : 0, alerts: cp ? cp.al || 0 : 0, bombs: cp ? cp.b || 0 : 0, hull: cp ? cp.hu || 100 : 100, soft: null, meter: 0, wing: null, v: null, props: [], reload: 0, seen: -1, said: 0 };
+      g.diff = api.diffFor(c.level); g.diff.cool *= 1.5 * (c.ease || 1); const f = g.flight; this.quietField(c.from);
+      S = { n, c, i: cp ? cp.i : 0, t: cp ? cp.t || 0 : 0, alerts: cp ? cp.al || 0 : 0, bombs: cp ? cp.b || 0 : 0, hull: cp ? cp.hu || 100 : 100, soft: null, meter: 0, wing: null, v: null, props: [], reload: 0, seen: -1, said: 0, road2: cp ? cp.way || null : null };
       if (c.relays) c.relays.forEach((q) => mast(q[0], q[1]));
-      if (n === CH.length - 1 || n === 5) buildCore();
-      if (n === CH.length - 1) this.coreSites();
-      if (cp) { f.reset(new V3(cp.x, Math.max(cp.y, g.world.groundHeight(cp.x, cp.z) + (c.steps[S.i].under ? 220 : 650)), cp.z), cp.h, c.plane === 'a320' ? 170 : 220); if (n === CH.length - 1) for (let i = 0; i < c.steps.length; i++) if (i < S.i && c.steps[i].type === 'gens') core.gens.forEach((q) => { q.alive = false; q.orb.visible = false; }), core.up = false; }
-      else if (c.air) f.reset(new V3(c.air[0], Math.max(c.air[1], g.world.groundHeight(c.air[0], c.air[2]) + 220), c.air[2]), c.air[3], 220);
+      if (c.core) buildCore(); if (c.core && c.core !== 'seen') this.coreSites();
+      if (cp) { f.reset(new V3(cp.x, Math.max(cp.y, g.world.groundHeight(cp.x, cp.z) + (c.steps[S.i].under ? 220 : 650)), cp.z), cp.h, c.air && c.air[4] ? c.air[4] : c.plane === 'a320' ? 170 : 220); if (core) for (let i = 0; i < c.steps.length; i++) if (i < S.i && c.steps[i].type === 'gens') core.gens.forEach((q) => { q.alive = false; q.orb.visible = false; }), core.up = false; }
+      else if (c.air) f.reset(new V3(c.air[0], Math.max(c.air[1], g.world.groundHeight(c.air[0], c.air[2]) + 220), c.air[2]), c.air[3], c.air[4] || 220);
       _e.setFromQuaternion(f.q, 'YXZ'); g.camFwd.set(-Math.sin(_e.y), 0, -Math.cos(_e.y)); g.gearPrev = f.gear; g.flapPrev = f.flaps; g.flapSet = f.flapsTarget; f.health = 100;
-      if (cp) { api.setWeather(c.weather); this.step(); api.msg('Checkpoint: ' + c.steps[S.i].text, 'big'); }
+      if (c.brakes) f.throttle = 0; if (cp) { api.setWeather(c.weather); this.step(); api.msg('Checkpoint: ' + c.steps[S.i].text, 'big'); }
       else { S.wx = true; this.film(c.intro, () => this.step()); api.setWeather(c.weather); }
     },
     coreSites() {
@@ -98,7 +106,7 @@
     step() {
       const s = S.s = S.c.steps[S.i], f = g.flight; S.p = 0; S.st = 0; S.midN = 0; S.meter = 0; S.air = false; this.clearProps(); g.landNav = null; g.hotCity = null; S.mark = null; S.targets = null; S.shots = 0; f.power = s.limp || 1; S.quit = false; S.seenAt = 0;
       if (s.film && !s._run) { s._run = true; this.film(s.film, () => { this.step(); s._run = false; }); return; } s._run = false;
-      radio.say(s.radio); music.play(s.music || (music.mood || 'calm')); if (s.wing) S.wingId = s.wing;
+      radio.say(s.radio); music.play(s.music || (music.mood || 'calm')); if (s.wing) { S.wingId = s.wing; S.wingPaint = s.wingPaint || null; }
       const w = g.world;
       if (s.type === 'gates') s.pts.forEach((p, i) => { const a = i ? s.pts[i - 1] : [f.pos.x, f.pos.y, f.pos.z], b = s.pts[i + 1] || p, l = hyp(b[0] - a[0], b[2] - a[2]) || 1; S.props.push(gateMesh(p, [(b[0] - a[0]) / l, 0, (b[2] - a[2]) / l])); });
       if (s.type === 'reach' || s.type === 'photo') s.pts.forEach((p) => S.props.push(column(p[0], p[2], s.type === 'photo' ? 0xffc341 : 0x39ff8a, s.type === 'photo' ? 26 : 60)));
@@ -110,12 +118,17 @@
       if (s.type === 'escort') { if (S.wing) S.wing.visible = false; S.wingId = null; S.v = S.v || this.hurtWing(s); }
       if (s.type === 'find') { const q = G.Jobs.parachute(), y = w.groundHeight(s.at[0], s.at[1]); q.position.set(s.at[0], y, s.at[1]); S.props.push(put(q)); S.spot = q.position; }
       if (s.type === 'land') this.landMark();
+      if (TY[s.type] && TY[s.type].start) TY[s.type].start(S, s);
       this.show();
     },
+    // which of the two roads of the story was chosen: steps with `way` belong to one of them
+    take(id) { S.road2 = id; sv.end = id; persist(); },
     next() {
-      const s = S.s, f = g.flight; radio.say(s.done); if (s.type === 'chase' || s.type === 'escort') this.dropStrake(); this.clearProps(); G.audio.cash();
-      if (++S.i >= S.c.steps.length) return this.finish();
-      _e.setFromQuaternion(f.q, 'YXZ'); sv.cp = { ch: S.n, i: S.i, x: Math.round(f.pos.x), y: Math.round(f.pos.y), z: Math.round(f.pos.z), h: +_e.y.toFixed(2), t: Math.round(S.t), al: S.alerts, b: S.bombs, hu: Math.round(S.hull) }; persist(); f.health = Math.min(100, f.health + 50); api.msg('Checkpoint saved', '');
+      const s = S.s, f = g.flight; radio.say(s.done); if (TY[s.type] && TY[s.type].stop) TY[s.type].stop(S, s); this.clearProps(); G.audio.cash();
+      do S.i++; while (S.c.steps[S.i] && S.c.steps[S.i].way && S.c.steps[S.i].way !== S.road2);
+      if (S.v && !(S.c.steps[S.i] && S.c.steps[S.i].keep)) this.dropStrake();
+      if (S.i >= S.c.steps.length) return this.finish(); if (S.c.whole) { f.health = Math.min(100, f.health + 50); return this.step(); } // a chapter in one piece
+      _e.setFromQuaternion(f.q, 'YXZ'); sv.cp = { ch: S.c.id, step: S.c.steps[S.i].type, way: S.road2, i: S.i, x: Math.round(f.pos.x), y: Math.round(f.pos.y), z: Math.round(f.pos.z), h: +_e.y.toFixed(2), t: Math.round(S.t), al: S.alerts, b: S.bombs, hu: Math.round(S.hull) }; persist(); f.health = Math.min(100, f.health + 50); api.msg('Checkpoint saved', '');
       const go = () => this.step();
       if (s.then === 'rook' && S.wing) { const p = S.wing.position.toArray(), v = [-Math.sin(_e.y), -Math.cos(_e.y)], end = [p[0] + v[0] * 420, p[1] - 60, p[2] + v[1] * 420], W = S.wingId; S.wing.visible = false; S.wingId = null; this.film([{ d: 5.5, fin: 0.25, music: 'sad', cam: ['on', 'r', [-26, 6, -30], [-18, 12, 34], 44], act: [{ key: 'r', id: W, from: p, to: end, bank: 0, bank1: 0.9, smoke: true }], ev: [[1, 'boom', [p[0] + v[0] * 80, p[1] - 10, p[2] + v[1] * 80], 30, 1]], say: [['ROOK', 'I am hit. Engine is gone. Kestrel, finish it for me.']] }], go); radio.q.shift(); radio.say(s.done.slice(1)); return; }
       go();
@@ -123,32 +136,35 @@
     finish() {
       const n = S.n, c = S.c; radio.clear(); g.landNav = null; g.hotCity = null; if (S.wing) S.wing.visible = false; const f = g.flight; S.t0 = S.t;
       const ok = c.bonus.map((b) => (b[0] === 'time' ? S.t <= b[1] : b[0] === 'hull' ? S.hull >= b[1] : b[0] === 'alerts' ? S.alerts <= b[1] : b[0] === 'bombs' ? S.bombs <= b[1] : b[0] === 'soft' ? S.soft !== null && S.soft <= b[1] : false)), stars = 1 + ok.filter(Boolean).length;
-      const old = sv.done[n], first = !old; sv.done[n] = { stars: Math.max(stars, old ? old.stars : 0), time: Math.min(Math.round(S.t), old ? old.time : 1e9) }; sv.cp = null; const last = n === CH.length - 1;
-      if (!last) { sv.open = Math.max(sv.open, n + 1); sv.sel = n + 1; } persist();
+      const old = sv.done[c.id], first = !old; sv.done[c.id] = { stars: Math.max(stars, old ? old.stars : 0), time: Math.min(Math.round(S.t), old ? old.time : 1e9) }; sv.cp = null; const last = n === CH.length - 1;
+      if (!last) { const q = CH[n + 1].id; if (sv.open.indexOf(q) < 0) sv.open.push(q); sv.sel = q; } persist();
       const pay = Math.round(c.reward * (first ? 1 : 0.25) * (0.7 + 0.15 * stars)); let prize = ''; if (first && c.prize && !api.owned(c.prize)) { api.own(c.prize); prize = ' Strake\'s aircraft, the ' + G.aircraftById(c.prize).name + ', is now in your hangar.'; }
-      this.film(c.outro, () => {
+      this.film(typeof c.outro === 'function' ? c.outro(S.road2 || sv.end) : c.outro, () => {
         api.earn(pay, 'Chapter ' + (n + 1) + ' complete'); const m = Math.floor(S.t0 / 60), txt = c.bonus.map((b, i) => (ok[i] ? '✓ ' : '✗ ') + b[2]).join('.  ') + '.  Time ' + m + ':' + String(Math.floor(S.t0 % 60)).padStart(2, '0') + '. Reward ' + G.money(pay) + '.' + prize;
-        this.clear(); music.play('hero'); api.endRound(last ? 'The Lantern War is over' : 'Chapter ' + (n + 1) + ' complete', txt, last ? 'Fly it again' : 'Next chapter: ' + CH[n + 1].name);
+        this.clear(); music.play('hero'); api.endRound(last ? 'The Lantern War is over' : 'Chapter ' + (n + 1) + ' complete', txt, last ? 'Fly it again' : 'Next chapter: ' + CH[n + 1].name); $('summary').classList.add('win');
         $('sumStars').innerHTML = [0, 1, 2].map((i) => `<i class="${i < stars ? '' : 'no'}" style="animation-delay:${0.3 + i * 0.35}s">★</i>`).join(''); $('sumStars').classList.remove('hidden');
         for (let i = 0; i < stars; i++) setTimeout(() => G.audio.beep(880 + i * 220, 0.25, 0.1, 'triangle'), 400 + i * 350);
       });
     },
     // the aircraft was lost: called when the wreck summary is prepared
-    failed() { radio.clear(); music.play('sad'); g.landNav = null; },
+    failed() { radio.clear(); music.play('sad'); g.landNav = null; if (S && TY[S.s && S.s.type] && TY[S.s.type].stop) TY[S.s.type].stop(S, S.s); $('summary').classList.remove('win'); },
+    // the mission was lost, though the aircraft was not
+    lose(why) { if (!S || S.over) return; S.over = true; this.failed(); G.audio.silence(); g.missiles.forEach((m) => g.scene.remove(m.mesh)); g.missiles.length = 0; const n = S.n; api.endRound('Mission failed', why + '.', 'Try again from the checkpoint'); return n; },
     clearProps() { if (S) { S.props.forEach(drop); S.props = []; } },
     // take everything of the story out of the world
     clear() {
-      if (!g) return; film.stop(); radio.clear(); music.play(null); g.hotCity = null; g.forceSpec = null; $('sumStars').classList.add('hidden'); if (S) { this.clearProps(); this.dropStrake(); if (S.wing) g.scene.remove(S.wing); } while (props.length) drop(props[0]); clearCore(); S = null;
+      if (!g) return; film.stop(); radio.clear(); music.play(null); g.hotCity = null; g.forceSpec = null; g.forcePaint = null; G.Air.clear(); if (g.navy) g.navy.clear('story'); C.choose(null); $('summary').classList.remove('win'); $('sumStars').classList.add('hidden'); if (S) { this.clearProps(); this.dropStrake(); if (S.wing) g.scene.remove(S.wing); } while (props.length) drop(props[0]); clearCore(); S = null;
     },
 
     // ---------- the objective box
     show() {
       if (!S || !S.s) return; const s = S.s, L = ['CHAPTER ' + (S.n + 1) + ' · ' + S.c.name.toUpperCase()]; S.shown = Math.floor(S.t);
       S.c.steps.forEach((q, i) => {
+        if (q.way && q.way !== S.road2 || (q.type === 'choice' && i !== S.i)) return; const X = TY[q.type];
         if (i < S.i) L.push('<span class="ok">✓ ' + q.text + '</span>'); else if (i > S.i) L.push('<span class="dim">○ ' + q.text + '</span>');
         else {
-          let x = ''; if (q.type === 'gates' || q.type === 'reach' || q.type === 'photo') x = q.pts.length > 1 ? ' ' + S.p + ' / ' + q.pts.length : ''; else if (q.type === 'destroy' || q.type === 'gens') x = ' ' + (S.targets.length - S.left) + ' / ' + S.targets.length; else if (q.type === 'evade') x = ' ' + Math.max(0, Math.ceil(q.secs - S.st)) + ' s'; else if (q.type === 'chase' || q.type === 'escort' || (q.type === 'find' && S.seenAt)) x = ' ' + Math.floor(S.p / q.secs * 100) + '%'; else if (q.type === 'core') x = ' ' + Math.round((core ? Math.max(0, core.hp) : 0) / 4 * 100) + '% left';
-          L.push('<span class="now">▶ ' + q.text + x + '</span>'); if (q.under) L.push('<div class="meter"><i style="width:' + Math.round(S.meter * 100) + '%;background:' + (S.meter > 0.6 ? '#ff4b3a' : S.meter > 0.25 ? '#ffc341' : '#6dff8f') + '"></i></div>'); if (q.type === 'chase' || q.type === 'escort') L.push('<div class="meter"><i style="width:' + Math.min(100, S.p / q.secs * 100).toFixed(0) + '%"></i></div>'); if (q.hint) L.push('<span class="hint">' + G.units.text(q.hint) + '</span>');
+          let x = ''; if (q.type === 'gates' || q.type === 'reach' || q.type === 'photo') x = q.pts.length > 1 ? ' ' + S.p + ' / ' + q.pts.length : ''; else if (q.type === 'destroy' || q.type === 'gens') x = ' ' + (S.targets.length - S.left) + ' / ' + S.targets.length; else if (q.type === 'evade') x = ' ' + Math.max(0, Math.ceil(q.secs - S.st)) + ' s'; else if (q.type === 'chase' || q.type === 'escort' || (q.type === 'find' && S.seenAt)) x = ' ' + Math.floor(S.p / q.secs * 100) + '%'; else if (q.type === 'core') x = ' ' + Math.round((core ? Math.max(0, core.hp) : 0) / 4 * 100) + '% left'; else if (X && X.label) x = X.label(S, q);
+          L.push('<span class="now">▶ ' + q.text + x + '</span>'); if (q.under) L.push('<div class="meter"><i style="width:' + Math.round(S.meter * 100) + '%;background:' + (S.meter > 0.6 ? '#ff4b3a' : S.meter > 0.25 ? '#ffc341' : '#6dff8f') + '"></i></div>'); if (q.type === 'chase' || q.type === 'escort') L.push('<div class="meter"><i style="width:' + Math.min(100, S.p / q.secs * 100).toFixed(0) + '%"></i></div>'); if (X && X.bar) { const k = clamp(X.bar(S, q), 0, 1); L.push('<div class="meter"><i style="width:' + Math.round(k * 100) + '%' + (X.warn ? ';background:' + (k > 0.6 ? '#ff4b3a' : k > 0.25 ? '#ffc341' : '#6dff8f') : '') + '"></i></div>'); } if (q.hint) L.push('<span class="hint">' + G.units.text(q.hint) + '</span>');
         }
       });
       const b = S.c.bonus.map((q) => { const bad = q[0] === 'time' ? S.t > q[1] : q[0] === 'hull' ? S.hull < q[1] : q[0] === 'alerts' ? S.alerts > q[1] : q[0] === 'bombs' ? S.bombs > q[1] : false; return '<span class="' + (bad ? 'dim' : 'tm') + '">' + (bad ? '✗' : '★') + ' ' + q[2] + '</span>'; });
@@ -164,17 +180,18 @@
 
     // ---------- every frame of flight
     update(dt) {
-      this.side(dt); if (!S || g.state !== 'fly' || !S.s) return;
+      this.side(dt); if (!S || g.state !== 'fly' || !S.s || S.over) return; if (S.c.party) G.Missions.fireworks(dt, S.c.party);
       const s = S.s, f = g.flight, w = g.world; S.t += dt; S.st += dt; if (f.health < S.hp - 5) g.samGrace = Math.max(g.samGrace, 10); S.hp = f.health; S.hull = Math.min(S.hull, f.health); // after a hit there is a moment to breathe
       if (g.hotCity && S.targets && s.type === 'destroy') w.sams.forEach((q) => { if (q.city === g.hotCity && S.targets.indexOf(q) < 0) q.cool = 60; }); // only the marked batteries fire
       if (!f.onGround) S.air = true;
       this.wingman(dt); animCore(dt); S.props.forEach((m, i) => { if (m.type === 'Group' && s.type === 'gates') { m.visible = i >= S.p; m.rotateZ(dt * 0.4); const k = i === S.p ? 1 + Math.sin(S.st * 5) * 0.03 : 0.8; m.scale.setScalar(k); } });
       if (core && core.alive && near([core.o.position.x, core.o.position.z], f.pos.y < core.gy + 60 ? 78 : 30) && f.pos.y < core.gy + 215) f.crash('Flew into the Core');
+      G.Air.update(dt); if (g.state !== 'fly') return;
       // stealth: the radar slowly makes you out when you climb above the hills
-      if (s.under && s.type !== 'evade') { const up = f.agl > s.under; if (S.st > 6) S.meter = clamp(S.meter + (up ? 0.16 + (f.agl - s.under) / 2500 : -0.12) * dt, 0, 1);
+      if (s.under && !TY[s.type] && s.type !== 'evade') { const up = f.agl > s.under; if (S.st > 6) S.meter = clamp(S.meter + (up ? 0.16 + (f.agl - s.under) / 2500 : -0.12) * dt, 0, 1);
         if (S.meter >= 1) { S.meter = 0.5; S.alerts++; api.msg('Radar has you — get low', 'bad'); const q = this.site('Brackhollow'); if (q) api.launchMissile(q); if (S.alerts === 1) radio.say([['HADDAD', 'They see you! Get down between the hills.']]); } }
-      if (g.ammo.length > 1 && (S.targets || s.type === 'sub') && !g.ammoCount()) { const i = g.ammo.findIndex((q) => q.count > 0 && !q.def.nuke); if (i >= 0) { g.weaponIdx = i; api.msg('Selected ' + g.ammo[i].def.name); } } // the rack is empty: take the next one
-      if (g.ammo.length && (S.targets || s.type === 'sub') && g.ammo.every((a) => a.count <= 0)) { S.reload += dt; if (S.reload > 7) { S.reload = 0; g.ammo.forEach((a) => { a.count = a.max; }); api.msg('Bombs reloaded', ''); } }
+      if (g.ammo.length > 1 && (S.targets || s.type === 'sub') && !g.ammoCount()) { const i = g.ammo.findIndex((q) => q.count > 0 && !q.def.nuke && !q.def.aam); if (i >= 0) { g.weaponIdx = i; api.msg('Selected ' + g.ammo[i].def.name); } } // the rack is empty: take the next one
+      if (g.ammo.length && (S.targets || s.type === 'sub' || s.type === 'giant') && g.ammo.every((a) => a.count <= 0 || a.def.nuke || a.def.aam)) { S.reload += dt; if (S.reload > 7) { S.reload = 0; g.ammo.forEach((a) => { a.count = a.max; }); api.msg('Bombs reloaded', ''); } }
       let ok = false;
       if (s.type === 'takeoff') ok = !f.onGround && f.agl > 90;
       else if (s.type === 'gates' || s.type === 'reach' || s.type === 'photo') {
@@ -183,7 +200,7 @@
       } else if (s.type === 'evade') {
         if (S.st > 1.2 + S.shots * 11 && S.st < s.secs - 6 && !g.missiles.length) { S.shots++; const q = this.site(s.site); if (q) api.launchMissile(q); } ok = S.st > s.secs && !g.missiles.length;
       } else if (s.type === 'destroy' || s.type === 'gens') {
-        const n = S.targets.filter((t) => t.alive).length; if (n < S.left) { const hit = S.last || S.targets.find((t) => !t.alive); S.left = n; if (n) { this.mid(); this.show(); api.msg(n + (n === 1 ? ' target left' : ' targets left'), 'big'); } else ok = true; if (!n && s.kill) { this.killCam(hit); return; } }
+        const n = S.targets.filter((t) => t.alive).length; if (n < S.left) { const hit = S.last || S.targets.find((t) => !t.alive); S.left = n; if (n) { f.health = Math.min(100, f.health + 25); this.mid(); this.show(); api.msg(n + (n === 1 ? ' target left' : ' targets left'), 'big'); } else ok = true; if (!n && s.kill) { this.killCam(hit); return; } }
       } else if (s.type === 'core') ok = !core.alive;
       else if (s.type === 'sub') {
         const q = S.sub, d = hyp(q.m.position.x - f.pos.x, q.m.position.z - f.pos.z); if (q.alive) { if (!S.p) { q.t = 70; if (d < 5200) { S.p = 1; q.t = 86; this.mid(); } } const ld = g.impact && d < 6000 ? q.a + 7 / q.R * g.impactT : q.a; S.mark = { x: q.cx + Math.cos(ld) * q.R, y: G.SEA + 4, z: q.cz + Math.sin(ld) * q.R, // where it will be when a bomb released now comes down
@@ -191,13 +208,14 @@
       } else if (s.type === 'chase') ok = this.chase(dt);
       else if (s.type === 'escort') ok = this.escort(dt);
       else if (s.type === 'find') ok = this.find(dt);
+      else if (TY[s.type]) { ok = TY[s.type].tick(S, s, dt); if (ok === 'film' || g.state !== 'fly' || !S) return; }
       else if (s.type === 'land') {
         if (f.onGround && f.V < 3 && S.air) { const cv = w.onDeck(f.pos.x, f.pos.z), at = cv ? 'cv' : G.AIRPORTS.findIndex((a) => Math.abs(f.pos.x - a.x) < 700 && Math.abs(f.pos.z - a.z) < 1950); if (s.at.indexOf(at) >= 0) ok = true; else if (!S.wrong || S.t - S.wrong > 12) { S.wrong = S.t; api.msg('Wrong place. Land at the marker', 'bad'); } }
       }
       if (s.shots && S.st > s.shots[S.shots]) { S.shots++; const q = this.site(s.site); if (q && q.alive && hyp(q.x - f.pos.x, q.z - f.pos.z) < 16000) api.launchMissile(q); }
       if (s.limp) this.limp(s, f);
       if (ok) { this.next(); return; }
-      if (Math.floor(S.t) !== S.shown || (s.under && Math.abs(S.meter - (S.mShown || 0)) > 0.04)) { S.mShown = S.meter; this.show(); }
+      if (Math.floor(S.t) !== S.shown || (s.under && Math.abs(S.meter - (S.mShown || 0)) > 0.04) || (TY[s.type] && Math.abs(S.meter - (S.mShown || 0)) > 0.04)) { S.mShown = S.meter; this.show(); }
     },
     mid() { const m = S.s.mid; if (m && S.midN < m.length) radio.say([m[S.midN++]]); if (S.s.type === 'destroy' && m && S.left === 1 && S.midN < m.length) radio.say(m.slice(S.midN)), S.midN = m.length; },
     site(city) { const p = g.flight.pos; let b = null, bd = 1e12; g.world.sams.forEach((s) => { if (s.city !== city) return; const d = hyp(s.x - p.x, s.z - p.z); if (d < bd) { bd = d; b = s; } }); return b; },
@@ -209,6 +227,7 @@
     // a story target within reach of a blast? returns true when something was hit
     blast(p, R, def) {
       if (!S) return false; let hit = false; const sub = S.s && S.s.type === 'sub', near = Math.max(48, R * 0.75); // a near miss is good enough here
+      if (S.s && TY[S.s.type] && TY[S.s.type].blast) hit = TY[S.s.type].blast(S, S.s, p, R, def) || hit;
       if (S.s && S.s.type === 'destroy') S.targets.forEach((t) => { if (t.alive && hyp(t.x - p.x, t.z - p.z) < near) { g.world.forNear(t.x, t.z, 40, (b) => { if (b.sam === t && b.alive) { g.world.destroy(b, 0, null); hit = true; } }); } });
       if (core && core.alive) {
         core.gens.forEach((q) => { if (q.alive && hyp(q.x - p.x, q.z - p.z) < Math.max(62, R * 0.85)) { q.alive = false; hit = true; q.orb.visible = false; const v = new V3(q.x, q.y, q.z); G.fx.explosion(v, 90, g.camera.position, { hull: true }); G.audio.explosion(g.camera.position.distanceTo(v), 2); G.fx.addEmitter({ x: q.x, y: q.y - 8, z: q.z, size: 11, life: 200, fire: 120 }); api.msg('Power station destroyed', 'big'); } });
@@ -216,14 +235,16 @@
       }
       return hit || (sub && !S.sub.alive);
     },
-    dropShield() { if (core) core.up = false; },
+    dropShield() { if (core) core.up = false; }, get core() { return core; },
+    // the other ending: the eye opens again, in another colour
+    healCore(k) { if (!core) return; const c = new T.Color(0xff8a3a).lerp(new T.Color(0x9fe0ff), clamp(k, 0, 1)); core.healed = k >= 1; core.eye.material.color.copy(c).multiplyScalar(4); core.halo.material.color.copy(c); core.beam.material.color.copy(c).multiplyScalar(1.5); core.o.traverse((m) => { if (m.isMesh && m.material.transparent && m.material.blending === T.AdditiveBlending && m !== core.beam && m !== core.halo) m.material.color.copy(c).multiplyScalar(2); }); },
     burnCore(k) { if (!core) return; const x = D.core.x, z = D.core.z, y = core.gy; const q = [[40, 20, 30], [-35, 60, 20], [10, 130, -10], [0, 40, 0]][k], v = new V3(x + q[0], y + q[1], z + q[2]); G.fx.explosion(v, k === 3 ? 260 : 90, g.camera.position, { hull: true }); G.audio.explosion(300, 2 + k); core.alive = false; core.beam.visible = false; core.gens.forEach((m) => { m.bm.visible = false; });
       if (k === 3) { core.o.visible = false; G.fx.megaBlast(v, 520, g.camera.position); G.audio.megaBlast(900); core.gens.forEach((m) => { m.orb.visible = false; }); for (let i = 0; i < 5; i++) G.fx.addEmitter({ x: x + (Math.random() - 0.5) * 120, y: y + 6, z: z + (Math.random() - 0.5) * 120, size: 14, life: 200, fire: 150 }); } },
 
     // ---------- other aircraft: Rook on the wing, and Strake ahead
     wingman(dt) {
       const f = g.flight, sp = g.spec; if (!S.wingId) return;
-      if (!S.wing) { if (f.agl < 160 || S.st < 3) return; S.wing = G.buildAircraft(G.aircraftById(S.wingId), { noCockpit: true, lights: true }); if (S.wing.userData.gear) S.wing.userData.gear.visible = false; (S.wing.userData.flames || []).forEach((q) => { q.visible = false; }); g.scene.add(S.wing); S.wo = new V3(90, 50, 900); S.wq = f.q.clone(); S.wing.visible = true; }
+      if (!S.wing) { if (f.agl < 160 || S.st < 3) return; S.wing = G.buildAircraft(G.aircraftById(S.wingId), { noCockpit: true, lights: true, paint: S.wingPaint }); if (S.wing.userData.gear) S.wing.userData.gear.visible = false; (S.wing.userData.flames || []).forEach((q) => { q.visible = false; }); g.scene.add(S.wing); S.wo = new V3(90, 50, 900); S.wq = f.q.clone(); S.wing.visible = true; }
       const away = f.agl < 110 || f.gear > 0.5, W = 16 + sp.span, k = Math.sin(S.t * 0.31) * 5; _a.set(away ? 160 : W + k, away ? 190 : 4 + Math.sin(S.t * 0.47) * 2.5, away ? 260 : 14 + sp.length * 0.4 + k); S.wo.lerp(_a, 1 - Math.exp(-0.55 * dt)); S.wq.slerp(f.q, 1 - Math.exp(-2.6 * dt));
       _e.setFromQuaternion(S.wq, 'YXZ'); _e.z *= 0.45; _q.setFromEuler(_e); S.wing.position.copy(S.wo).applyQuaternion(_q).add(f.pos); const gh = g.world.groundHeight(S.wing.position.x, S.wing.position.z) + 40; if (S.wing.position.y < gh) S.wing.position.y = gh; S.wing.quaternion.copy(S.wq);
       S.wing.visible = hyp(S.wing.position.x - g.camera.position.x, S.wing.position.y - g.camera.position.y, S.wing.position.z - g.camera.position.z) > 14;
@@ -278,6 +299,7 @@
 
     // ---------- marker on the head-up display
     hud(x) {
+      G.Air.hud(x); if (S && S.s && TY[S.s.type] && TY[S.s.type].hud) TY[S.s.type].hud(x, S, S.s); if (S && S.rings && S.s.type === 'sneak' && g.view !== 1) { const k = 88 / g.mapRange, yaw = g.flight.euler().y, c = Math.cos(yaw), s = Math.sin(yaw); x.save(); x.beginPath(); x.arc(108, g.H - 108, 87, 0, 6.283); x.clip(); x.strokeStyle = '#ff4b3a'; x.fillStyle = 'rgba(255,60,40,0.16)'; x.lineWidth = 1.5; S.rings.forEach((q) => { const a = (q.x - g.flight.pos.x) * k, b = (q.z - g.flight.pos.z) * k; x.beginPath(); x.arc(108 + a * c - b * s, g.H - 108 + a * s + b * c, q.r * k, 0, 6.283); x.fill(); x.stroke(); }); x.restore(); }
       const m = (S && S.mark) || G.Jobs.mark; if (!m || g.landNav) return;
       const W = g.W, H = g.H, cam = g.camera, f = g.flight, d = hyp(m.x - f.pos.x, m.y - f.pos.y, m.z - f.pos.z), lab = m.n + ' ' + (d / 1000).toFixed(1) + 'km';
       if (g.view === 1) { // the outside view has no markers in the picture, only the ring on the map
@@ -285,20 +307,20 @@
         x.strokeStyle = x.fillStyle = m.c; x.lineWidth = 2; x.textAlign = 'center'; x.font = '12px Consolas, monospace';
         if (front && px > 40 && px < W - 40 && py > 40 && py < H - 40) { const s = 12 + Math.sin(performance.now() * 0.006) * 2; x.beginPath(); x.moveTo(px, py - s); x.lineTo(px + s, py); x.lineTo(px, py + s); x.lineTo(px - s, py); x.closePath(); x.stroke(); x.fillText(lab, px, py - s - 9); }
         else { const r = Math.min(W, H) * 0.36, ax = W / 2 + Math.cos(ang) * r, ay = H / 2 + Math.sin(ang) * r; x.save(); x.translate(ax, ay); x.rotate(ang); x.beginPath(); x.moveTo(-10, -9); x.lineTo(8, 0); x.lineTo(-10, 9); x.stroke(); x.restore(); x.fillText(lab, ax, ay + 24); }
-        if (m.drop && g.impact && hyp(g.impact.x - m.x, g.impact.z - m.z) < 60 && performance.now() % 300 < 190) { x.fillStyle = '#ffc341'; x.font = 'bold 20px Consolas, monospace'; x.fillText('RELEASE', W / 2, H * 0.62); }
+        if (m.drop && g.impact && hyp(g.impact.x - m.x, g.impact.z - m.z) < (m.r || 60) && performance.now() % 300 < 190) { x.fillStyle = '#ffc341'; x.font = 'bold 20px Consolas, monospace'; x.fillText('RELEASE', W / 2, H * 0.62); }
       }
-      if (g.view === 1 && !g.fullHud && g.spec.id !== 'f35') return; // the bare cockpit view has no map to put a ring on
+      if (g.view !== 1 && f.pos.y >= 20000) return; if (g.view === 1 && !g.fullHud && g.spec.id !== 'f35') return; // the bare cockpit view has no map to put a ring on
       const R = g.mapRange, k = 88 / R, yaw = f.euler().y; let mx = (m.x - f.pos.x) * k, mz = (m.z - f.pos.z) * k; const c = Math.cos(yaw), s = Math.sin(yaw), rx = mx * c - mz * s, rz = mx * s + mz * c, l = hyp(rx, rz), q = l > 82 ? 82 / l : 1; x.strokeStyle = m.c; x.beginPath(); x.arc(108 + rx * q, H - 108 + rz * q, 6, 0, 6.283); x.stroke();
     },
     // straight after the picture is drawn: the recon camera takes a real photograph of it
     afterRender() {
-      const J = G.Jobs, label = S && S.shoot ? 'RELAY ' + S.p : J.shoot; if (!label) return; if (S) S.shoot = false; J.shoot = null; const old = $('storyPhoto'); if (old) old.remove(); const d = C.el('div', 'storyPhoto', '<canvas width="600" height="340"></canvas><div>' + label + ' · CONFIRMED</div>'), c = d.querySelector('canvas').getContext('2d'), s = g.renderer.domElement, h = Math.min(s.height, s.width * 340 / 600), w = h * 600 / 340;
+      const J = G.Jobs, label = S && S.shoot ? (S.shoot === true ? 'RELAY ' + S.p : S.shoot) : J.shoot; if (!label) return; if (S) S.shoot = false; J.shoot = null; const old = $('storyPhoto'); if (old) old.remove(); const d = C.el('div', 'storyPhoto', '<canvas width="600" height="340"></canvas><div>' + label + (/BLUR/.test(label) ? '' : ' · CONFIRMED') + '</div>'), c = d.querySelector('canvas').getContext('2d'), s = g.renderer.domElement, h = Math.min(s.height, s.width * 340 / 600), w = h * 600 / 340;
       try { c.drawImage(s, (s.width - w) / 2, (s.height - h) / 2, w, h, 0, 0, 600, 340); } catch (e) { /* no picture */ } c.strokeStyle = '#fff'; c.lineWidth = 2; c.strokeRect(210, 100, 180, 140); G.fx.flash = 0.8; G.audio.pop(); setTimeout(() => d.remove(), 5300);
     },
     // every frame of a film
     cine(dt) { animCore(dt); film.tick(dt); },
     get slow() { return film.on ? film.slow : 1; }, get focus() { return film.focus; },
-    skip(all) { film.skip(all); },
+    skip(all) { if (!C.choosing) film.skip(all); }, pressed: (code) => C.key(code), crate(p) { if (S && S.s && TY[S.s.type] && TY[S.s.type].crate) TY[S.s.type].crate(S, S.s, p); },
     // every frame, whatever the game is doing
     tick(dt) { if (g.state === 'fly') radio.tick(dt); music.tick(g.state === 'cine' ? 1 : g.state === 'fly' && S ? 0.42 : g.state === 'dead' && S ? 0.5 : g.state === 'pause' && !$('summary').classList.contains('hidden') ? 0.7 : 0); },
 
@@ -320,21 +342,33 @@
       if (st.n >= q[2]) { st.done = true; persist(); api.earn(q[3], 'Side quest done: ' + q[1]); } else if (!quiet || Math.floor(st.n / 5) !== Math.floor(was / 5)) { persist(); if (!quiet) api.msg('Side quest: ' + q[1] + ' ' + Math.floor(st.n) + ' / ' + q[2], ''); }
     },
 
-    // ---------- hangar menu
+    // ---------- hangar menu: the parts of the story, the chapters of the one that is open, and the map of the campaign
     menu() {
-      $('storyList').innerHTML = CH.map((c, i) => { const d = sv.done[i], lock = i > sv.open; return `<button data-i="${i}" class="${i === sv.sel ? 'on' : ''}"${lock ? ' disabled' : ''}><i>${i + 1}</i>${lock ? 'Locked' : c.name}<em>${d ? '★'.repeat(d.stars) + '☆'.repeat(3 - d.stars) : sv.cp && sv.cp.ch === i ? 'in progress' : ''}</em></button>`; }).join('');
-      $('storyList').querySelectorAll('button').forEach((b) => { b.onclick = () => { sv.sel = +b.dataset.i; persist(); api.modeUI(); }; });
-      const tot = Object.values(sv.done).reduce((n, d) => n + d.stars, 0); $('storyTag').textContent = Object.keys(sv.done).length ? tot + ' / ' + CH.length * 3 + ' ★' : 'New';
-      const cp = sv.cp && sv.cp.ch === sv.sel; $('storyFrom').parentNode.classList.toggle('hidden', !cp); if (!cp) $('storyFrom').value = 'cp'; $('storyMusic').checked = music.on;
-      return CH[sv.sel];
+      const at = sel(), parts = D.parts, pi = (i) => { let p = 0; parts.forEach((q, k) => { if (i >= idx(q.from)) p = k; }); return p; }, cur = this._part === undefined || this._partAt !== at ? pi(at) : this._part; this._part = cur; this._partAt = at; let h = '';
+      parts.forEach((p, k) => {
+        const L = CH.map((c, i) => i).filter((i) => pi(i) === k), got = L.reduce((n, i) => n + (sv.done[CH[i].id] ? sv.done[CH[i].id].stars : 0), 0), lock = !opened(L[0]);
+        h += `<button class="part${k === cur ? ' on' : ''}" data-p="${k}"${lock ? ' disabled' : ''}><small>Part ${['one', 'two', 'three', 'four'][k]}</small><b>${p.name}</b><em>${lock ? 'Locked' : got + ' / ' + L.length * 3 + ' ★'}</em></button>`;
+        if (k === cur) L.forEach((i) => { const c = CH[i], d = sv.done[c.id], no = !opened(i); h += `<button data-i="${i}" class="ch${i === at ? ' on' : ''}"${no ? ' disabled' : ''}><i>${i + 1}</i>${no ? 'Locked' : c.name}<em>${d ? '★'.repeat(d.stars) + '☆'.repeat(3 - d.stars) : cpOf(i) ? 'in progress' : ''}</em></button>`; });
+      });
+      $('storyList').innerHTML = h; $('storyList').querySelectorAll('.ch').forEach((b) => { b.onclick = () => { sv.sel = CH[+b.dataset.i].id; persist(); api.modeUI(); }; }); $('storyList').querySelectorAll('.part').forEach((b) => { b.onclick = () => { this._part = +b.dataset.p; this.menu(); }; });
+      const tot = Object.values(sv.done).reduce((n, d) => n + d.stars, 0); $('storyTag').textContent = Object.keys(sv.done).length ? tot + ' / ' + CH.length * 3 + ' ★' : CH.length + ' chapters';
+      const cp = !!cpOf(at); $('storyFrom').parentNode.classList.toggle('hidden', !cp); if (!cp) $('storyFrom').value = 'cp'; $('storyMusic').checked = music.on; this.map(); return CH[at];
     },
-    plane() { return CH[sv.sel].plane; },
-    pick(d) { const i = clamp(sv.sel + d, 0, Math.min(sv.open, CH.length - 1)); if (i !== sv.sel) { sv.sel = i; persist(); api.modeUI(); } },
-    brief() { const c = CH[sv.sel], cp = sv.cp && sv.cp.ch === sv.sel; return c.about + ' You fly the ' + G.aircraftById(c.plane).name + ', lent by the squadron.' + (cp ? ' Checkpoint: ' + c.steps[sv.cp.i].text + '.' : ''); },
-    label() { const cp = sv.cp && sv.cp.ch === sv.sel && $('storyFrom').value === 'cp'; return (cp ? 'Continue' : 'Play') + ' chapter ' + (sv.sel + 1); },
+    // the campaign on the map of the country: where each chapter happens, the way so far, and the chosen one
+    map() {
+      const cv = $('storyMap'); if (!cv || !g || !g.world.mapCanvas) return; const w = g.world, x = cv.getContext('2d'), W = cv.width, H = cv.height, X0 = -73000, Z0 = -52500, k = W / 99000, s = k / w.mapScale, P = (p) => [(p[0] - X0) * k, (p[1] - Z0) * k], at = sel(), u = W / 600;
+      x.fillStyle = '#102a42'; x.fillRect(0, 0, W, H); x.globalAlpha = 0.85; x.drawImage(w.mapCanvas, -w.mx(X0) * s, -w.mz(Z0) * s, w.mapCanvas.width * s, w.mapCanvas.height * s); x.globalAlpha = 1; x.fillStyle = 'rgba(8,13,18,0.3)'; x.fillRect(0, 0, W, H);
+      x.lineWidth = 1.6 * u; x.setLineDash([5 * u, 4 * u]); x.strokeStyle = '#ffc341'; x.beginPath(); let pen = false; CH.forEach((c, i) => { if (!opened(i)) return; const q = P(c.where); if (pen) x.lineTo(q[0], q[1]); else x.moveTo(q[0], q[1]); pen = true; }); x.stroke(); x.setLineDash([]); x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = 'bold ' + 12 * u + 'px Consolas, monospace';
+      CH.map((c, i) => i).sort((a, b) => (a === at) - (b === at)).forEach((i) => { const q = P(CH[i].where), on = i === at, ok = opened(i), d = sv.done[CH[i].id], r = (on ? 13 : ok ? 9.5 : 3.5) * u; x.beginPath(); x.arc(q[0], q[1], r, 0, 6.283); x.fillStyle = on ? '#ff7a2a' : d ? '#2f9a55' : ok ? '#ffc341' : 'rgba(190,200,210,0.45)'; x.fill(); if (ok) { x.lineWidth = 1.5 * u; x.strokeStyle = '#0c1116'; x.stroke(); x.fillStyle = on || d ? '#fff' : '#1a1206'; x.fillText(i + 1, q[0], q[1] + u * 0.6); } if (on) { x.strokeStyle = 'rgba(255,150,80,0.55)'; x.lineWidth = 2 * u; x.beginPath(); x.arc(q[0], q[1], 18 * u, 0, 6.283); x.stroke(); } });
+      const c = CH[at]; $('storyPlace').textContent = c.place;
+    },
+    plane() { return CH[sel()].plane; },
+    pick(d) { const i = clamp(sel() + d, 0, CH.length - 1); if (i !== sel() && opened(i)) { sv.sel = CH[i].id; persist(); api.modeUI(); } },
+    brief() { const c = CH[sel()], cp = cpOf(sel()); return c.about + ' You fly the ' + G.aircraftById(c.plane).name + (c.paint ? ', his second black one.' : ', lent by the squadron.') + (cp ? ' Checkpoint: ' + c.steps[cp.i].text + '.' : ''); },
+    label() { return (cpOf(sel()) && $('storyFrom').value === 'cp' ? 'Continue' : 'Play') + ' chapter ' + (sel() + 1); },
     log() {
       const row = (done, name, note, right) => `<div class="quest${done ? ' done' : ''}"><i>${done ? '✓' : '○'}</i><b>${name}</b><em>${right}</em><small>${note}</small></div>`;
-      $('qMain').innerHTML = CH.map((c, i) => { const d = sv.done[i], lock = i > sv.open; return row(!!d, (i + 1) + '. ' + (lock ? 'Locked' : c.name), lock ? 'Finish the chapter before it.' : c.bonus.map((b) => G.units.text(b[2])).join('. ') + '.', d ? '★'.repeat(d.stars) + '☆'.repeat(3 - d.stars) : lock ? '' : G.money(c.reward)); }).join('');
+      $('qMain').innerHTML = CH.map((c, i) => { const d = sv.done[c.id], lock = !opened(i), p = D.parts.find((q) => q.from === c.id); return (p ? `<h4>${p.name}</h4>` : '') + row(!!d, (i + 1) + '. ' + (lock ? 'Locked' : c.name), lock ? 'Finish the chapter before it.' : c.bonus.map((b) => G.units.text(b[2])).join('. ') + '.', d ? '★'.repeat(d.stars) + '☆'.repeat(3 - d.stars) : lock ? '' : G.money(c.reward)); }).join('');
       $('qSide').innerHTML = D.side.map((q) => { const s = sv.side[q[0]] || { n: 0 }; return row(!!s.done, q[1], G.units.text(q[4]), s.done ? 'Done' : (q[2] > 1 ? Math.floor(s.n) + ' / ' + q[2] + ' · ' : '') + G.money(q[3])); }).join('');
       $('quests').classList.remove('hidden');
     }
@@ -344,7 +378,7 @@
     C.el('div', 'quests', '<div class="box wide"><h2>Quest log</h2><h3>The Lantern War</h3><div id="qMain"></div><h3>Side quests, open in every mode</h3><div id="qSide"></div><button id="qClose" class="primary">Close</button><button id="qReset">Erase story progress</button></div>').className = 'overlay hidden';
     $('quests').style.zIndex = 13; const st = document.createElement('div'); st.id = 'sumStars'; st.className = 'hidden'; $('sumTitle').after(st);
     const rs = $('qReset'); $('qClose').onclick = () => { $('quests').classList.add('hidden'); rs.textContent = 'Erase story progress'; rs._sure = false; };
-    rs.onclick = () => { if (!rs._sure) { rs._sure = true; rs.textContent = 'Press again to erase all chapters and side quests'; return; } rs._sure = false; rs.textContent = 'Erase story progress'; sv = { v: 1, open: 0, sel: 0, done: {}, cp: null, side: {}, music: sv.music }; Story._seen = {}; persist(); Story.log(); if (g.state === 'hangar') api.modeUI(); };
+    rs.onclick = () => { if (!rs._sure) { rs._sure = true; rs.textContent = 'Press again to erase all chapters and side quests'; return; } rs._sure = false; rs.textContent = 'Erase story progress'; sv = Object.assign(fresh(), { music: sv.music }); Story._seen = {}; persist(); Story.log(); if (g.state === 'hangar') api.modeUI(); };
     $('btnQuests').onclick = $('btnQuests2').onclick = () => Story.log(); $('storyFrom').onchange = () => api.modeUI(); $('storyMusic').onchange = (e) => { sv.music = music.on = e.target.checked; persist(); };
   }
 })();
