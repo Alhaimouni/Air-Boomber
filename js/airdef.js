@@ -312,7 +312,7 @@
       const fx = G.fx, its = b.own.its, r = Math.random; let big = b.name === 'Missile launcher' || b.name === 'Missile store';
       its.forEach((q) => { q.burn = 1; q.tip = (r() - 0.5) * 0.24; q.lean = (r() - 0.5) * 0.12; q.y -= q.kind === 'gun' || q.kind === 'barrel' ? 0.1 : 0.32;
         if (q.kind === 'tubes') q.fall = (r() < 0.5 ? -1 : 1) * (1.0 + r() * 0.35); else if (q.kind === 'head' || q.kind === 'ant') { q.up *= 0.72; q.tip = (r() < 0.5 ? -1 : 1) * (0.35 + r() * 0.3); q.lean = 0.25; } else if (q.kind === 'mast') { q.tip = (r() < 0.5 ? -1 : 1) * 1.5; q.y += 1; } else if (q.kind === 'dish' || q.kind === 'net' || q.kind === 'tent') q.gone = true; });
-      const f = its[0]; if (fx) { const p = new V3(f.x, f.y + 2, f.z); if (big) { fx.explosion(p, 26, G.game.camera.position, { hull: true }); if (G.audio) G.audio.explosion(G.game.camera.position.distanceTo(p), 0.7); } fx.debris(f.x, f.y + 2, f.z, 5, 12, 1); fx.addEmitter({ x: f.x, y: f.y + 1.5, z: f.z, size: big ? 6 : 5, life: 80 + r() * 60, fire: 45 }); }
+      const f = its[0]; if (fx) { const p = new V3(f.x, f.y + 2, f.z); if (big) { fx.explosion(p, 26, G.game.camera.position, { hull: true }); if (G.audio) G.audio.explosion(G.game.camera.position.distanceTo(p), 0.7, p); } fx.debris(f.x, f.y + 2, f.z, 5, 12, 1); fx.addEmitter({ x: f.x, y: f.y + 1.5, z: f.z, size: big ? 6 : 5, life: 80 + r() * 60, fire: 45 }); }
       this.key = ''; this.w.farDirty = true;
     }
     // where the next missile leaves from: a standing launcher, one tube after the other
@@ -323,7 +323,7 @@
     hasGuns(S) { return S.guns.some((q) => q.b.alive); }
     // a shot from one of the guns, with its flash
     shoot(S) { const L = S.guns.filter((q) => q.b.alive), q = L[Math.floor(Math.random() * L.length)], fx = G.fx; if (!q || !fx) return; const cp = Math.cos(S.gunP || 0), y = S.gunY || 0, x = q.x - Math.sin(y) * cp * 4.6, z = q.z - Math.cos(y) * cp * 4.6, h = q.y + 1.35 + Math.sin(S.gunP || 0) * 4.6;
-      fx.fire.spawn(x, h, z, 0, 0, 0, 0.09, 3, 5, 1, 0.8, 0.45, 1, 0, 0); fx.boil(x, h, z, -Math.sin(y) * 14, 6, -Math.cos(y) * 14, 1.6, 1, 6, 0.8, 2, 0.5, 0.7, 1.5, 0); fx.boil(q.x, q.y + 0.4, q.z, 0, 1, 0, 2.5, 2, 9, 0.75, 1.5, 0.4, 0.7, 1, 0); S.kick = 1; }
+      fx.fire.spawn(x, h, z, 0, 0, 0, 0.09, 3, 5, 1, 0.8, 0.45, 1, 0, 0); fx.boil(x, h, z, -Math.sin(y) * 14, 6, -Math.cos(y) * 14, 1.6, 1, 6, 0.8, 2, 0.5, 0.7, 1.5, 0); fx.boil(q.x, q.y + 0.4, q.z, 0, 1, 0, 2.5, 2, 9, 0.75, 1.5, 0.4, 0.7, 1, 0); S.kick = 1; G.audio.gun({ x, y: h, z }, 1); }
 
     _ground(S) {
       const w = this.w, t = template(), P = new Float32Array(t.n * 3), N = new Float32Array(t.n * 3);

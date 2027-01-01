@@ -125,6 +125,7 @@
       else if (code === 'KeyV') { first = !first; } else if (code === 'Space') W.jump();
       else if (code === 'Home') { g.camYaw = face + PI; g.camPitch = -0.12; }
     },
+    under() { return inside ? 'paved' : G.groundKind(g.world, pos.x, pos.z).kind; }, // what is under the shoes
     jump() { if (ground && !G.Car.on) { vy = 4.7; ground = false; } },
 
     update(dt, keys, J) {
@@ -138,10 +139,10 @@
       if (speed > 0.05) { const h = want ? Math.atan2(sx, sz) : face, n = Math.ceil(speed * dt / 0.12); for (let i = 0; i < n; i++) { const d = speed * dt / n, dx = Math.sin(h) * d, dz = Math.cos(h) * d; if (!move(pos.x + dx, pos.z + dz) && !move(pos.x + dx, pos.z)) move(pos.x, pos.z + dz); } } // slide along whatever is in the way
       const f = floorAt(pos.x, pos.z, pos.y);
       if (ground) { if (pos.y - f > STEP) ground = false; else pos.y += (f - pos.y) * (1 - Math.exp(-18 * dt)); }
-      if (!ground) { vy -= 9.81 * dt; pos.y += vy * dt; if (pos.y <= f) { pos.y = f; vy = 0; ground = true; if (G.audio.step) G.audio.step(1.6); } }
+      if (!ground) { vy -= 9.81 * dt; pos.y += vy * dt; if (pos.y <= f) { pos.y = f; vy = 0; ground = true; G.audio.step(1.6, W.under()); } }
       const v = Math.hypot(pos.x - x0, pos.z - z0) / Math.max(dt, 1e-4), rel = Math.atan2(Math.sin(g.camYaw + PI - face), Math.cos(g.camYaw + PI - face));
       man.update(dt, { v: v < 0.1 ? 0 : v, turn: (face - face0) / Math.max(dt, 1e-4), air: !ground, look: Math.abs(rel) < 1.9 ? [rel, g.camPitch * 0.7] : null });
-      const st = Math.floor(man.ph * 2); if (st !== step) { step = st; if (ground && v > 0.4) G.audio.step(clamp(0.45 + v * 0.1, 0.5, 1.2)); }
+      const st = Math.floor(man.ph * 2); if (st !== step) { step = st; if (ground && v > 0.4) G.audio.step(clamp(0.45 + v * 0.1, 0.5, 1.2), W.under()); }
       // the house: its door, and whether this is indoors
       house.local(pos, _l); const by = Math.hypot(_l.x, _l.z) < 80; if (by) house.swing(dt, _l); else if (house.doorA) house.swing(dt, null); inside = by && house.within(_l);
       if (inside && !wasIn) { if (!greeted) { greeted = true; api.msg('Welcome home', 'big'); } } wasIn = inside;

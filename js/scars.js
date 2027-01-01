@@ -156,7 +156,7 @@
     bare(x, z) { const H = this.hits; for (let i = 0; i < H.length; i++) { const dx = H[i].x - x, dz = H[i].z - z; if (dx * dx + dz * dz < H[i].R * H[i].R) return !G.devGuard(x, z, 0); } return false; }
     update(dt, cam) {
       const w = this.w, fx = G.fx; for (let i = this.queue.length - 1; i >= 0; i--) { const q = this.queue[i]; if ((q.t -= dt) > 0) continue; this.queue.splice(i, 1); const p = new T.Vector3(q.x, w.groundHeight(q.x, q.z) + 1, q.z);
-        if (q.bang) { fx.fuelBlast(p, 0, 0, 0, 6, 0.42, true); G.audio.explosion(cam.distanceTo(p), 0.25); } fx.addEmitter({ x: q.x, y: p.y, z: q.z, size: 2.6, life: 45 + Math.random() * 40, fire: 30 + Math.random() * 25 }); }
+        if (q.bang) { fx.fuelBlast(p, 0, 0, 0, 6, 0.42, true); G.audio.explosion(cam.distanceTo(p), 0.25, p); } fx.addEmitter({ x: q.x, y: p.y, z: q.z, size: 2.6, life: 45 + Math.random() * 40, fire: 30 + Math.random() * 25 }); }
       if (this.down.length) this.down = this.down.filter((v) => { const A = []; while (v.i < v.L.length && v.L[v.i][0] < (w.now - v.t) * 450 && A.length < 400) A.push(v.L[v.i++][1]); if (A.length) w.ruinHomes(A, v.p); return v.i < v.L.length; });
       if (this.lay) { // falling away from the blast
         const M = new T.Matrix4(), Q = new T.Quaternion(), V = new T.Vector3(), X = new T.Vector3(1, 0, 0), S = new T.Vector3(), q2 = new T.Quaternion(); let busy = false;

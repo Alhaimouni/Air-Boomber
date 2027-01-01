@@ -7,7 +7,7 @@ owner of the game claims no rights in the originals.
 | --- | --- | --- | --- |
 | three.js r160 | `lib/three.min.js` | three.js authors | MIT, text below |
 | Country flags (flag-icons) | `img/flags/` | Panayiotis Lipiridis | MIT, text in `img/flags/LICENSE` |
-| Recorded sounds | `snd/` | Freesound and OpenGameArt contributors, through the npm package `game-sound-effects` | CC0 1.0, list in `snd/README.md` |
+| Recorded sounds | `snd/` | Freesound and OpenGameArt contributors and Kenney, through the npm package `game-sound-effects` | CC0 1.0, list in `snd/README.md` |
 | Photographs of surfaces | inside `img/photo/` | Poly Haven | CC0 1.0, list in `tools/photo/README.md` |
 | Photographs of plants | inside `img/flora/` | Poly Haven | CC0 1.0, list in `tools/flora/README.md` |
 | Bodies, faces, hair and clothes | inside `js/peopledata.js`, `js/crewdata.js` | MakeHuman project | CC0 1.0 |
