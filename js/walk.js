@@ -90,14 +90,14 @@
     // stand somewhere, facing `f`, seen or not; v: walking speed, for the legs (used by js/car.js)
     place(x, z, f, show, v, dt) { pos.x = x; pos.z = z; pos.y = floorAt(x, z, pos.y); face = f; speed = 0; vy = 0; ground = true; near = null; man.update(dt || 0.001, { v: v || 0 }); man.root.position.copy(pos); man.root.rotation.y = f; man.root.visible = show; },
     // why the player cannot get out just now; '' if they can
-    why() { const f = g.flight; return g.mode !== 'free' ? 'You can only get out in Free flight' : g.spec.rocket ? 'There is no ladder on the rocket' : !f.onGround ? 'Land first, then you can get out' : f.V > 1.5 ? 'Stop the aircraft first' : ''; },
+    why() { const f = g.flight; return g.mode !== 'free' ? 'You can only get out in Free flight' : g.spec.rocket ? 'There is no ladder on the rocket' : !f.onGround ? 'Land first, then you can get out' : f.roof ? 'There is no door on this roof' : f.V > 1.5 ? 'Stop the aircraft first' : ''; },
     leave() {
       const no = W.why(); if (no) { api.msg(no, 'bad'); return; }
       api.fade(() => { if (g.state === 'fly' && !W.why()) W.stepOut(); }); // it may have been hit or rolled off in the meantime
     },
     stepOut() {
       const f = g.flight, s = g.spec, seat = g.model.userData.driver;
-      f.vel.set(0, 0, 0); f.w.set(0, 0, 0); f.V = 0; f.throttle = 0; f.ab = 0; f.rpm = 0.03; g.missiles.forEach((m) => g.scene.remove(m.mesh)); g.missiles.length = 0; g.flakBursts.length = 0; g.locked = false;
+      f.vel.set(0, 0, 0); f.w.set(0, 0, 0); f.V = 0; f.throttle = 0; f.ab = 0; f.rpm = g.spec.heli ? 0 : 0.03; g.missiles.forEach((m) => g.scene.remove(m.mesh)); g.missiles.length = 0; g.flakBursts.length = 0; g.locked = false;
       const yaw = yawOf(f.q), side = fuse(s) + 1.5, cz = -s.cam.cockpit[2];
       left.push({ own: true, spec: s, model: g.model, flight: f, ammo: g.ammo, weaponIdx: g.weaponIdx, flares: g.flares, cat: g.cat, x: f.pos.x, z: f.pos.z, y: f.pos.y - s.gearH, yaw });
       pos.set(f.pos.x - Math.sin(yaw) * cz - Math.cos(yaw) * side, f.pos.y, f.pos.z - Math.cos(yaw) * cz + Math.sin(yaw) * side); pos.y = floorAt(pos.x, pos.z, 0);

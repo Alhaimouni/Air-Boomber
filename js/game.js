@@ -180,8 +180,9 @@
     $('hName').textContent = s.name; $('hRole').textContent = s.role; $('hFlag').src = G.flag(s); $('hFlag').alt = $('hFlag').title = s.origin;
     const tw = (s.thrust && s.drop ? s.thrust / (s.wet * 9.81) : (s.thrustAB || s.thrustDry) / (s.mass * 9.81));
     const bars = [['Speed', s.machLimit / 2.35, 'Mach ' + s.machLimit], ['Power', tw / 1.25, tw.toFixed(2)], ['Agility', s.rollRate / 4.2 * 0.6 + s.maxG / 9 * 0.4, s.maxG + ' g']];
+    if (s.heli) { bars[0] = ['Speed', s.heli.v / 131, Math.round(G.units.spd(s.heli.v)) + ' ' + G.units.spdU]; bars[1] = ['Power', tw / 1.7, tw.toFixed(2)]; bars[2] = ['Agility', s.heli.wn / 6.2, s.maxG + ' g']; }
     $('hBars').innerHTML = bars.map((b) => `<div class="bar"><span>${b[0]}</span><i><b style="width:${clamp(b[1], 0.03, 1) * 100}%"></b></i><em>${b[2]}</em></div>`).join('');
-    $('hWeapons').textContent = (s.weapons.length ? s.weapons.map((w) => w.count + ' × ' + G.WEAPONS[w.type].name).join(', ') + (s.flares ? ', ' + s.flares + ' flares' : '') : s.cargo ? `Unarmed. Carries ${s.cargo} t of cargo and earns money by landing safely` : s.id === 'sr71' ? 'Unarmed reconnaissance, ' + s.flares + ' flares' : s.drop ? 'Unarmed. Dropped from a B-52, climbs to the edge of space and glides home' : 'Unarmed. Earns money by landing safely') + '. ' + (s.mass / 1000).toFixed(1) + ' t, ' + s.span.toFixed(1) + ' m wingspan.';
+    $('hWeapons').textContent = (s.weapons.length ? s.weapons.map((w) => w.count + (G.WEAPONS[w.type].kind === 'gun' ? ' rounds, ' : ' × ') + G.WEAPONS[w.type].name).join(', ') + (s.flares ? ', ' + s.flares + ' flares' : '') : s.cargo ? `Unarmed. Carries ${s.cargo} t of cargo and earns money by landing safely` : s.id === 'sr71' ? 'Unarmed reconnaissance, ' + s.flares + ' flares' : s.drop ? 'Unarmed. Dropped from a B-52, climbs to the edge of space and glides home' : 'Unarmed. Earns money by landing safely') + '. ' + (s.mass / 1000).toFixed(1) + ' t, ' + s.span.toFixed(1) + (s.heli ? ' m rotor.' : ' m wingspan.');
     const own = owns(s.id);
     $('btnBuy').classList.toggle('hidden', own); $('btnBuy').disabled = save.money < s.price;
     $('btnBuy').textContent = 'Buy for ' + G.money(s.price);
@@ -189,8 +190,8 @@
   }
   function buildHangarModel() {
     const s = hSpec();
-    hModel = G.buildAircraft(s, { noCockpit: true, detail: true, paint: paintOf(s.id) }); hModel.position.y = s.gearH; hMaks = s.id === 'an225' && maksOn(); if (hMaks) G.Maks.hangar(hModel); if (s.rocket) { hModel.rotation.x = Math.PI / 2; hModel.scale.setScalar(0.8); hModel.position.y = s.gearH * 0.8; } hangar.setModel(hModel); hangar.fit(s);
-    const same = hShown === s.id; hShown = s.id; g.hModel = hModel; wing.model(hModel, s, same); $('btnTest').classList.toggle('hidden', !!s.rocket); if (s.rocket) wing.toggle(false);
+    hModel = G.buildAircraft(s, { noCockpit: true, detail: true, paint: paintOf(s.id) }); hModel.position.y = s.gearH; hMaks = s.id === 'an225' && maksOn(); if (hMaks) G.Maks.hangar(hModel); if (s.rocket) { hModel.rotation.x = Math.PI / 2; hModel.scale.setScalar(0.8); hModel.position.y = s.gearH * 0.8; } if (s.heli) hModel.rotation.x = (s.heli.sit || 0) / 57.3; hangar.setModel(hModel); hangar.fit(s);
+    const same = hShown === s.id; hShown = s.id; g.hModel = hModel; wing.model(hModel, s, same); $('btnTest').classList.toggle('hidden', !!(s.rocket || s.heli)); if (s.rocket || s.heli) wing.toggle(false);
     if (!same) wing.view('all');
     if (hModel.userData.plain) G.Blend.need(s.id).then((ok) => { if (ok && (g.state === 'hangar' || g.state === 'loading') && hSpec() === s && hModel.userData.plain) buildHangarModel(); }); // the Blender model arrives a moment later
   }
@@ -236,20 +237,20 @@
     const s = g.spec = G.X15.spec(G.Maks.spec(g.forceSpec || G.AIRCRAFT[hIdx], !g.forceSpec && g.mode === 'free' && maksOn())); wing.toggle(false);
     G.audio.init(); G.audio.setAircraft(s);
     if (g.model) scene.remove(g.model);
-    g.model = G.buildAircraft(s, { paint: g.forcePaint || g.boarding || paintOf(s.id) }); scene.add(g.model); warmModel(); if (s.weapons.length) G.Release.hull(g.model, s);
-    g.flight = s.rocket ? new G.RocketFlight(s) : s.drop ? new G.X15.Flight(s) : new G.Flight(s); if (s.drop) air = false;
+    g.model = G.buildAircraft(s, { paint: g.forcePaint || g.boarding || paintOf(s.id) }); scene.add(g.model); warmModel(); if (s.weapons.length && !s.heli) G.Release.hull(g.model, s); G.Heli.arms.clear();
+    g.flight = s.rocket ? new G.RocketFlight(s) : s.drop ? new G.X15.Flight(s) : s.heli ? new G.HeliFlight(s) : new G.Flight(s); if (s.drop) air = false;
     if (s.rocket) { air = false; G.Moon.init(scene, moon, g.world); }
     if (!s.rocket) G.Space.stop();
     G.Maks.start(s);
     const ct = g.targetCity = g.forceCity || G.CITIES[save.startCity] || G.CITIES[0]; g.forceCity = null;
     g.defence = g.mode === 'free' ? save.defence : false;
-    if (air) g.flight.reset(new V3(ct.x, s.carry ? G.Maks.GO - 900 : 1800, ct.z + (ct.rz || ct.r) + 7000), 0, Math.min(230, s.machLimit * 300));
+    if (air) g.flight.reset(new V3(ct.x, s.carry ? G.Maks.GO - 900 : s.heli ? 260 : 1800, ct.z + (ct.rz || ct.r) + (s.heli ? 2200 : 7000)), 0, Math.min(230, s.machLimit * 300));
     const apIdx = g.forceAp != null ? g.forceAp : save.startAp; g.forceAp = null;
     let ap = g.homeAp = G.AIRPORTS[apIdx] || G.AIRPORTS[0];
     const CV = G.CARRIER; let fromCarrier = !air && apIdx === G.AIRPORTS.length;
     if (s.rocket || s.drop) fromCarrier = false;
     if (fromCarrier && s.span > 22) { fromCarrier = false; g.tooBig = true; } else g.tooBig = false;
-    g.cat = fromCarrier; G.AIRPORTS.forEach((a) => g.world.scars.mend(a.x + 150, a.z, 2100)); // the runways have been repaired since the last flight
+    g.cat = fromCarrier && !s.heli; G.AIRPORTS.forEach((a) => g.world.scars.mend(a.x + 150, a.z, 2100)); // the runways have been repaired since the last flight
     if (fromCarrier) { ap = g.homeAp = CV; g.flight.reset(new V3(CV.x - 4, CV.deckY + s.gearH, CV.z - 30), 0, 0); }
     else if (s.rocket) { ap = g.homeAp = G.PAD; g.flight.reset(new V3(G.PAD.x, s.gearH, G.PAD.z)); G.Space.start(s); }
     else if (s.drop) G.X15.begin(ap);
@@ -262,7 +263,7 @@
     clearMission(); g.diff = diffFor(curLevel()); g.flakT = 3; g.flakBursts = [];
     $('hangar').classList.add('hidden'); $('summary').classList.add('hidden'); $('pause').classList.add('hidden'); $('flightUI').classList.remove('hidden');
     refreshMoney();
-    if (!quiet) msg(s.name + (air ? ' — air start, ' + ct.name + ' is 7 km ahead' : (s.drop ? ' — under the wing of a B-52. Press Enter to drop' : s.rocket ? ' — on the pad at the Space Center. Press T to launch' : fromCarrier ? ' — on the catapult. Full throttle to launch' : ' — cleared for take-off, ' + ap.name + ' runway 36')), '');
+    if (!quiet) msg(s.name + (air ? ' — air start, ' + ct.name + ' is ' + (s.heli ? 2 : 7) + ' km ahead' : (s.drop ? ' — under the wing of a B-52. Press Enter to drop' : s.rocket ? ' — on the pad at the Space Center. Press T to launch' : s.heli ? ' — hold Shift: the rotor speeds up and it lifts off' : fromCarrier ? ' — on the catapult. Full throttle to launch' : ' — cleared for take-off, ' + ap.name + ' runway 36')), '');
     if (g.tooBig) msg(s.name + ' is too large for the carrier — starting at ' + ap.name, 'bad');
     if (g.mode === 'free' && !g.defence && !s.civil) msg('City air defence is switched off', '');
     if (!air) G.Menu.help(true);
@@ -302,8 +303,8 @@
     if (G.Maks.key(code)) return;
     if (code === 'Enter') { if (!G.Jobs.accept()) G.Walk.leave(); return; }
     if (g.spec.rocket && G.Space.key(code)) return;
-    if (code === 'KeyG') { if (f.onGround) msg('Gear stays down on the ground'); else if (!g.spec.rocket) { f.gearTarget = f.gearTarget ? 0 : 1; G.audio.clunk(); msg('Gear ' + (f.gearTarget ? 'coming down' : 'retracting') + (f.gearTarget && f.ias * G.KTS > f.vle ? ' — above the ' + G.units.limit(f.vle) + ' gear limit' : ''), f.gearTarget && f.ias * G.KTS > f.vle ? 'bad' : ''); } }
-    if (code === 'KeyF' && !g.spec.rocket) { // three flap settings: up -> take-off -> landing
+    if (code === 'KeyG' && g.spec.heli) msg(g.spec.heli.fold ? 'The wheels fold away and come down by themselves' : 'The landing gear is fixed'); else if (code === 'KeyG') { if (f.onGround) msg('Gear stays down on the ground'); else if (!g.spec.rocket) { f.gearTarget = f.gearTarget ? 0 : 1; G.audio.clunk(); msg('Gear ' + (f.gearTarget ? 'coming down' : 'retracting') + (f.gearTarget && f.ias * G.KTS > f.vle ? ' — above the ' + G.units.limit(f.vle) + ' gear limit' : ''), f.gearTarget && f.ias * G.KTS > f.vle ? 'bad' : ''); } }
+    if (code === 'KeyF' && !g.spec.rocket && !g.spec.heli) { // three flap settings: up -> take-off -> landing
       f.flapsTarget = f.flapsTarget >= 1 ? 0 : f.flapsTarget + 0.5;
       if (f.flapsTarget > 0 && f.ias * G.KTS > f.vfe * 1.12) { f.flapsTarget = 0; msg('Too fast for flaps — slow below ' + G.units.limit(f.vfe), 'bad'); }
       else msg('Flaps ' + (f.flapsTarget >= 1 ? 'full — landing' : f.flapsTarget > 0 ? 'half — take-off' : 'up'));
@@ -416,6 +417,7 @@
   function unfit(s, md) {
     if (s.rocket && md !== 'free') return 'The rocket only flies in Free flight';
     if (s.drop && md !== 'free') return 'The X-15 only flies in Free flight';
+    if (s.heli && md === 'landing') return 'This mode is for aircraft that need a runway';
     if (md === 'mission' && (s.civil || !s.weapons.length)) return 'This mode needs an armed aircraft';
     if (md === 'landing' && save.lWhere === G.AIRPORTS.length && s.span > 22) return 'This aircraft is too large for the carrier';
     return '';
@@ -460,6 +462,7 @@
   // ---------- weapons
   function dropBomb() {
     const w = g.currentWeapon(), f = g.flight; if (!w || w.count <= 0 || f.onGround) return; if (w.def.aam) { G.Air.fire(); return; }
+    if (w.def.kind) { G.Heli.arms.fire(w); return; }
     const D = w.def, wd = bombWind(), at = G.Release.station(new V3(), g.model, g.spec, w, g.weaponIdx === 0); if (D.chute) predictImpact(); // before the rack is one lighter: where this one goes
     w.count--; g.dropT = D.nuke ? 1.2 : 0.16;
     const mesh = G.buildBomb(D); scene.add(mesh);
@@ -501,7 +504,7 @@
       earn(Math.round(res.money * mult * (b.ally ? 0.3 : 1) / 100) * 100, txt + (b.ally ? ' by your wingman' : ''));
       if (!b.ally && g.spec.flares && res.names.indexOf('SAM site') >= 0 && g.flares < g.spec.flares) { g.flares = g.spec.flares; msg('Flares refilled', ''); }
       res.names.slice(0, 3).forEach((n) => msg(n + ' destroyed', 'big'));
-    } else if (!storyHit && !res.penalty && !res.shield && !(g.subs || []).some((s) => !s.alive && s.m.position.distanceTo(p) < Math.max(80, R))) msg('No effect on target', '');
+    } else if (!storyHit && !res.penalty && !res.shield && !b.def.kind && !(g.subs || []).some((s) => !s.alive && s.m.position.distanceTo(p) < Math.max(80, R))) msg('No effect on target', '');
   }
   // the steady wind the bombs fall through (gusts are left out, or the aim point would never stand still)
   const _bw = new V3(), _st = new V3(), bombWind = () => { const W = g.weather; if (W.active) _bw.copy(W.amb).multiplyScalar(1.3); else _bw.set(0, 0, 0); return _bw; };
@@ -510,7 +513,9 @@
     G.audio.clunk(); G.fx.shake = Math.max(G.fx.shake, Math.min(0.8, v * 0.15)); if (v < 1.2 || b.struck) return; b.struck = true;
     hurt(clamp(0.13 * Math.sqrt(b.def.m) * v, 3, 45), 'Struck by your own bomb'); if (g.flight.health > 0) msg('Your own bomb hit the aircraft. Pull back a little before you drop', 'bad');
   }
+  G.Heli.arms.init({ g, msg, earn, detonate, subs: hitSubs });
   function updateBombs(dt) {
+    G.Heli.arms.update(dt);
     for (let i = g.bombs.length - 1; i >= 0; i--) {
       const b = g.bombs[i], D = b.def; if (b.fresh) { b.fresh = false; continue; } // the aircraft has already made this frame's way
       if (b.ally || b.fuse != null) b.t += dt;
@@ -536,8 +541,8 @@
     }
   }
   function predictImpact() {
-    const f = g.flight; if (f.onGround || !g.ammoCount() || g.currentWeapon().def.aam) { g.impact = null; return; }
-    const w = g.currentWeapon(); if (!g.impact) g.impact = new V3();
+    const f = g.flight; if (f.onGround || !g.ammoCount()) { g.impact = null; return; }
+    const w = g.currentWeapon(); if (w.def.kind) { G.Heli.arms.predict(); return; } if (!g.impact) g.impact = new V3();
     g.impactT = G.Release.predict(f, w.def, G.Release.station(_st, g.model, g.spec, w, g.weaponIdx === 0), bombWind(), g.world, g.impact); // the same flight the bomb will make
   }
   function hurt(dmg, reason) {
@@ -822,7 +827,7 @@
     g.mission = { level: L, cities, idx: 0, city, targets, phase: 'attack', left: targets.length, total: targets.length, rtb: null, t: 0, wrongT: 0, shown: -1 };
     targets.forEach((t) => { t.cool = 8 + Math.random() * 10; });
     if (save.assist >= 2) {
-      const sp = G.aircraftById(g.spec.span > 22 ? 'f16' : g.spec.id);
+      const sp = G.aircraftById(g.spec.span > 22 || g.spec.heli ? 'f16' : g.spec.id);
       for (let i = 0; i < 2; i++) { const model = G.buildAircraft(sp, { noCockpit: true, lights: true, paint: sp === g.spec ? paintOf(sp.id) : null }); if (model.userData.gear) model.userData.gear.visible = false; scene.add(model); g.wing.push({ model, a: i * 3.14, next: 50 + i * 20 }); }
     }
     const d = Math.hypot(city.x - g.flight.pos.x, city.z - g.flight.pos.z);
@@ -951,7 +956,8 @@
     (ud.flames || []).forEach((fl) => { fl.visible = f.ab > 0.03; const k = f.ab * (1 + 0.025 * Math.sin(g.time * 23)); fl.scale.set(1, 1, Math.max(0.05, k)); });
     if (g.spec.rocket) G.Space.sync(dt); G.Maks.sync(dt); fx.cone.visible = false; if (g.state !== 'fly') return;
     const eng = ud.engines, world = (p, zoff) => _a.set(p[0], p[1] + G.Flex.at(p[0], p[2]), p[2] + (zoff || 0)).applyQuaternion(f.q).add(f.pos);
-    if (!g.spec.rocket) {
+    if (g.spec.heli) G.Heli.frame(dt);
+    else if (!g.spec.rocket) {
       g.wingRumble = G.Feel.wingBuffet(f, g.spec);
       const kias = f.ias * G.KTS, gearMove = f.gear > 0.001 && f.gear < 0.999;
       // gear: lock clunks and status calls
@@ -989,7 +995,7 @@
       along(world(eng[0], 1), 1.6, (x, y, z) => fx.smoke.spawn(x, y, z, 0, 1, 0, 1.8, 0.8, 5, 0.2, 0.19, 0.18, 0.4, 0.2, -0.5));
       if (f.health < 35) { const p = world(eng[0], 0.5); fx.flame(p.x, p.y, p.z, 1.6, f.vel.x * 0.9, f.vel.y * 0.9, f.vel.z * 0.9); }
     }
-    if (f.onGround && f.V > 20 && f.surface !== 'paved' && Math.random() < 0.5) fx.smoke.spawn(f.pos.x, f.pos.y - g.spec.gearH + 0.5, f.pos.z, 0, 2, 0, 2, 3, 14, 0.5, 0.45, 0.35, 0.35, 0.5, 0);
+    if (f.onGround && !g.spec.heli && f.V > 20 && f.surface !== 'paved' && Math.random() < 0.5) fx.smoke.spawn(f.pos.x, f.pos.y - g.spec.gearH + 0.5, f.pos.z, 0, 2, 0, 2, 3, 14, 0.5, 0.45, 0.35, 0.35, 0.5, 0);
   }
 
   const _keyed = { pitch: 0, roll: 0, yaw: 0 }, _view = { at: null, fwd: null, yaw: 0, pitch: 0, zoom: 1, shake: 0, dead: false, ground: (x, z) => g.world.groundHeight(x, z) };
@@ -1117,11 +1123,11 @@
         throttleDelta: add((k.ShiftLeft || k.ShiftRight || k.Equal || k.PageUp ? 1 : 0) - (k.KeyZ || k.ControlLeft || k.Minus || k.PageDown ? 1 : 0), Math.abs(J.thr) > 0.05 ? J.thr : 0) * 0.45,
         brake: !!(k.KeyB || J.held.KeyB)
       };
-      if (input.throttleDelta) J.releaseLever(); else if (J.lever !== null) f.throttle = J.lever; // the lever sets the throttle directly until a key or trigger takes over
+      if (input.throttleDelta) J.releaseLever(); else if (J.lever !== null) { if (g.spec.heli) input.lever = J.lever; else f.throttle = J.lever; } // the lever sets the throttle directly until a key or trigger takes over
       if (J.lookX || J.lookY) { g.camYaw -= J.lookX * 2.2 * dt; g.camPitch = clamp(g.camPitch - J.lookY * 1.6 * dt, -1.45, 1.45); if (g.view === 1) g.camYaw = clamp(g.camYaw, -2.7, 2.7); }
       g.weather.update(dt, f); f.update(dt, input, w);
       g.windshear = !f.onGround && f.agl < 500 && g.weather.shearF > 0.08;
-      if (f.onGround && !f.crashed && w.onDeck(f.pos.x, f.pos.z)) {
+      if (f.onGround && !f.crashed && !g.spec.heli && w.onDeck(f.pos.x, f.pos.z)) {
         _fwd.set(0, 0, -1).applyQuaternion(f.q); _fwd.y = 0; _fwd.normalize();
         if (g.cat && f.throttle > 0.85) { // steam catapult
           if (!g.catFired) { g.catFired = true; msg('Catapult launch', 'big'); G.audio.whoosh(); }
@@ -1145,15 +1151,15 @@
             if (l.nose) return; _a.set(l.x, -g.spec.gearH + 0.35, l.root.position.z).applyQuaternion(f.q).add(f.pos);
             for (let i = 0; i < 6; i++) fx.smoke.spawn(_a.x + (Math.random() - 0.5) * 1.5, _a.y, _a.z + (Math.random() - 0.5) * 1.5, f.vel.x * 0.25, 1.5 + Math.random() * 1.5, f.vel.z * 0.25, 2.5, 1.5, 11, 0.85, 0.85, 0.85, 0.4, 0.8, 0);
           });
-          if (!legs.length) for (let i = 0; i < 10; i++) fx.smoke.spawn(f.pos.x + (Math.random() - 0.5) * 6, f.pos.y - g.spec.gearH + 0.4, f.pos.z, f.vel.x * 0.2, 2, f.vel.z * 0.2, 2.5, 2, 14, 0.85, 0.85, 0.85, 0.4, 0.8, 0);
-          if (g.hasFlown) g.landing = true;
-        } else if (ev.type === 'liftoff') { g.hasFlown = true; g.landing = false; }
+          if (!legs.length && !g.spec.heli) for (let i = 0; i < 10; i++) fx.smoke.spawn(f.pos.x + (Math.random() - 0.5) * 6, f.pos.y - g.spec.gearH + 0.4, f.pos.z, f.vel.x * 0.2, 2, f.vel.z * 0.2, 2.5, 2, 14, 0.85, 0.85, 0.85, 0.4, 0.8, 0);
+          if (g.hasFlown && !(g.spec.heli && g.time - (g.upT || 0) < 25)) g.landing = true; // a hop is not a flight
+        } else if (ev.type === 'liftoff') { if (!g.hasFlown) g.upT = g.time; g.hasFlown = true; g.landing = false; }
       });
       f.events.length = 0; if (!f.crashed) G.Maks.update(dt);
       if (!f.crashed) {
-        const hit = w.collide(f.pos, g.spec.span * 0.28);
+        const hit = g.spec.heli ? G.HeliFlight.hit(w, f) : w.collide(f.pos, g.spec.span * 0.28);
         if (hit) { f.crash('Flew into ' + (hit.name ? 'the ' + hit.name : 'a building')); buildingStrike(hit); }
-        else { const s = g.navy.touch(f.pos, g.spec.span * 0.2); if (s) { f.crash('Flew into a ' + s.name.toLowerCase()); g.navy.hurt(s, 30 + Math.min(200, g.spec.mass / 150)); } }
+        else { const s = g.navy.touch(f.pos, g.spec.heli ? 1 : g.spec.span * 0.2); if (s) { f.crash('Flew into a ' + s.name.toLowerCase()); g.navy.hurt(s, 30 + Math.min(200, g.spec.mass / 150)); } }
       }
       if (g.spec.rocket && !f.crashed) {
         G.Space.after();
@@ -1175,9 +1181,9 @@
           g.landing = false; g.hasFlown = false;
           const onRw = f.surface === 'paved' && G.AIRPORTS.some((a) => Math.abs(f.pos.x - a.x) < 600 && Math.abs(f.pos.z - a.z) < 1900);
           const onCv = w.onDeck(f.pos.x, f.pos.z);
-          if (onCv) { earn(35000, 'Carrier landing'); f.health = 100; g.ammo.forEach((a) => { a.count = a.max; }); g.flares = g.spec.flares; g.cat = true; g.catFired = false; msg('Repaired and rearmed — full throttle to launch again', ''); }
-          else if (onRw) { earn(g.spec.civil ? g.spec.landPay || 40000 : 12000, g.spec.landText || (g.spec.cargo ? 'Cargo delivered safely' : g.spec.civil ? 'Passengers delivered safely' : 'Safe landing')); f.health = 100; g.ammo.forEach((a) => { a.count = a.max; }); g.flares = g.spec.flares; msg('Aircraft repaired and rearmed', ''); }
-          else earn(3000, 'Off-field landing');
+          if (onCv) { earn(35000, 'Carrier landing'); f.health = 100; g.ammo.forEach((a) => { a.count = a.max; }); g.flares = g.spec.flares; g.cat = !g.spec.heli; g.catFired = false; msg(g.spec.heli ? 'Repaired and rearmed' : 'Repaired and rearmed — full throttle to launch again', ''); }
+          else if (onRw) { earn(g.spec.landPay || (g.spec.civil ? 40000 : 12000), g.spec.landText || (g.spec.cargo ? 'Cargo delivered safely' : g.spec.civil ? 'Passengers delivered safely' : 'Safe landing')); f.health = 100; g.ammo.forEach((a) => { a.count = a.max; }); g.flares = g.spec.flares; msg('Aircraft repaired and rearmed', ''); }
+          else if (g.spec.heli && f.roof) earn(8000, 'Rooftop landing'); else earn(3000, 'Off-field landing');
         }
         g.pullUp = !f.onGround && f.vel.y < -12 && f.agl / -f.vel.y < 4.5 && f.gear < 0.9;
         if (f.stalled) G.audio.warn('stall', dt, 0); else if (g.pullUp && !g.missiles.length) G.audio.warn('pullup', dt, 0); else if (g.gearWarn && !g.missiles.length) G.audio.warn('gear', dt, 0);

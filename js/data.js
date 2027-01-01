@@ -65,7 +65,11 @@ window.G = {};
     b53:    { name: 'B53 thermonuclear 9 Mt', short: 'B53 NUKE', radius: 3800, power: 900, m: 4010, cd: 0.3, len: 3.8, r: 0.635, color: 0x8d9296, nuke: true, chute: 72, canopy: [3, 6], pay: 0.02, shape: 'drum' },
     tsar:   { name: 'Tsar Bomba 50 Mt', short: 'TSAR BOMBA', radius: 6000, power: 1500, m: 27000, cd: 0.25, len: 8, r: 1.05, color: 0xaeb3b0, nuke: true, chute: 85, canopy: [1, 20], burst: 1500, pay: 0.012, shape: 'tsar' },
     crate:  { name: 'Relief crate', short: 'CRATES', crate: true, chute: 15, canopy: [1, 5], radius: 10, power: 0, m: 1100, cd: 0.9, len: 2.8, r: 1.1, color: 0x9a7444 },
-    gbu57:  { name: 'GBU-57 MOP 30,000 lb bunker buster', short: 'MOP', radius: 190, power: 14, m: 13600, cd: 0.14, kit: true, len: 6.2, r: 0.4, color: 0x9a9fa3, pen: true, shape: 'mop' }
+    gbu57:  { name: 'GBU-57 MOP 30,000 lb bunker buster', short: 'MOP', radius: 190, power: 14, m: 13600, cd: 0.14, kit: true, len: 6.2, r: 0.4, color: 0x9a9fa3, pen: true, shape: 'mop' },
+    // carried by helicopters (js/heliarms.js): kind, range and speed, seconds between shots, spread per metre of distance
+    hydra:   { name: 'Hydra 70 rockets',       short: 'ROCKETS',  kind: 'rocket',  radius: 24, power: 0.8,  range: 3800, speed: 620, every: 0.14, spread: 0.013 },
+    hellfire:{ name: 'AGM-114 Hellfire guided missile', short: 'HELLFIRE', kind: 'missile', radius: 38, power: 1.7, range: 7500, speed: 400, every: 0.7, spread: 0 },
+    m230:    { name: 'M230 30 mm gun',         short: '30 MM',    kind: 'gun',     radius: 6,  power: 0.16, range: 2600, speed: 800, every: 0.096, spread: 0.008 }
   };
 
   // sound: whine [idleHz, fullHz, gain, type], roar [bandHz, gain], rumble [lowpassHz, gain], ab gain
@@ -418,6 +422,78 @@ window.G = {};
       cam: { dist: 26, height: 5, cockpit: [0, 0.94, -3.15] },
       sound: { whine: [1500, 5200, 0.07, 'sine'], roar: [1300, 0.3], rumble: [150, 0.3], ab: 0.9 },
       stats: 'Mach 2.0 · 9 g · 1 × F100-PW-220E'
+    },
+    // helicopters: shapes from Blender (tools/heli), flight in js/heliflight.js. heli: top speed and climb in m/s, steepest bank and nose-down tilt (radians), push of the
+    // propellers (m/s2), how quickly it answers; snd: blades a second, loudness, tone of the tail rotor, loudness
+    {
+      id: 'apache', name: 'AH-64E Apache', role: 'Attack helicopter', origin: 'USA', price: 0, ownPaint: true,
+      mass: 8000, span: 14.63, length: 15.05, S: 168, machLimit: 0.24, ceiling: 6100, maxG: 3.5, minG: -0.5, gearH: 2.05, wheelM: -0.9, wheelN: 9.8, maxRot: 0.2, sinkLimit: 6,
+      thrustDry: 113796, thrustAB: 0,
+      heli: { see: 1, v: 81, climb: 13, bank: 0.98, tilt: 0.44, trim: 0.2, wn: 4.6, wy: 3.4, yaw: 1.3, spool: 1, sit: 7, snd: [19.3, 0.62, 94, 0.05] },
+      weapons: [{ type: 'hydra', count: 38 }, { type: 'hellfire', count: 16 }, { type: 'm230', count: 600 }], flares: 60,
+      cam: { dist: 25, height: 5.0, cockpit: [0, 0.85, -1.53] },
+      sound: { whine: [1100, 3600, 0.03, 'sine'], roar: [900, 0.14], rumble: [90, 0.2], ab: 0 },
+      stats: '293 km/h · 30 mm gun, rockets, Hellfire · 2 × T700'
+    },
+    {
+      id: 'blackhawk', name: 'MH-60M Black Hawk', role: 'Armed special operations helicopter', origin: 'USA', price: 90000, ownPaint: true,
+      mass: 9500, span: 16.36, length: 17.1, S: 210, machLimit: 0.24, ceiling: 5800, maxG: 3, minG: -0.5, gearH: 2.0, wheelM: -1.3, wheelN: 8.7, maxRot: 0.2, sinkLimit: 6,
+      thrustDry: 125813, thrustAB: 0,
+      heli: { v: 82, climb: 12, bank: 0.9, tilt: 0.42, trim: 0.19, wn: 4.1, wy: 3, yaw: 1.15, spool: 1, snd: [17.2, 0.66, 79, 0.05] },
+      weapons: [{ type: 'hydra', count: 38 }, { type: 'hellfire', count: 8 }, { type: 'm230', count: 600 }], flares: 60,
+      cam: { dist: 28, height: 5.6, cockpit: [-0.5, -0.07, -3.4] },
+      sound: { whine: [1000, 3300, 0.032, 'sine'], roar: [850, 0.15], rumble: [85, 0.22], ab: 0 },
+      stats: '295 km/h · 30 mm gun, rockets, Hellfire · 2 × T700'
+    },
+    {
+      id: 'chinook', name: 'CH-47F Chinook', role: 'Heavy transport helicopter', origin: 'USA', price: 120000, ownPaint: true, cargo: 10, landPay: 45000, landText: 'Troops and cargo delivered',
+      mass: 15000, span: 18.28, length: 15.7, S: 262, machLimit: 0.25, ceiling: 6000, maxG: 2.5, minG: -0.5, gearH: 2.45, wheelM: 4.6, wheelN: -2.0, maxRot: 0.2, sinkLimit: 6,
+      thrustDry: 220725, thrustAB: 0,
+      heli: { v: 84, climb: 11, bank: 0.72, tilt: 0.36, trim: 0.16, wn: 3, wy: 2.2, yaw: 0.9, spool: 0.8, snd: [22.5, 0.85, 45, 0.03] },
+      weapons: [], flares: 60,
+      cam: { dist: 36, height: 7.2, cockpit: [-0.55, -0.19, -6.42] },
+      sound: { whine: [800, 2500, 0.035, 'sine'], roar: [700, 0.2], rumble: [70, 0.3], ab: 0 },
+      stats: '302 km/h · lifts 10 t · 2 rotors, no tail rotor'
+    },
+    {
+      id: 'h145', name: 'Airbus H145 air ambulance', role: 'Rescue helicopter (civil)', origin: 'Europe', price: 60000, civil: true, ownPaint: true, landPay: 50000, landText: 'Patient brought in safely',
+      mass: 3600, span: 10.80, length: 11.7, S: 92, machLimit: 0.22, ceiling: 6000, maxG: 3, minG: -0.5, gearH: 1.65, wheelM: 0.3, wheelN: -2.7, maxRot: 0.2, sinkLimit: 6,
+      thrustDry: 49442, thrustAB: 0,
+      heli: { v: 74, climb: 11, bank: 0.95, tilt: 0.42, trim: 0.18, wn: 5.4, wy: 4, yaw: 1.5, spool: 1.15, skid: 1, snd: [31.9, 0.42, 533, 0.02] },
+      weapons: [], flares: 0,
+      cam: { dist: 20, height: 4.0, cockpit: [0.36, 0.01, -2.52] },
+      sound: { whine: [1500, 4600, 0.028, 'sine'], roar: [1000, 0.1], rumble: [110, 0.12], ab: 0 },
+      stats: '268 km/h · 5 blades, shrouded tail fan · 2 × Arriel'
+    },
+    {
+      id: 'jetranger', name: 'Bell 206 JetRanger', role: 'Light helicopter (civil)', origin: 'USA', price: 0, civil: true, ownPaint: true, landPay: 40000, landText: 'Passengers delivered safely',
+      mass: 1300, span: 10.16, length: 9.85, S: 81, machLimit: 0.18, ceiling: 4100, maxG: 2.5, minG: -0.5, gearH: 1.5, wheelM: 0.45, wheelN: -1.65, maxRot: 0.2, sinkLimit: 6,
+      thrustDry: 15941, thrustAB: 0,
+      heli: { v: 61, climb: 8, bank: 0.85, tilt: 0.38, trim: 0.17, wn: 5, wy: 3.6, yaw: 1.4, spool: 1.2, skid: 1, snd: [13.1, 0.6, 85, 0.03] },
+      weapons: [], flares: 0,
+      cam: { dist: 18, height: 3.6, cockpit: [0.32, 0, -1.53] },
+      sound: { whine: [1700, 5200, 0.03, 'sine'], roar: [1100, 0.08], rumble: [120, 0.1], ab: 0 },
+      stats: '222 km/h · 2 blades · 1 × Allison 250'
+    },
+    {
+      id: 'raider', name: 'Sikorsky S-97 Raider', role: 'High-speed attack helicopter', origin: 'USA', price: 220000, ownPaint: true,
+      mass: 4900, span: 10.36, length: 10.9, S: 84, machLimit: 0.35, ceiling: 7000, maxG: 4.5, minG: -0.5, gearH: 1.6, wheelM: -0.53, wheelN: 3.73, maxRot: 0.2, sinkLimit: 6,
+      thrustDry: 81717, thrustAB: 0,
+      heli: { v: 118, climb: 18, bank: 1.12, tilt: 0.44, trim: 0.05, prop: 4.4, wn: 6, wy: 4.4, yaw: 1.7, spool: 1.15, fold: 1, sit: 2, snd: [28, 0.5, 280, 0.045] },
+      weapons: [{ type: 'hydra', count: 28 }, { type: 'hellfire', count: 8 }, { type: 'm230', count: 500 }], flares: 60,
+      cam: { dist: 22, height: 4.4, cockpit: [0.42, 0.2, -2.43] },
+      sound: { whine: [1300, 4300, 0.034, 'sine'], roar: [1000, 0.16], rumble: [100, 0.2], ab: 0 },
+      stats: '425 km/h · two rotors on one mast, pusher propeller'
+    },
+    {
+      id: 'x3', name: 'Eurocopter X³', role: 'Fastest helicopter: 472 km/h (civil)', origin: 'Europe', price: 260000, civil: true, ownPaint: true, landPay: 50000, landText: 'Passengers delivered safely',
+      mass: 5200, span: 12.60, length: 12.0, S: 125, machLimit: 0.39, ceiling: 6500, maxG: 4, minG: -0.5, gearH: 1.72, wheelM: 1.15, wheelN: -2.9, maxRot: 0.2, sinkLimit: 6,
+      thrustDry: 81619, thrustAB: 0,
+      heli: { v: 131, climb: 20, bank: 1.08, tilt: 0.4, trim: 0.04, prop: 4.8, wn: 5.4, wy: 4, yaw: 1.5, spool: 1.1, fold: 1, snd: [28.3, 0.45, 142, 0.05] },
+      weapons: [], flares: 0,
+      cam: { dist: 24, height: 4.8, cockpit: [0.42, 0.18, -2.73] },
+      sound: { whine: [1400, 4500, 0.034, 'sine'], roar: [1000, 0.15], rumble: [100, 0.18], ab: 0 },
+      stats: '472 km/h · two propellers on short wings · 2 × RTM322'
     }
   ];
   G.aircraftById = (id) => G.AIRCRAFT.find((a) => a.id === id);
