@@ -70,7 +70,7 @@
         ]
       },
       { // 3
-        id: 'f880', name: 'Flight 880', place: 'The river west of Corvessa', where: [-20500, -6500], cast: ['rafale', 'a380', 'f16'], time: 18.4, plane: 'rafale', from: 1, weather: 'clear', level: 1, reward: 100000,
+        id: 'f880', name: 'Flight 880', place: 'The river west of Corvessa', where: [-20500, -6500], cast: ['rafale', 'a380', 'f16'], time: 17.9, plane: 'rafale', from: 1, weather: 'clear', level: 1, reward: 100000,
         about: 'An A380 with 480 people on board has been circling since noon, blind, mute and low on fuel. Find her, and show her the way home under the radar.',
         bonus: [['alerts', 0, 'Keep the airliner out of the radar'], ['hull', 90, 'Finish with the hull at 90% or better']],
         intro: [
@@ -82,7 +82,7 @@
           { type: 'takeoff', text: 'Take off', hint: 'Full throttle, then pull back at 150 kt.' },
           { type: 'meet', at: [-26000, -3000], dist: 450, secs: 12, text: 'Fly beside Flight 880', hint: 'Follow the column of light. Come within 450 m of her and stay there. B slows you down.', music: 'sad', radio: [['HADDAD', 'She is turning circles north of the field, at 1,500 metres.']], mid: [['SALMA', 'There is a fighter on my wing. Please tell me you are one of the good ones.'], ['SALMA', 'You waved. I have never been so glad to see anybody wave. I am following you, little one.']] },
           { type: 'lead', keep: true, r: 800, under: 620, site: 'Corvessa', text: 'Lead her down the river', hint: 'She flies where you flew. Over the lake, then down the valley. Stay low and do not run away from her.', music: 'tense',
-            pts: [[-22200, 900, -11300], [-17800, 380, -8800], [-14600, 330, -4600], [-11200, 300, -900], [-6300, 280, 1900]], radio: [['HADDAD', 'Over the lake first, then follow the water. Below 600 metres she is invisible.']],
+            pts: [[-22200, 900, -11300], [-17800, 380, -8800], [-14600, 330, -4600], [-11200, 300, -900], [-6300, 280, 1900]], radio: [['HADDAD', 'Bring her down over the lake, then follow the water. Below 600 metres she is invisible.']],
             mid: [['SALMA', 'I have not flown this low since flying school. My passengers are applauding. I think they are applauding.'], ['STRAKE', 'Somebody is in the valley. I can hear the engines. Who is that?'], ['SALMA', 'Trees. I can see individual trees.'], ['HADDAD', 'The last bend. The runway is right behind it.']], done: [['SALMA', 'Runway in sight! I can see it! I can see the runway!']] }
         ],
         outro: [
@@ -164,11 +164,11 @@
         outro: [{ d: 7, music: 'dark', look: 'glitch', cam: ['pan', [CV.x - 260, 22, CV.z + 300], [CV.x - 200, 34, CV.z + 220], [CV.x, 24, CV.z], [CV.x, 24, CV.z], 44], ev: [[0, 'glitch', 0.6]], say: [['STRAKE', 'You sink a boat and call it a victory. I have a hundred launchers, Kestrel, and every one of them has wheels.'], ['HADDAD', 'He is moving them by road. Find me something slow and angry to fly.']] }]
       },
       { // 8
-        id: 'road', name: 'The long road', place: 'The mountain road north of Zerindal', where: [-35500, 20500], cast: ['a10', 'f16'], time: 18.3, plane: 'a10', air: [-44500, 600, 26500, -1.4, 150], weather: 'clear', level: 2, reward: 170000,
+        id: 'road', name: 'The long road', place: 'The mountain road north of Zerindal', where: [-35500, 20500], cast: ['a10', 'f16'], time: 17.9, plane: 'a10', air: [-44500, 600, 26500, -1.4, 150], weather: 'clear', level: 2, reward: 170000,
         about: 'Six vehicles are on the road to Dunmarrow, where the patients are. Once they reach the pass nobody will find them again. Take the A-10 and stop them.',
         bonus: [['hull', 60, 'Finish with the hull at 60% or better'], ['time', 360, 'Finish in under 6 minutes']],
         intro: [
-          { d: 6.5, music: 'tense', look: 'warm', cam: ['orbit', () => G.Missions.parade([[-35700, 23700], [-27300, 8700]], 900, 13.5), 62, 11, 0.55, 0.15, 44], card: card('The long road', 'Forty launch tubes, driving into the evening.') },
+          { d: 6.5, music: 'tense', look: 'warm', cam: ['orbit', () => G.Missions.parade([[-35700, 23700], [-27300, 8700]], 900, 13.5), 40, 8, 2.15, 2.5, 44], card: card('The long road', 'Forty launch tubes, driving into the evening.') },
           { d: 6, cam: ['on', 'v', [-22, 3, -20], [-12, 2, -24], 42], act: [{ key: 'v', id: 'a10', from: [-46500, 620, 26900], to: [-45600, 600, 26700], bank: 0.2, bank1: -0.1 }], say: [['HADDAD', 'They brought four launchers, and two lorries that keep them running. On the road they cannot use their big radar. They can still shoot.'], ['ROOK', 'I love that aeroplane. It is a tractor that hates people.']] }
         ],
         steps: [
@@ -241,12 +241,12 @@
         ]
       },
       { // 12
-        id: 'bread', name: 'Bread from the sky', place: 'Taromere, Halvane and Sandrith', where: [-54000, 46500], cast: ['an225'], time: 16.4, plane: 'an225', air: [-50700, 900, 15500, 3.1416, 125], weather: 'clear', level: 1, reward: 210000, weapons: [{ type: 'crate', count: 8 }],
+        id: 'bread', name: 'Bread from the sky', place: 'Taromere, Halvane and Sandrith', where: [-54000, 46500], cast: ['an225'], time: 16.4, plane: 'an225', air: [-50700, 900, 18800, 3.1416, 125], weather: 'clear', level: 1, reward: 210000, weapons: [{ type: 'crate', count: 8 }],
         about: 'Three small towns in the south have been cut off for nine days. The largest aircraft in the world is going to bring them bread. No weapons, no escort, in plain daylight.',
         bonus: [['hull', 95, 'Bring her through without damage'], ['bombs', 3, 'Use only three crates']],
         intro: [
-          { d: 7, music: 'wonder', look: 'warm', cam: ['on', 'v', [-110, 20, -70], [-80, 10, -96], 44], act: [{ key: 'v', id: 'an225', from: [-50700, 900, 12300], to: [-50700, 900, 13700], bank: 0.04, bank1: -0.03 }], card: card('Bread from the sky', 'South of Orbesh. 240 tonnes of flour, water and medicine.') },
-          { d: 7, cut: true, cam: ['on', 'v', [34, 8, -60], [26, 5, -50], 40], act: [{ key: 'v', id: 'an225', from: [-50700, 900, 13700], to: [-50700, 900, 14600], bank: 0 }], say: [['SALMA', 'I flew an airliner for twenty years and nobody ever let me open the back door. Tell me when, little one.'], ['HADDAD', 'You are as big as a street and as slow as a wedding. If Strake wants you, he has you. I do not think he will.']] }
+          { d: 7, music: 'wonder', look: 'warm', cam: ['on', 'v', [-110, 20, -70], [-80, 10, -96], 44], act: [{ key: 'v', id: 'an225', from: [-50700, 900, 16000], to: [-50700, 900, 17400], bank: 0.04, bank1: -0.03 }], card: card('Bread from the sky', 'South of Orbesh. 240 tonnes of flour, water and medicine.') },
+          { d: 7, cut: true, cam: ['on', 'v', [34, 8, -60], [26, 5, -50], 40], act: [{ key: 'v', id: 'an225', from: [-50700, 900, 17400], to: [-50700, 900, 18300], bank: 0 }], say: [['SALMA', 'I flew an airliner for twenty years and nobody ever let me open the back door. Tell me when, little one.'], ['HADDAD', 'You are as big as a street and as slow as a wedding. If Strake wants you, he has you. I do not think he will.']] }
         ],
         steps: [
           { type: 'supply', r: 260, at: [[-51300, 28600, 'Taromere'], [-50300, 41800, 'Halvane'], [-54600, 49400, 'Sandrith']], text: 'Drop the crates at the green smoke', hint: 'About 500 m up is a good height. Space lets a crate go; it falls on a parachute to the yellow aim point.', music: 'wonder', radio: [['SALMA', 'Green smoke ahead. That is Taromere. They have lit it for us.']],
@@ -283,7 +283,7 @@
           { d: 4.5, cut: true, music: 'duel', cam: ['on', 'p', [-15, 3, -16], [-9, 2, -19], 42], act: [{ key: 'p', id: 'f16jo', from: [-49700, 1500, 57000], to: [-49500, 1500, 55700], bank: -0.2, bank1: 0.2, trail: true }], say: [['ROOK', 'Kestrel. It is me. I have a broken leg and a radio. Bring him down, but bring him down alive.']] }
         ],
         steps: [
-          { type: 'hunt', missiles: 6, text: 'Defeat Colonel Strake', hint: 'Box him, wait for LOCK, Space. He breaks when a missile comes, so shoot from close behind. Your own flares are on C.', music: 'duel', waves: [[{ id: 'su57', paint: { scheme: 'custom', c1: '#15161a', c2: '#3a0e0e', pat: 'splinter' }, name: 'STRAKE', d: 5200, a: 0.1, up: 250, skill: 0.68, hp: 4, flares: 3, boss: true }]],
+          { type: 'hunt', missiles: 6, text: 'Defeat Colonel Strake', hint: 'Box him, wait for LOCK, Space. He breaks when a missile comes, so shoot from close behind. Your own flares are on C.', music: 'duel', waves: [[{ id: 'su57', paint: { scheme: 'custom', c1: '#15161a', c2: '#3a0e0e', pat: 'splinter' }, name: 'STRAKE', d: 5200, a: 0.1, up: 250, skill: 0.68, hp: 5, flares: 4, boss: true }]],
             radio: [['STRAKE', 'First rule. Whoever sees first, wins.']], mid: [['STRAKE', 'Good. Second rule. Never follow a man where he wants you to go.'], ['STRAKE', 'You do not pull so hard any more. When did you learn that?'], ['ROOK', 'He is trailing smoke! Stay on him!']],
             fall: (o) => { const p = o.pos, a = o.h, d = [-Math.sin(a), -Math.cos(a)], low = Math.max(p[1] - 420, 500); return [
               { d: 5, music: 'sad', slow: 0.6, cam: ['on', 'v', [-30, 8, -30], [-22, 14, 34], 44], ev: [[0.2, 'boom', () => [p[0], p[1], p[2]], 34, 1]], act: [{ key: 'v', id: 'su57', paint: BLACK, from: p, to: [p[0] + d[0] * 700, low, p[2] + d[1] * 700], bank: 0, bank1: 1.1, smoke: true }], say: [['STRAKE', 'Third rule. Know when it is over.']] },
@@ -295,7 +295,7 @@
         ]
       },
       { // 15
-        id: 'mach', name: 'Three times the sound', place: 'The whole country, in four minutes', where: [-33500, 8000], cast: ['sr71'], time: 15.2, plane: 'sr71', air: [-35500, 18200, -118000, 3.1416, 760], weather: 'clear', core: true, whole: true, level: 4, reward: 280000,
+        id: 'mach', name: 'Three times the sound', place: 'The whole country, in four minutes', where: [-33500, 8000], cast: ['sr71', 'an225'], time: 15.2, plane: 'sr71', air: [-35500, 18200, -118000, 3.1416, 760], weather: 'clear', core: true, whole: true, level: 4, reward: 280000,
         about: 'LANTERN now fires at everything that flies, and no one tells it to. There is one aircraft it cannot catch. Photograph its three strongholds in a single pass.',
         bonus: [['alerts', 0, 'Bring back three sharp pictures'], ['hull', 90, 'Finish with the hull at 90% or better']],
         intro: [

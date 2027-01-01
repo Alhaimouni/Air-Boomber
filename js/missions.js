@@ -44,8 +44,8 @@
     start(S, s) { if (!S.v) S.v = actor(LINER.id, ahead(-900), heading(), 125, { livery: 2 }); s.pts.forEach((p) => S.props.push(K.column(p[0], p[2], 0x39ff8a, 60))); S.nag = 0; },
     tick(S, s, dt) {
       const v = S.v, f = g.flight, d = v.pos.distanceTo(f.pos), low = ground(v, 3000); _a.set(0, 0, 520).applyQuaternion(f.q).add(f.pos);
-      steer(v, dt, d < 620 ? v.pos.x - Math.sin(v.h) * 900 : _a.x, d < 620 ? v.pos.z - Math.cos(v.h) * 900 : _a.z, clamp(f.pos.y, low + 130, low + 2500), clamp(d < 500 ? f.V - 14 : d > 1500 ? 142 : f.V + (d - 800) * 0.02, 92, 142), 0.085, 16);
-      const up = v.pos.y - gy(v.pos.x, v.pos.z); if (S.st > 12) S.meter = clamp(S.meter + (up > s.under ? 0.05 + (up - s.under) / 6000 : -0.09) * dt, 0, 1);
+      steer(v, dt, d < 620 ? v.pos.x - Math.sin(v.h) * 900 : _a.x, d < 620 ? v.pos.z - Math.cos(v.h) * 900 : _a.z, clamp(f.pos.y, low + 130, low + 2500), clamp(d < 500 ? f.V - 14 : d > 1500 ? 142 : f.V + (d - 800) * 0.02, 92, 142), 0.085, 24);
+      const up = v.pos.y - gy(v.pos.x, v.pos.z); if (S.p > 0) S.meter = clamp(S.meter + (up > s.under ? 0.05 + (up - s.under) / 6000 : -0.09) * dt, 0, 1);
       if (S.meter >= 1) { S.meter = 0.45; S.alerts++; api.msg('The radar sees the airliner. Lead her lower', 'bad'); const q = Story.site(s.site); if (q) api.launchMissile(q); if (S.alerts === 1) say([['HADDAD', 'They fired at her and you got in the way. Keep her down in the valley!']]); }
       const p = s.pts[S.p]; S.nag -= dt; if (d > 4200 && S.nag < 0) { S.nag = 22; say([['SALMA', 'I have lost sight of you, little one. Come back for me.']]); }
       S.mark = { x: p[0], y: Math.max(p[1], gy(p[0], p[2]) + 60), z: p[2], n: d > 3200 ? 'WAIT FOR HER' : 'LEAD HER HERE', c: d > 3200 ? '#ffc341' : '#6dff8f' };
@@ -87,7 +87,7 @@
   // for the films: the column on its way, and the satellite. Both are gone when the film gives way to the flight
   let par = null; const gone = () => { if (par) { par.L.forEach(K.drop); par = null; } };
   M.parade = (list, s0, speed) => { if (!par || !par.R) { gone(); par = { R: road(list), s: s0, v: speed, L: [], p: [0, 0, 0] }; for (let i = 0; i < 6; i++) { const q = i === 1 || i === 5 ? truck('truck') : launcher(); par.L.push(K.put(q)); } M.cine(0); } return par.p; };
-  M.showEye = (at) => { gone(); const o = satellite(); o.position.set(at[0], at[1], at[2]); o.rotation.set(0.25, 0.9, 0.12); par = { L: [o], p: at }; return at; };
+  M.showEye = (at) => { gone(); const o = satellite(); o.position.set(at[0], at[1], at[2]); o.rotation.set(1.05, 0.5, 0.12); par = { L: [o], p: at }; return at; };
   M.cine = (dt) => { if (!par || !par.R) return; par.s += par.v * dt; par.L.forEach((q, i) => { onRoad(par.R, par.s + 130 - 52 * i - (i % 2) * 9, _r); q.position.set(_r.x - Math.cos(_r.h) * 3, _r.y, _r.z + Math.sin(_r.h) * 3); _e.set(_r.p, _r.h, 0, 'YXZ'); q.quaternion.setFromEuler(_e); if (i === 2) { par.p[0] = q.position.x; par.p[1] = q.position.y; par.p[2] = q.position.z; } if (dt && Math.random() < dt * 9) G.fx.smoke.spawn(q.position.x + Math.sin(_r.h) * 7, q.position.y + 0.6, q.position.z + Math.cos(_r.h) * 7, Math.random() - 0.5, 1.2, Math.random() - 0.5, 4, 2, 11, 0.62, 0.54, 0.42, 0.26, 0.5, 0); }); };
   M.endFilm = gone;
   TY.convoy = {
@@ -209,7 +209,7 @@
     tick(S, s) {
       const f = g.flight, p = s.pts[S.p], d = flat(p[0], p[2]), fast = f.mach > s.mach, high = f.pos.y > s.high; S.mark = { x: p[0], y: 400, z: p[2], n: p[3], c: fast && high ? '#6dff8f' : '#ffc341' };
       const past = (p[0] - f.pos.x) * f.vel.x + (p[2] - f.pos.z) * f.vel.z < 0; if (!(d < 900 || (past && d < s.r))) { if (past && d > s.r * 3) { Story.lose('You flew past without the picture'); return 'film'; } return false; }
-      if (fast && high) { S.shoot = p[3]; Story.mid(); } else { S.alerts++; S.shoot = p[3] + ' · BLURRED'; say([['OWEIS', fast ? 'Too low. They could see you, and the picture is half hills.' : 'Too slow. That one is blurred, but I can use it.']]); } S.props[S.p].visible = false; S.p++; if (S.p >= s.pts.length) return true; Story.show(); return false;
+      if (fast && high) { S.shoot = p[3]; S.from = p; Story.mid(); } else { S.alerts++; S.shoot = p[3] + ' · BLURRED'; S.from = p; say([['OWEIS', fast ? 'Too low. They could see you, and the picture is half hills.' : 'Too slow. That one is blurred, but I can use it.']]); } S.props[S.p].visible = false; S.p++; if (S.p >= s.pts.length) return true; Story.show(); return false;
     }, label: (S, s) => ' ' + S.p + ' / ' + s.pts.length
   };
   TY.outrun = {
@@ -258,9 +258,11 @@
   };
 
   // ---------- fireworks over the city, for the last chapter
-  const COL = [[1, 0.35, 0.25], [0.35, 0.75, 1], [1, 0.85, 0.35], [0.5, 1, 0.5], [0.9, 0.5, 1], [1, 1, 1]]; let fwT = 0;
+  const COL = [[1, 0.16, 0.08], [0.1, 0.4, 1], [1, 0.6, 0.12], [0.15, 1, 0.22], [0.75, 0.15, 1], [1, 0.9, 0.75]]; let fwT = 0;
   M.fireworks = (dt, c) => {
-    fwT -= dt; if (fwT > 0) return; fwT = 0.16 + Math.random() * 0.4; const a = Math.random() * 6.283, d = Math.sqrt(Math.random()) * c.r, x = c.x + Math.cos(a) * d, z = c.z + Math.sin(a) * d, y = c.y + Math.random() * 320, k = COL[Math.floor(Math.random() * COL.length)], n = 34, v = 52 + Math.random() * 34; if (g.camera.position.distanceTo(_a.set(x, y, z)) > 14000) return;
-    for (let i = 0; i < n; i++) { const u = Math.random() * 2 - 1, t = Math.random() * 6.283, s = Math.sqrt(1 - u * u) * v; G.fx.fire.spawn(x, y, z, Math.cos(t) * s, u * v + 10, Math.sin(t) * s, 1.7 + Math.random() * 0.9, 7, 2.5, k[0], k[1], k[2], 1, 0.9, 7); } G.audio.explosion(Math.max(900, g.camera.position.distanceTo(_a)), 0.25);
+    fwT -= dt; if (fwT > 0) return; fwT = 0.1 + Math.random() * 0.3; const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * c.r, x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r, y = c.y + Math.random() * 420, far = g.camera.position.distanceTo(_a.set(x, y, z)); if (far > 15000) return;
+    const q = clamp(far / 1500, 0.9, 5.5), k = COL[Math.floor(Math.random() * COL.length)], k2 = Math.random() < 0.4 ? COL[Math.floor(Math.random() * COL.length)] : k, v = (95 + Math.random() * 50) * q, f = G.fx.fire; // the far ones are larger, or nobody would see them
+    f.spawn(x, y, z, 0, 0, 0, 0.22, 30 * q, 60 * q, 1, 0.95, 0.85, 1, 0, 0);
+    for (let i = 0; i < 96; i++) { const u = Math.random() * 2 - 1, t = Math.random() * 6.283, w = Math.sqrt(1 - u * u), n = i < 30 ? 0.5 : 0.92 + Math.random() * 0.12, m = i < 30 ? k2 : k; f.spawn(x, y, z, Math.cos(t) * w * v * n, u * v * n + 8, Math.sin(t) * w * v * n, 1.8 + Math.random() * 0.9, 21 * q, 11 * q, m[0], m[1], m[2], 0.9, 0.95, 8, -1, 0); } G.audio.explosion(Math.max(900, far), 0.25);
   };
 })();

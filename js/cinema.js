@@ -162,7 +162,7 @@
       this.dur = Math.max(s.d || 0, (s.say || []).reduce((n, l) => n + readTime(l[1]), this.lead + (s.say ? 0.5 : 0)));
       (s.act || []).forEach((a) => { if (!this.actors[a.key]) this.spawn(a); else Object.assign(this.actors[a.key], { a }); });
       ui.root.dataset.look = s.look || ''; if (s.look === 'glitch') this.glitch = 0.5; if (s.music) music.play(s.music);
-      ui.sub.classList.remove('on'); ui.card.classList.toggle('on', !!s.card); ui.card.classList.toggle('credits', !!(s.card && s.card.credits)); ui.card.classList.toggle('mega', !!(s.card && s.card.mega));
+      ui.sub.classList.remove('on'); ui.card.classList.toggle('on', !!s.card); ui.card.classList.toggle('long', !!(s.card && s.card.title.length > 16)); ui.card.classList.toggle('credits', !!(s.card && s.card.credits)); ui.card.classList.toggle('mega', !!(s.card && s.card.mega));
       if (s.card) { ui.card.children[0].textContent = s.card.top || ''; ui.card.children[1].textContent = s.card.title || ''; ui.card.children[2]._n = -1; this.cardText = s.card.text || ''; }
       this.g.model.visible = !s.hideMe; this.pose(0);
     },
