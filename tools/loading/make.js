@@ -1,6 +1,7 @@
-// Takes the photographs of the loading screen (img/loading) in the game itself, and the side view of the F-16 that flies along the bottom.
+// Takes the side view of the F-16 that flies along the bottom of the loading screen, and pictures of other aircraft in the game itself.
+// The loading screen used those pictures until it got real photographs (see pack.py); they are still handy elsewhere.
 // Run it after changing how an aircraft or the land looks:
-//   node tools/loading/make.js http://localhost:8000/        (the game, served from the top folder; needs Playwright); add f14,jet to take only those
+//   node tools/loading/make.js http://localhost:8000/        (the game, served from the top folder; needs Playwright); add jet or f14,jet to take only those
 // It writes PNG files to the folder in OUT (default: the current one). Then: python3 tools/loading/pack.py <that folder>
 // pos: metres on the map; hour: time of day; cam: where the camera stands from the aircraft; frame: where the aircraft sits in the picture (-1 to 1)
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path'), OUT = process.env.OUT || '.';

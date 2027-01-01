@@ -1,19 +1,20 @@
-// The loading screen: photographs of the game's aircraft, and an F-16 that flies from 0 to 100 trailing smoke.
+// The loading screen: real photographs of the game's aircraft, and an F-16 that flies from 0 to 100 trailing smoke.
 // This file runs before all the others. While the world is being built the page itself cannot run anything for seconds at a time, so everything that
 // moves here is an animation of transform or opacity handed over in advance: the browser keeps those going by itself. How long the building takes is
 // remembered from the last start on this device, so the aircraft keeps an even pace.
-// The photographs are taken in the game: see tools/loading. Each start opens with the next one.
+// The photographs are public domain, listed in THIRD-PARTY.md and cut to size by tools/loading/pack.py. Each start opens with the next one.
 (function () {
   'use strict';
   const box = document.getElementById('loading'), KEY = 'airboomber.boot', calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   // id, name, the part to keep when the screen is narrow (percent from the left), and a tiny copy (24 x 14) that stands in until the picture arrives
   const SHOTS = [
-    ['f14', 'F-14 Tomcat', 66, 'UklGRnIAAABXRUJQVlA4IGYAAAAQBACdASoYAA4APu1iqU2ppaOiMAgBMB2JQBWABDujGxepUqyXI8ZcAAD+6tX1h65N+C87X4Poo6sIsefuiOHCmZGmMHKWMMY5jqRXgq0b/on7GaXRBZhrJ6fGjIdTy8nKs6VEYAA='],
-    ['sr71', 'SR-71 Blackbird', 40, 'UklGRoAAAABXRUJQVlA4IHQAAACwAwCdASoYAA4APu1iqk4ppaQiMAgBMB2JYwAAW8+EVCOZLNykAAD+8Af1wMyz9IF5BmcdL/77XjVklfMRFzIFsuJJlCm1dHbhiL3a68RZirCrVjtgQYj/EYM/watLJFlrDNXpJU2iOgrNWoEfEoILhvwAAA=='],
-    ['concorde', 'Concorde', 66, 'UklGRmQAAABXRUJQVlA4IFgAAACwAwCdASoYAA4APu1kq04ppaQiMAgBMB2JYgCdACHWsRk6Eoz2YgD8faWF/aSHJ0yVwUro63wz7o1uHuGslkffVEhuB3khzK6+v1AZ5US1bvY8V0/5cAAA'],
-    ['f16jo', 'F-16 Royal Jordanian Air Force', 58, 'UklGRnoAAABXRUJQVlA4IG4AAAAwBACdASoYAA4APu1iqU2ppaQiMAgBMB2JQBOmUDX/wGz3gF4QO3V0oAAA/pG3EWLMkHIiqBZYHd8JZqzTA4Jhh71oT5RZvL8JF29g2s1otG9LedfsWJVmFaHaBnYz06/TGmJEBHG2maBqMScEAA=='],
-    ['a380', 'Airbus A380', 60, 'UklGRnwAAABXRUJQVlA4IHAAAAAQBACdASoYAA4APu1mqk4ppaOiMAgBMB2JYgCdEf/gPKAI1wgM+IJubAD91e+QpZ7qydalagkfeZC4dLGwzx1ZgrQQhGcW+hGUvihkWBoDKOuL7YpxcFTmiLL5bk7rW8BoDyEXn6jTcE7wj/fwAAAA'],
-    ['f22', 'F-22 Raptor', 66, 'UklGRpAAAABXRUJQVlA4IIQAAADwAwCdASoYAA4APu1iqU2ppaOiMAgBMB2JYgCdAB7GREc9HLIXxdGQAP7XPbTpo2WXuoj59kEenWZTtOlPvVRIYN+uAG8IHhvjTnaidu47V6pS7NEmbzl4dPkni2tabxT029qUo7tvCqpa4ty9H9vG+V8LJ+sAW5DotFYY0UOi7AtcGAA=']
+    ['f16jo', 'F-16 Royal Jordanian Air Force', 90, 'UklGRnYAAABXRUJQVlA4IGoAAADQAwCdASoYAA4APt1cpkyopSOiMAgBEBuJZgCdMoADTmDZu3P7x4AA/uLoY/nbYZNmcTsRuQk1G7QxXyNVoO1VelKwNvjjWWHU7rolYKLRfF/Nrf5P9ZyBTuD7b+rcjKq5G3WZB/6qAAAA'],
+    ['sr71', 'SR-71 Blackbird', 30, 'UklGRrIAAABXRUJQVlA4IKYAAABwBACdASoYAA4APt1apkyopSOiMAgBEBuJZQDE3rALP6XPxSG3OQPTiQJ9lADb+AA2pGKF7dM/+nt05uv6ckh2H5nJB5D8f9p/6DY1T197d5E834suzYoCFdB7FAQglVdYeIzF03VTO1dcmskOBjZ3Cweu77xZe70KOIILck8qHyYtUSCSAD6We4lewcFNIYFX0k9XH1msUjvU1j/b2yIfDTqkAAAA'],
+    ['f22', 'F-22 Raptor', 36, 'UklGRmQAAABXRUJQVlA4IFgAAACwAwCdASoYAA4APt1cpkyopSOiMAgBEBuJQBOmUABQkK3FwxUAAADHi2HADY5Ow6Q9QkECWSNHyCIluw21+5dTXEk4VX1Jc6A8U66JYY579UkYKYJmSAAA'],
+    ['a380', 'Airbus A380', 20, 'UklGRngAAABXRUJQVlA4IGwAAADwAwCdASoYAA4APt1apkyopSOiMAgBEBuJQBOmUABp1mkKVXWOWPEgAP7De51r1zoQ6dNUZUklsb4kzdZ5lGLS2UX91J252QZT63OTRwQNi/1sCv3K5Z9hc/6Os2SoMnAI1pOSUcNfE+4AAAA='],
+    ['f35', 'F-35 Lightning II', 50, 'UklGRoYAAABXRUJQVlA4IHoAAABQBACdASoYAA4APt1cpkyopSOiMAgBEBuJQBWHKBsgAplnTAyENsxo1sHwAP3Mf8bGbZjG5btygUblHAKbaH6Oanir05JkKH9DsMnONPSDPQf4uomsXOFKx9lk9RW/Rpm4hd8HxVeIypDGRKe/Cf+tNEbpRxOPViGAAA=='],
+    ['a10', 'A-10 Thunderbolt II', 24, 'UklGRrwAAABXRUJQVlA4ILAAAABwBACdASoYAA4APt1apkyopSOiMAgBEBuJQBadO4FwEs6AadaBW+BpL4YaQAD+ol9af/6Ny9bXmKhZ5ldsuxjBugJqAVXxR+CLVmLNpAnleaBLyO7DjQ9nFOVYnd9gFENUZ5P1CQLx7+Jf2H4KSb78IJyQ+SYONrjcgRqhtWLp3WGbPgfoePWBz992RXEx0xddklOx/Gr0E/Mabjk0aybCezmrtEu0KEPmyn/nmSAAAA=='],
+    ['b2', 'B-2 Spirit', 88, 'UklGRpIAAABXRUJQVlA4IIYAAAAQBACdASoYAA4APt1apkyopSOiMAgBEBuJZwAAQhN/O8qwfjyPFD9c0AD+1gfCA9YZIUyGFAT86LIlrV/aVyWOFMlXMU6Cl+53Teoo0I352qBdN1mfH4xdrdbO+mPVFDLrkrU9Wfbw3v+WbS8H8s3H/uscCqUUdn00H+0naPG32dhDfPSIAA==']
   ];
   // the two stages, with a first guess of their milliseconds: 'files' is the download, measured by what has arrived; 'build' is everything after it.
   // Building is one single movement on purpose: pausing the game's start to redraw the screen in between cost seconds
@@ -41,7 +42,7 @@
   fly(0, 1, OUT); const sized = () => { measure(); fly(to, Math.max(1, t1 + span - performance.now()), EVEN); }; addEventListener('resize', sized);
 
   // ---------- the photographs. The next one is asked for only when it is nearly its turn, and after the game's own files in the queue
-  const shots = box.querySelector('.shots'), small = Math.min(innerWidth, innerHeight * 16 / 9) * Math.min(devicePixelRatio || 1, 2) <= 1400 && innerHeight * 16 / 9 * Math.min(devicePixelRatio || 1, 2) <= 1700, HOLD = 5500;
+  const shots = box.querySelector('.shots'), small = innerWidth < innerHeight || Math.max(innerWidth, innerHeight * 16 / 9) * Math.min(devicePixelRatio || 1, 2) <= 2150, HOLD = 5500;
   let cur = 0, idx = ((mem.shot | 0) % SHOTS.length + SHOTS.length) % SHOTS.length, over = false, timer = 0, shownAt = 0; const first = idx;
   function show(first) {
     const s = SHOTS[idx], d = document.createElement('div'), im = new Image(); d.className = 'shot'; d.innerHTML = `<span>${s[1]}</span>`; idx = (idx + 1) % SHOTS.length;
@@ -50,10 +51,10 @@
     im.onload = () => (im.decode ? im.decode().catch(() => 0) : Promise.resolve()).then(() => {
       if (over) return; const t = performance.now(), wait = first ? 0 : Math.max(0, shownAt + HOLD - t); shownAt = t + wait; d.prepend(im); shots.appendChild(d);
       d.animate([{ opacity: 0 }, { opacity: 1 }], { duration: first ? 500 : 1400, delay: wait, fill: 'both', easing: 'ease-in-out' });
-      if (!calm) im.animate([{ transform: 'scale(1.09) translate3d(1.2%, 0, 0)' }, { transform: 'scale(1.02) translate3d(-0.6%, 0, 0)' }], { duration: 16000, delay: wait, fill: 'both', easing: 'ease-out' });
+      if (!calm) im.animate([{ transform: 'scale(1.05) translate3d(0.8%, 0, 0)' }, { transform: 'scale(1) translate3d(0, 0, 0)' }], { duration: 16000, delay: wait, fill: 'both', easing: 'ease-out' });
       if (!cur) timer = setTimeout(() => show(), wait + HOLD - 2500);
     });
-    im.src = 'img/loading/' + s[0] + (small ? '-s' : '') + '.webp?v=1';
+    im.src = 'img/loading/' + s[0] + (small ? '-s' : '') + '.webp?v=2';
   }
   show(true);
 

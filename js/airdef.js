@@ -312,7 +312,7 @@
       const fx = G.fx, its = b.own.its, r = Math.random; let big = b.name === 'Missile launcher' || b.name === 'Missile store';
       its.forEach((q) => { q.burn = 1; q.tip = (r() - 0.5) * 0.24; q.lean = (r() - 0.5) * 0.12; q.y -= q.kind === 'gun' || q.kind === 'barrel' ? 0.1 : 0.32;
         if (q.kind === 'tubes') q.fall = (r() < 0.5 ? -1 : 1) * (1.0 + r() * 0.35); else if (q.kind === 'head' || q.kind === 'ant') { q.up *= 0.72; q.tip = (r() < 0.5 ? -1 : 1) * (0.35 + r() * 0.3); q.lean = 0.25; } else if (q.kind === 'mast') { q.tip = (r() < 0.5 ? -1 : 1) * 1.5; q.y += 1; } else if (q.kind === 'dish' || q.kind === 'net' || q.kind === 'tent') q.gone = true; });
-      const f = its[0]; if (fx) { const p = new V3(f.x, f.y + 2, f.z); if (big) { fx.explosion(p, 26, G.game.camera.position, {}); if (G.audio) G.audio.explosion(G.game.camera.position.distanceTo(p), 0.7); } fx.debris(f.x, f.y + 2, f.z, 5, 12, 1); fx.addEmitter({ x: f.x, y: f.y + 1.5, z: f.z, size: big ? 6 : 5, life: 80 + r() * 60, fire: 45 }); }
+      const f = its[0]; if (fx) { const p = new V3(f.x, f.y + 2, f.z); if (big) { fx.explosion(p, 26, G.game.camera.position, { hull: true }); if (G.audio) G.audio.explosion(G.game.camera.position.distanceTo(p), 0.7); } fx.debris(f.x, f.y + 2, f.z, 5, 12, 1); fx.addEmitter({ x: f.x, y: f.y + 1.5, z: f.z, size: big ? 6 : 5, life: 80 + r() * 60, fire: 45 }); }
       this.key = ''; this.w.farDirty = true;
     }
     // where the next missile leaves from: a standing launcher, one tube after the other

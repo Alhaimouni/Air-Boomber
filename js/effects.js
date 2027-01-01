@@ -3,41 +3,46 @@
   'use strict';
   const T = THREE, clamp = G.clamp;
 
-  // Four smoke puffs in one texture: red = density, green/blue = the slope of its surface (for sunlight), alpha = a finer
+  // Four smoke puffs, and below them four jets (water or earth thrown up, tip at the top), in one texture: red = density, green/blue = the slope of its surface (for sunlight), alpha = a finer
   // turbulence that decides which parts of a fireball are still burning and how the puff frays apart as it ages.
   function puffAtlas() {
-    const S = 128, W = S * 2, d = new Uint8Array(W * W * 4), H = new Float32Array(S * S);
-    for (let q = 0; q < 4; q++) {
-      const ox = (q % 2) * S, oy = (q >> 1) * S, sd = q * 37.7 + 11;
+    const S = 128, W = S * 4, d = new Uint8Array(W * S * 2 * 4), H = new Float32Array(S * S);
+    for (let q = 0; q < 8; q++) {
+      const ox = (q % 4) * S, oy = (q >> 2) * S, sd = q * 37.7 + 11;
       for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-        const u = (x + 0.5) / S * 2 - 1, v = (y + 0.5) / S * 2 - 1, w = (G.fbm(u * 1.6 + sd, v * 1.6 + 5, 3) - 0.5) * 0.7, r = Math.hypot(u + w * 0.5, v - w * 0.5);
+        const u = (x + 0.5) / S * 2 - 1, v = (y + 0.5) / S * 2 - 1; if (q > 3) { // strands side by side that end at different heights, torn finer towards the tip
+          const bend = u + (G.fbm(v * 1.3 + sd, 3.1, 2) - 0.5) * 0.35, wd = 0.72 - 0.16 * v, tip = 1.05 - 1.1 * Math.pow(Math.abs(bend), 2.2) - (1 - G.fbm(bend * 8 + sd, 7.7, 4) * 1.2) * 1.5, n = G.fbm(bend * 7 + sd, v * 1.7 - sd, 4), f = G.fbm(bend * 15 + sd, v * 5 + sd, 3);
+          const h = clamp((1 - Math.abs(bend) / wd) * 1.5, 0, 1) * clamp((tip - v) * 1.15, 0, 1) * clamp((v + 1) * 2.2, 0, 1) * clamp((1 - Math.abs(u)) * 6, 0, 1) * clamp(0.62 + (n - 0.5) * 1.7 + (f - 0.5) * 0.9, 0, 1), k = ((oy + y) * W + ox + x) * 4; H[y * S + x] = h; d[k] = h * 255; d[k + 3] = clamp((f - 0.5) * 2 + (n - 0.5) + 0.5, 0, 1) * 255; continue; }
+        const w = (G.fbm(u * 1.6 + sd, v * 1.6 + 5, 3) - 0.5) * 0.7, r = Math.hypot(u + w * 0.5, v - w * 0.5);
         const n = G.fbm(u * 2.6 + sd + w, v * 2.6 + sd - w, 5), b = 1 - Math.abs(G.fbm(u * 3.4 + sd, v * 3.4 - sd, 4) * 2 - 1), e = clamp((1 - Math.hypot(u, v)) * 5, 0, 1);
         const h = clamp((1.02 - r) * 1.15 + (n - 0.5) * 1.1 + (b - 0.6) * 0.35, 0, 1) * e; H[y * S + x] = h;
         const k = ((oy + y) * W + ox + x) * 4; d[k] = h * 255; d[k + 3] = clamp((n - 0.5) * 2.1 + 0.5 + (b - 0.7) * 0.4, 0, 1) * 255;
       }
       for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-        const at = (i, j) => H[clamp(j, 0, S - 1) * S + clamp(i, 0, S - 1)], k = ((oy + y) * W + ox + x) * 4;
-        d[k + 1] = clamp(127 + (at(x - 2, y) - at(x + 2, y)) * 420, 0, 255); d[k + 2] = clamp(127 + (at(x, y - 2) - at(x, y + 2)) * 420, 0, 255);
+        const at = (i, j) => H[clamp(j, 0, S - 1) * S + clamp(i, 0, S - 1)], k = ((oy + y) * W + ox + x) * 4, e = q > 3 ? 130 : 420;
+        d[k + 1] = clamp(127 + (at(x - 2, y) - at(x + 2, y)) * e, 0, 255); d[k + 2] = clamp(127 + (at(x, y - 2) - at(x, y + 2)) * e, 0, 255);
       }
     }
-    const t = new T.DataTexture(d, W, W, T.RGBAFormat); t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
+    const t = new T.DataTexture(d, W, S * 2, T.RGBAFormat); t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
   }
 
   const _tv = new T.Vector3(); let FLOOR = 0; // surface level under the action: 0 on land, lower over the sea
   const VS = `#include <common>
     #include <logdepthbuf_pars_vertex>
-    attribute vec4 iP; attribute vec4 iC; attribute vec4 iM; attribute vec4 iR; uniform float ground; uniform vec3 sunW; uniform vec3 drift; uniform vec2 cut; varying vec3 vSun; varying vec3 vUp;
+    attribute vec4 iP; attribute vec4 iC; attribute vec4 iM; attribute vec4 iR; attribute vec4 iG; uniform float ground; uniform vec3 sunW; uniform vec3 drift; uniform vec2 cut; varying vec3 vSun; varying vec3 vUp;
     varying vec2 vQ; varying vec2 vT; varying vec4 vC; varying vec3 vM; varying vec2 vRot; varying float vY; varying float vD; varying vec3 vWx; varying float vSh; varying vec3 vFc; varying float vTh; uniform float cloud; uniform vec3 fogC; uniform float fogD;
     ${G.thinHaze}
     void main(){ // iM: spin, seed, heat, wear
       float a = iM.x, ca = cos(a), sa = sin(a); vQ = position.xy; vRot = vec2(ca, sa); float c = floor(iM.y * 4.0);
-      vT = vec2(position.x * 0.48 + 0.5 + mod(c, 2.0), position.y * 0.48 + 0.5 + floor(c * 0.5)) * 0.5;
-      vC = iC; vM = vec3(iM.z, iM.w, iP.w); vec2 o = vec2(position.x * ca - position.y * sa, position.x * sa + position.y * ca) * iP.w * 0.5;
+      vT = vec2(position.x * 0.48 + 0.5 + mod(c, 4.0), position.y * 0.48 + 0.5 + floor(c * 0.25)) * vec2(0.25, 0.5);
+      vC = iC; vM = vec3(iM.z, iM.w, iP.w);
       // iR.w: 1 for the puffs of a storm, which ride with the wind between two sorts; 0 for the rest. Every mesh with this shader needs iR: a missing attribute reads as (0, 0, 0, 1), which made smoke slide downwind and jump back.
       // A puff faces the eye, and which way up it is comes from the world (iR), never from the camera: when the aircraft banks or turns, the clouds stay put
       vec3 P = iP.xyz + drift * iR.w, eye = P - cameraPosition; vD = max(length(eye), 0.01); vec3 F = eye / vD, U = iR.xyz; U -= F * dot(U, F); float ul = length(U); U = ul > 0.02 ? U / ul : normalize(vec3(1.0, 0.0, 0.0) - F * F.x); vec3 Rt = cross(F, U);
+      // iG: the ground below (height = x * iG.x + z * iG.y + iG.z), and how far the puff is drawn out along its up; seen from the end it is as round as any other
+      float py = position.y * (1.0 + (iG.w - 1.0) * min(ul, 1.0)); vec2 o = vec2(position.x * ca - py * sa, position.x * sa + py * ca) * iP.w * 0.5;
       vSun = vec3(dot(sunW, Rt), dot(sunW, U), -dot(sunW, F)); vUp = vec3(Rt.y, U.y, -F.y);
-      vec3 q3 = Rt * o.x + U * o.y; vec4 mv = viewMatrix * vec4(P + q3, 1.0); vY = P.y + q3.y - ground; gl_Position = projectionMatrix * mv;
+      vec3 q3 = Rt * o.x + U * o.y; vec4 mv = viewMatrix * vec4(P + q3, 1.0); vY = P.y + q3.y - ground - dot(P.xz + q3.xz, iG.xy) - iG.z; gl_Position = projectionMatrix * mv;
       vFc = hazeAt(fogC, eye); vTh = cloud > 0.5 ? 1.0 : thin(eye, fogD); vWx = vec3(0.0); vSh = 1.0; if (uWx[0].x > 0.5) { if (cloud < 0.5) vSh = 0.15 + 0.85 * wxShade(P); /* smoke under a storm cloud is out of the sun */ vec3 wd = eye; vWx = wxPath(cameraPosition, wd, cloud > 0.5 ? uWx[0].y : 1.0); }
       if (cloud > 0.5) vC.a *= 1.0 - uWx[0].y * smoothstep(0.9, 0.985, vWx.y); // from inside thick weather a cloud beyond it is gone, not a pale outline
       if (cloud > 0.5) { float q = length(eye) * uWx[${G.WX.S0 + 3}].w; vC.a *= exp(-min(q * q, 30.0)); if (vC.a < 0.004) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); } // from within a cloud the others are out of sight
@@ -63,7 +68,8 @@
       vec3 sl = uWx[${G.WX.S0 + 4}].rgb, lit = sl * vec3(1.25, 1.14, 0.98) * w * w * 1.15 + uWx[${G.WX.S0 + 3}].rgb * mix(vec3(0.17, 0.17, 0.18), vec3(0.34, 0.42, 0.55), sky) * mix(1.0, 1.25, cloud);
       lit += sl * vec3(1.0, 0.9, 0.7) * pow(max(-vSun.z, 0.0), 3.0) * (1.0 - dens) * 0.6;   // thin edges light up against the sun
       lit *= vSh;
-      if (heat < -0.1 && heat > -0.5) lit = max(lit, vFc * vSh); // vapour scatters the light around it, so it is never darker than the haze
+      if (heat < -0.4 && heat > -0.5) lit = mix(lit, sl * vec3(1.02, 0.99, 0.94) + uWx[${G.WX.S0 + 3}].rgb * vec3(0.24, 0.28, 0.34), 0.62) * vSh; // spray passes light from drop to drop, so it stays white on the side away from the sun too
+      else if (heat < -0.1 && heat > -0.5) lit = max(lit, vFc * vSh); // vapour scatters the light around it, so it is never darker than the haze
       vec3 c = vC.rgb * lit * mix(1.0, 0.72 + 0.4 * t.a, 1.0 - cloud); float ff = 1.0 - exp(-vD * vD * fogD * fogD * vTh * vTh); c = mix(c, vFc, ff); if (vWx.y > 0.0) c = wxMix(c, vFc, vWx, 1.0); c *= a;
       if (heat > 0.02) { float q = heat * (0.3 + 1.05 * t.a) * (0.55 + 0.6 * t.r); c = c * (1.0 - smoothstep(0.1, 0.6, q) * 0.8) + ramp(q) * a * (1.0 - vWx.y); }
       else if (heat < -0.5) { float core = max(0.0, 1.0 - length(vQ)); c = vC.rgb * vC.a * (1.0 - vWx.y) * (core * core * 9.0 + core * 0.5); a = 0.0; }
@@ -80,6 +86,7 @@
       this.n = n; this.next = 0; this.kind = kind; this.alive = 0; const F = (k) => new Float32Array(n * k);
       this.pos = F(3); this.vel = F(3); this.size = F(1); this.life = F(1); this.max = F(1); this.s0 = F(1); this.s1 = F(1); this.base = F(4); this.drag = F(1); this.grav = F(1);
       this.al = F(1); this.ht = F(1); this.h0 = F(1); this.cool = F(1); this.rot = F(1); this.spin = F(1); this.sd = F(1); this.wr = F(1); this.up = F(3);
+      if (kind === 3) { this.pl = F(3); this.st = F(1); this.hug = F(1); this.roll = F(1); this.fin = F(1); this.w0 = F(1); this.turn = 0; } // what strikes the ground throws up (js/impact.js)
     }
     spawn(x, y, z, vx, vy, vz, life, s0, s1, r, g, b, a, drag, grav, heat, cool) {
       const i = this.next, j = i * 3, q = i * 4; this.next = (i + 1) % this.n; this.live = true; this.up[j] = this.up[j + 2] = 0; this.up[j + 1] = 1;
@@ -89,19 +96,25 @@
       this.drag[i] = drag || 0; this.grav[i] = grav || 0; this.h0[i] = heat || 0; this.cool[i] = cool || 0; this.rot[i] = Math.random() * 6.283; this.spin[i] = (Math.random() - 0.5) * 0.7; this.sd[i] = Math.random() * 0.999;
       if (this.kind === 1 && !heat) { if (s0 < 3 && s1 < 3) this.h0[i] = -1; else { this.h0[i] = 0.7 + 0.6 * b; this.cool[i] = 1.6 / Math.max(0.3, life); } } // small = spark, large = flame
       // a puff is often drawn before its first update: without these it would show for one frame at the size and strength of whatever used the slot before
-      const h = this.h0[i]; this.size[i] = s0; this.ht[i] = h; this.wr[i] = 0; this.al[i] = this.kind === 2 ? 0 : this.kind === 1 || h > 0 ? a : a * 0.25;
+      const h = this.h0[i]; this.size[i] = s0; this.ht[i] = h; this.wr[i] = 0; this.al[i] = this.kind === 2 ? 0 : this.kind === 1 || h > 0 ? a : a * 0.25; return i;
     }
     update(dt) {
-      if (!this.live) return; const p = this.pos, v = this.vel, kd = this.kind; let alive = 0;
+      if (!this.live) return; const p = this.pos, v = this.vel, kd = this.kind, pl = this.pl, wd = G.fx.wind, W = G.game.world; let alive = 0; if (pl) this.turn = (this.turn + 1) % 8;
       for (let i = 0; i < this.n; i++) {
         if (this.life[i] <= 0) continue; this.life[i] -= dt; if (this.life[i] <= 0) continue; alive++;
         const age = this.max[i] - this.life[i], k = age / this.max[i], d = Math.exp(-this.drag[i] * dt), j = i * 3, A = this.base[i * 4 + 3];
-        v[j] *= d; v[j + 1] = v[j + 1] * d - this.grav[i] * dt; v[j + 2] *= d; p[j] += v[j] * dt; p[j + 1] += v[j + 1] * dt; p[j + 2] += v[j + 2] * dt;
-        if (p[j + 1] < FLOOR + 0.3 && this.grav[i] > 0) { p[j + 1] = FLOOR + 0.3; v[j + 1] = 0; v[j] *= 0.5; v[j + 2] *= 0.5; }
+        if (pl) { v[j] = wd.x + (v[j] - wd.x) * d; v[j + 1] = v[j + 1] * d - this.grav[i] * dt; v[j + 2] = wd.z + (v[j + 2] - wd.z) * d; } else { v[j] *= d; v[j + 1] = v[j + 1] * d - this.grav[i] * dt; v[j + 2] *= d; } p[j] += v[j] * dt; p[j + 1] += v[j + 1] * dt; p[j + 2] += v[j + 2] * dt;
+        if (pl) {
+          if (this.hug[i] && i % 8 === this.turn) pl[j + 2] = W.groundHeight(p[j], p[j + 2]) - pl[j] * p[j] - pl[j + 1] * p[j + 2]; if (this.roll[i]) { const f = this.roll[i] * 9.8 * dt * (1 - k); v[j] -= pl[j] * f; v[j + 2] -= pl[j + 1] * f; }
+          const y = pl[j] * p[j] + pl[j + 1] * p[j + 2] + pl[j + 2], lo = y + (this.hug[i] ? this.size[i] * 0.16 : 0.2);
+          if (p[j + 1] < lo) { if (this.hug[i]) { p[j + 1] += (lo - p[j + 1]) * Math.min(1, dt * 6); v[j + 1] = Math.max(v[j + 1], 0); } else { p[j + 1] = lo; v[j + 1] = 0; const e = Math.exp(-5 * dt); v[j] *= e; v[j + 2] *= e; if (age > 0.3) this.base[i * 4 + 3] *= Math.exp(-3.5 * dt); } } // what falls back is gone
+          if (this.st[i] > 1) { const l = Math.hypot(v[j], v[j + 1], v[j + 2]), e = Math.min(1, dt * 5); if (l > 4) { let a = this.up[j] + (v[j] / l - this.up[j]) * e, b = this.up[j + 1] + (v[j + 1] / l - this.up[j + 1]) * e, c = this.up[j + 2] + (v[j + 2] / l - this.up[j + 2]) * e; if (v[j + 1] < 0) { a = -v[j] / l; b = -v[j + 1] / l; c = -v[j + 2] / l; a = this.up[j] + (a - this.up[j]) * e; b = this.up[j + 1] + (b - this.up[j + 1]) * e; c = this.up[j + 2] + (c - this.up[j + 2]) * e; } const n = Math.hypot(a, b, c) || 1; this.up[j] = a / n; this.up[j + 1] = b / n; this.up[j + 2] = c / n; } } // falling, the strands trail above
+        } else if (p[j + 1] < FLOOR + 0.3 && this.grav[i] > 0) { p[j + 1] = FLOOR + 0.3; v[j + 1] = 0; v[j] *= 0.5; v[j + 2] *= 0.5; }
         this.size[i] = this.s0[i] + (this.s1[i] - this.s0[i]) * Math.sqrt(k); this.rot[i] += this.spin[i] * dt * (1 - k);
         const h = this.h0[i]; this.ht[i] = h > 0 ? h * Math.exp(-this.cool[i] * age) : h;
         if (h === -1) { this.al[i] = A * (1 - k * k); this.wr[i] = 0; } else if (kd === 1) { this.al[i] = A * Math.min(1, (1 - k) * 2.5); this.wr[i] = k; }
         else if (kd === 2) { this.al[i] = A * Math.min(1, k * 12) * Math.min(1, (1 - k) * 3.5); this.wr[i] = Math.max(0, k - 0.6); }
+        else if (pl) { this.al[i] = A * Math.min(1, h > 0 ? 1 : age * this.fin[i] + 0.06) * Math.min(1, (1 - k) * 1.5); this.wr[i] = this.w0[i] + (1 - this.w0[i]) * k; }
         else { this.al[i] = A * Math.min(1, h > 0 ? 1 : age * 9 + 0.25) * Math.min(1, (1 - k) * 1.7); this.wr[i] = k * 0.95; }
       }
       this.alive = alive; if (!alive) this.live = false;
@@ -110,7 +123,7 @@
 
   const quadGeo = (n) => {
     const g = new T.InstancedBufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
-    ['iP', 'iC', 'iM', 'iR'].forEach((k) => g.setAttribute(k, new T.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(T.DynamicDrawUsage))); g.instanceCount = 0; return g;
+    ['iP', 'iC', 'iM', 'iR', 'iG'].forEach((k) => g.setAttribute(k, new T.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(T.DynamicDrawUsage))); for (let i = 3, a = g.attributes.iG.array; i < a.length; i += 4) a[i] = 1; g.instanceCount = 0; return g;
   };
   const BK = 2048, cnt = new Uint32Array(BK + 1);
   const bucket = (d2) => { const b = BK - 1 - Math.floor(Math.log2(d2 + 1) * 58); return b < 0 ? 0 : b >= BK ? BK - 1 : b; }; // far first
@@ -120,18 +133,19 @@
       this.mat = G.spriteMat(tex, 0); this.mesh = new T.Mesh(this.geo, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = order; this.mesh.visible = false; scene.add(this.mesh); this.far = behind(this.mesh, tex, 0, 4.2); this.mid = behind(this.mesh, tex, 0, 4.7);
     }
     draw(cam) {
-      let m = 0; cnt.fill(0); const K = this.key, Rf = this.ref, A = this.geo.attributes, P = A.iP.array, C = A.iC.array, M = A.iM.array, R = A.iR.array;
-      this.pools.forEach((o, oi) => { if (!o.alive) return; const p = o.pos; for (let i = 0; i < o.n; i++) if (o.life[i] > 0) { const dx = p[i * 3] - cam.x, dy = p[i * 3 + 1] - cam.y, dz = p[i * 3 + 2] - cam.z, b = bucket(dx * dx + dy * dy + dz * dz); K[m] = b; Rf[m++] = i * 4 + oi; cnt[b + 1]++; } });
+      let m = 0; cnt.fill(0); const K = this.key, Rf = this.ref, A = this.geo.attributes, P = A.iP.array, C = A.iC.array, M = A.iM.array, R = A.iR.array, E = A.iG.array;
+      this.pools.forEach((o, oi) => { if (!o.alive) return; const p = o.pos; for (let i = 0; i < o.n; i++) if (o.life[i] > 0) { const dx = p[i * 3] - cam.x, dy = p[i * 3 + 1] - cam.y, dz = p[i * 3 + 2] - cam.z, b = bucket(dx * dx + dy * dy + dz * dz); K[m] = b; Rf[m++] = i * 8 + oi; cnt[b + 1]++; } });
       this.mesh.visible = m > 0; this.geo.instanceCount = m; if (!m) return; for (let b = 0; b < BK; b++) cnt[b + 1] += cnt[b];
       for (let j = 0; j < m; j++) {
-        const o = this.pools[Rf[j] & 3], i = Rf[j] >> 2, q = cnt[K[j]]++ * 4; P[q] = o.pos[i * 3]; P[q + 1] = o.pos[i * 3 + 1]; P[q + 2] = o.pos[i * 3 + 2]; P[q + 3] = o.size[i];
+        const o = this.pools[Rf[j] & 7], i = Rf[j] >> 3, q = cnt[K[j]]++ * 4; P[q] = o.pos[i * 3]; P[q + 1] = o.pos[i * 3 + 1]; P[q + 2] = o.pos[i * 3 + 2]; P[q + 3] = o.size[i];
         C[q] = o.base[i * 4]; C[q + 1] = o.base[i * 4 + 1]; C[q + 2] = o.base[i * 4 + 2]; C[q + 3] = o.al[i]; M[q] = o.rot[i]; M[q + 1] = o.sd[i]; M[q + 2] = o.ht[i]; M[q + 3] = o.wr[i];
         // its own "up", kept square to the line of sight as for the clouds below: flying over smoke never spins it round
-        const u = o.up, h = i * 3; let x = P[q] - cam.x, y = P[q + 1] - cam.y, z = P[q + 2] - cam.z; const l = 1 / (Math.sqrt(x * x + y * y + z * z) || 1); x *= l; y *= l; z *= l;
+        const u = o.up, h = i * 3; if (o.pl) { E[q] = o.pl[h]; E[q + 1] = o.pl[h + 1]; E[q + 2] = o.pl[h + 2] - FLOOR; E[q + 3] = o.st[i]; if (o.st[i] > 1) { R[q] = u[h]; R[q + 1] = u[h + 1]; R[q + 2] = u[h + 2]; R[q + 3] = 0; continue; } } else { E[q] = E[q + 1] = E[q + 2] = 0; E[q + 3] = 1; }
+        let x = P[q] - cam.x, y = P[q + 1] - cam.y, z = P[q + 2] - cam.z; const l = 1 / (Math.sqrt(x * x + y * y + z * z) || 1); x *= l; y *= l; z *= l;
         let d = u[h] * x + u[h + 1] * y + u[h + 2] * z, a = u[h] - x * d, b = u[h + 1] - y * d, e = u[h + 2] - z * d, n = Math.sqrt(a * a + b * b + e * e); if (n < 0.05) { a = 1 - x * x; b = -y * x; e = -z * x; n = Math.sqrt(a * a + b * b + e * e) || 1; }
         R[q] = u[h] = a / n; R[q + 1] = u[h + 1] = b / n; R[q + 2] = u[h + 2] = e / n; R[q + 3] = 0;
       }
-      [A.iP, A.iC, A.iM, A.iR].forEach((a) => { a.clearUpdateRanges(); a.addUpdateRange(0, m * 4); a.needsUpdate = true; });
+      [A.iP, A.iC, A.iM, A.iR, A.iG].forEach((a) => { a.clearUpdateRanges(); a.addUpdateRange(0, m * 4); a.needsUpdate = true; });
     }
   }
   const SG = { value: 0 }, SU = { sunW: { value: new T.Vector3(0, 1, 0) }, drift: { value: new T.Vector3() }, fogC: { value: new T.Color(0xa9c3dc) }, fogD: { value: 0 }, uWx: G.WX.u };
@@ -152,7 +166,7 @@
     constructor(scene, n) {
       this.n = n; this.next = 0; this.alive = 0;
       this.p = new Float32Array(n * 3); this.v = new Float32Array(n * 3); this.r = new Float32Array(n * 3); this.w = new Float32Array(n * 3);
-      this.s = new Float32Array(n * 3); this.life = new Float32Array(n);
+      this.s = new Float32Array(n * 3); this.life = new Float32Array(n); this.own = new Uint8Array(n); this.stone = new Uint8Array(n); this.gy = new Float32Array(n); this.c = new T.Color();
       const mat = new T.MeshStandardMaterial({ roughness: 0.95, metalness: 0.05 });
       this.mesh = new T.InstancedMesh(chunkGeo(), mat, n);
       this.mesh.instanceMatrix.setUsage(T.DynamicDrawUsage); this.mesh.frustumCulled = false; this.mesh.castShadow = false;
@@ -160,8 +174,9 @@
       for (let i = 0; i < n; i++) { const g = 0.25 + Math.random() * 0.3; this.mesh.setColorAt(i, c.setRGB(g, g * 0.97, g * 0.92)); this.mesh.setMatrixAt(i, d.matrix); }
       this.d = d; this.mesh.visible = false; scene.add(this.mesh);
     }
-    spawn(x, y, z, vx, vy, vz, size) {
-      const i = this.next, j = i * 3; this.next = (i + 1) % this.n;
+    // c: its colour (otherwise concrete), stone: it smokes where it strikes the ground
+    spawn(x, y, z, vx, vy, vz, size, c, stone) {
+      const i = this.next, j = i * 3; if (c || this.own[i]) { const g = 0.25 + Math.random() * 0.3; this.mesh.setColorAt(i, this.c.setRGB(c ? c[0] : g, c ? c[1] : g * 0.97, c ? c[2] : g * 0.92)); this.mesh.instanceColor.needsUpdate = true; } this.own[i] = c ? 1 : 0; this.stone[i] = stone ? 1 : 0; this.next = (i + 1) % this.n;
       this.p[j] = x; this.p[j + 1] = y; this.p[j + 2] = z; this.v[j] = vx; this.v[j + 1] = vy; this.v[j + 2] = vz;
       this.r[j] = Math.random() * 6; this.r[j + 1] = Math.random() * 6; this.r[j + 2] = Math.random() * 6;
       this.w[j] = (Math.random() - 0.5) * 9; this.w[j + 1] = (Math.random() - 0.5) * 9; this.w[j + 2] = (Math.random() - 0.5) * 9;
@@ -170,19 +185,22 @@
     }
     update(dt) {
       if (!this.alive && !this._dirty) { let any = false; for (let i = 0; i < this.n; i++) if (this.life[i] > 0) { any = true; break; } if (!any) { this.mesh.visible = false; return; } }
-      const p = this.p, v = this.v, r = this.r, w = this.w, s = this.s, d = this.d; let alive = 0;
+      const p = this.p, v = this.v, r = this.r, w = this.w, s = this.s, d = this.d, W = G.game.world; let alive = 0;
       for (let i = 0; i < this.n; i++) {
         if (this.life[i] <= 0) continue;
         const j = i * 3; this.life[i] -= dt;
         if (this.life[i] <= 0) { d.scale.set(0, 0, 0); d.updateMatrix(); this.mesh.setMatrixAt(i, d.matrix); continue; }
         alive++;
-        const rest = s[j + 1] * 0.5 + 0.3, moving = Math.abs(v[j]) + Math.abs(v[j + 1]) + Math.abs(v[j + 2]) > 0.4 || p[j + 1] > rest + 0.05;
+        let rest = s[j + 1] * 0.5 + 0.3 + this.gy[i]; const moving = Math.abs(v[j]) + Math.abs(v[j + 1]) + Math.abs(v[j + 2]) > 0.4 || p[j + 1] > rest + 0.05;
         if (moving) {
           v[j + 1] -= 9.81 * dt; const dr = Math.exp(-0.08 * dt); v[j] *= dr; v[j + 2] *= dr;
           p[j] += v[j] * dt; p[j + 1] += v[j + 1] * dt; p[j + 2] += v[j + 2] * dt;
           r[j] += w[j] * dt; r[j + 1] += w[j + 1] * dt; r[j + 2] += w[j + 2] * dt;
+          if (W) { this.gy[i] = W.groundHeight(p[j], p[j + 2]); rest = s[j + 1] * 0.5 + 0.3 + this.gy[i]; if (p[j + 1] < rest && this.gy[i] <= G.SEA + 0.01) { this.life[i] = 1e-4; continue; } } // into the water: gone
           if (p[j + 1] < rest) { // impact: lose energy, keep some bounce
-            p[j + 1] = rest;
+            const ga = W ? clamp((W.groundHeight(p[j] + 4, p[j + 2]) - this.gy[i]) / 4, -1.5, 1.5) : 0, gb = W ? clamp((W.groundHeight(p[j], p[j + 2] + 4) - this.gy[i]) / 4, -1.5, 1.5) : 0, steep = ga * ga + gb * gb; p[j + 1] = rest;
+            if (this.stone[i] && v[j + 1] < -9 && Math.random() < 0.7) G.fx.smoke.spawn(p[j], p[j + 1], p[j + 2], v[j] * 0.2, 2.5, v[j + 2] * 0.2, 2.5 + Math.random() * 2, 1.2, 6 + Math.random() * 5, 0.62, 0.57, 0.5, 0.45, 1.2, 0);
+            if (steep > 0.05) { const into = -(v[j + 1] - ga * v[j] - gb * v[j + 2]) / (1 + steep); if (into > 0) { const k = into * (into > 3 ? 1.32 : 1); v[j] = (v[j] - ga * k) * 0.9; v[j + 1] += k; v[j + 2] = (v[j + 2] - gb * k) * 0.9; } const f = Math.exp(-(steep > 0.2 ? 0.35 : 1.6) * dt); v[j] *= f; v[j + 2] *= f; w[j] = clamp(v[j + 2] * 1.5, -9, 9); w[j + 2] = clamp(-v[j] * 1.5, -9, 9); } else
             if (v[j + 1] < -2) { v[j + 1] = -v[j + 1] * 0.28; v[j] *= 0.6; v[j + 2] *= 0.6; w[j] *= 0.5; w[j + 1] *= 0.5; w[j + 2] *= 0.5; }
             else { v[j + 1] = 0; v[j] *= 0.8; v[j + 2] *= 0.8; w[j] *= 0.7; w[j + 1] *= 0.7; w[j + 2] *= 0.7; }
           }
@@ -209,7 +227,7 @@
       this.scene = scene;
       const tex = puffAtlas();
       this.smoke = new Particles(6000, 0); this.fire = new Particles(3000, 1); this.mush = new Particles(3500, 2); this.wave = new Particles(2000, 0); // wave: dust on the front of a nuclear blast, moved by js/nuke.js
-      this.sprites = new Sprites(scene, tex, [this.smoke, this.fire, this.mush, this.wave], 5);
+      this.spray = new Particles(3000, 3); this.sprites = new Sprites(scene, tex, [this.smoke, this.fire, this.mush, this.wave, this.spray], 5);
       this.emitters = []; this.decals = []; this.streaks = []; this.shocks = []; this.shake = 0; this.flash = 0;
       this.decalGeo = new T.PlaneGeometry(2, 2); this.decalGeo.rotateX(-Math.PI / 2);
       { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), im = x.createImageData(128, 128);
@@ -220,7 +238,7 @@
       for (let i = 0; i < 2; i++) { const l = new T.PointLight(0xff9a48, 0, 0, 1.6); scene.add(l); this.lights.push(l); }
       this.chunks = new Debris(scene, 900); this.glass = new G.Glass(scene, 14000); this.wreck = new G.Wreck(scene); this.camPos = new T.Vector3(); this.px = 0.001;
       this._clouds(tex); this.cone = coneMesh(); scene.add(this.cone);
-      this.wind = new T.Vector3(5, 0, 2); this.nukes = new G.Nukes(scene, this, SU);
+      this.wind = new T.Vector3(5, 0, 2); this.nukes = new G.Nukes(scene, this, SU); this.impacts = new G.Impacts(this, scene);
     }
 
     // cumulus: flat-based heaps of puffs, lit by the sun
@@ -296,10 +314,12 @@
       l.position.set(p.x, p.y + (up || 20), p.z); l.intensity = intensity; l.userData.t = dur; l.userData.d = dur; l.userData.i = intensity;
     }
 
-    // conventional blast; R = damage radius. o.n: outward normal of the wall it went off against; o.air: nothing around it
+    // conventional blast; R = damage radius. o.n: outward normal of the wall it went off against; o.air: nothing around it; o.hull: a ship or vehicle blowing up, not the ground
     explosion(p, R, camPos, o) {
       o = o || {}; const s = R / 50, rs = Math.sqrt(s), f = this.fire, sm = this.smoke, rnd = Math.random, q = clamp(this.quality || 1, 0.4, 1.4), N = (n) => Math.max(3, Math.round(n * q)), n = o.n, gy = G.game.world ? G.game.world.groundHeight(p.x, p.z) : 0, y = Math.max(p.y, gy + 1);
       const low = !o.air && p.y - gy < 25 * rs, dir = (sp, e0) => { const a = rnd() * 6.283, e = e0 + rnd() * (1.45 - e0), c = Math.cos(e); let x = Math.cos(a) * c, yy = Math.sin(e), z = Math.sin(a) * c; if (o.air || (n && !n.y)) yy = yy * 2 - 1; if (n) { const d = x * n.x + yy * n.y + z * n.z; if (d < 0) { x -= 2 * d * n.x; yy -= 2 * d * n.y; z -= 2 * d * n.z; } x += n.x * 0.55; yy += n.y * 0.55; z += n.z * 0.55; } return [x * sp, yy * sp, z * sp]; };
+      const kind = low && !n && !o.hull && this.impacts.strike(p, R), wet = kind === 'water'; // open ground answers in its own way (js/impact.js)
+      if (kind) { if (!wet) { this.decal(p, R * 0.5, true); if (kind === 'soil') this.addEmitter({ x: p.x, y: gy + 2, z: p.z, size: 4 + 3 * s, life: 18 + 12 * s, fire: 5 + 3 * s }); } this.shock(p, R * 5, clamp(s, 0.5, 1.4) * (wet ? 0.6 : 1)); this.light(p, (wet ? 2500 : 7000) * s * s, wet ? 0.25 : 0.6); const d = camPos ? camPos.distanceTo(p) : 1000; this.shake = Math.max(this.shake, clamp(s * 130 / (d + 30), 0, 1.3)); return; }
       // the flash: a tenth of a second of white light
       f.spawn(p.x, y + 2 * s, p.z, 0, 0, 0, 0.13, 30 * s, 62 * s, 1, 1, 1, 1, 0, 0, 2.6, 2);
       for (let i = 0; i < N(26); i++) { const v = dir((22 + rnd() * 58) * rs, 0.05); this.boil(p.x, y, p.z, v[0], v[1], v[2], 2.4 + rnd() * 2.6, 7 * s, (24 + rnd() * 18) * s, 1.7 + rnd() * 0.5, 1.5 + rnd() * 1.1, 0.16 + rnd() * 0.08, 0.95, 3.1, -1.6); } // fireball
@@ -472,7 +492,7 @@
       if (this.pendingShake) { this.pendingShake.t -= dt; if (this.pendingShake.t <= 0) { this.shake = Math.max(this.shake, this.pendingShake.a); this.pendingShake = null; } }
       this.shake *= Math.exp(-2.2 * dt); this.flash *= Math.exp(-1.7 * dt);
       if (this.pulse) { this.flash *= Math.exp(-9 * dt); if ((this.pulse.t -= dt) <= 0) { this.flash = Math.max(this.flash, this.pulse.a); this.pulse = null; } }
-      this.nukes.update(dt); this.smoke.update(dt); this.mush.update(dt); this.fire.update(dt); this.chunks.update(dt); this.glass.update(dt, this.px); if (G.game.world) this.wreck.update(dt, G.game.world, this);
+      this.nukes.update(dt); this.impacts.update(dt); this.spray.update(dt); this.smoke.update(dt); this.mush.update(dt); this.fire.update(dt); this.chunks.update(dt); this.glass.update(dt, this.px); if (G.game.world) this.wreck.update(dt, G.game.world, this);
       if ((this.clT -= dt) <= 0) { this.clT = 1.5; this._sortClouds(this.camPos); }
     }
   }
