@@ -12,7 +12,7 @@ from PIL import Image
 URL = 'https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/%s/%s_%s_1k.jpg'
 # the order is the layer number used in js/photo.js; the second number is how much of the photo's large light and dark patches stays
 SETS = {
-    'ground': (1024, [('marble_cliff_05', 0.5), ('aerial_rocks_02', 0.7), ('aerial_grass_rock', 0.35), ('aerial_ground_rock', 0.35), ('aerial_sand', 0.3)]),
+    'ground': (1024, [('marble_cliff_05', 0.5), ('aerial_rocks_02', 0.7), ('aerial_grass_rock', 0.35), ('aerial_ground_rock', 0.35), ('aerial_sand', 0.3), ('cliff_side', 0.45)]),
     'wall': (512, [('white_plaster_rough_01', 0.5), ('red_brick_03', 0.4), ('concrete_wall_006', 0.8), ('large_sandstone_blocks_01', 0.6), ('clay_roof_tiles_02', 0.6), ('aerial_asphalt_01', 0.6), ('asphalt_02', 0.6)]),
 }
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'img', 'photo')
