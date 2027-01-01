@@ -5,7 +5,7 @@
   'use strict';
   const T = THREE;
   // layers. ground: metres are chosen where they are used; the names match the order in tools/photo/build.py
-  const SETS = { ground: [1024, 5], wall: [512, 7] };
+  const SETS = { ground: [1024, 6], wall: [512, 7] };
   const blank = () => { const t = new T.DataArrayTexture(new Uint8Array([128, 128, 128, 128]), 1, 1, 1); t.needsUpdate = true; return t; };
   const P = G.Photo = { done: false, U: { tPhG: { value: blank() }, tPhW: { value: blank() }, uPh: { value: 0 } }, set: SETS };
 
