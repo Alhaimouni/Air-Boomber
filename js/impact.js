@@ -54,7 +54,7 @@
     constructor(fx, scene) { this.fx = fx; this.foam = new Foam(scene); this.live = []; }
     // one puff: c colour, o: st how far it is drawn out along its flight, g the ground below it, hug: follows the land, roll: runs downhill, heat as in the spawn of a particle
     puff(x, y, z, vx, vy, vz, life, s0, s1, c, al, drag, grav, g, o) {
-      const P = this.fx.spray, i = P.spawn(x, y, z, vx, vy, vz, life, s0, s1, c[0], c[1], c[2], al, drag, grav, o && o.heat || 0, o && o.cool || 0), j = i * 3; P.st[i] = o && o.st || 1; if (P.st[i] > 1) { P.sd[i] += 1; P.rot[i] = 0; P.spin[i] = 0; const l = Math.hypot(vx, vy, vz) || 1; P.up[j] = vx / l; P.up[j + 1] = vy / l; P.up[j + 2] = vz / l; }
+      const P = o && o.pool || this.fx.spray, i = P.spawn(x, y, z, vx, vy, vz, life, s0, s1, c[0], c[1], c[2], al, drag, grav, o && o.heat || 0, o && o.cool || 0), j = i * 3; P.st[i] = o && o.st || 1; if (P.st[i] > 1) { P.sd[i] += 1; P.rot[i] = 0; P.spin[i] = 0; const l = Math.hypot(vx, vy, vz) || 1; P.up[j] = vx / l; P.up[j + 1] = vy / l; P.up[j + 2] = vz / l; }
       P.pl[j] = g.a; P.pl[j + 1] = g.b; P.pl[j + 2] = g.y - g.a * g.x - g.b * g.z; P.hug[i] = o && o.hug && g.rough ? 1 : 0; P.roll[i] = o && o.roll || 0; P.fin[i] = o && o.fin || 9; P.w0[i] = o && o.w0 || 0.05; if (!(o && o.heat > 0)) P.al[i] = al * 0.06;
     }
     // p: where it struck, R: how far it does damage. Gives back false where the ordinary explosion fits better (streets, decks, walls)
