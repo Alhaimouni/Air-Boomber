@@ -1241,11 +1241,11 @@
     return _mv.set(f.vel.x * k, f.vel.y * k, f.vel.z * k, g.view === 1 ? 6 : camera.position.distanceTo(f.pos) + Math.max(g.spec.span, g.spec.length) * 0.6);
   }
   function renderWorld() {
-    const cp = g.model && g.model.userData.cockpit; if (g.model && g.state === 'fly') G.Vapour.view(g.model, camera); if (!(g.spec && g.spec.rocket && G.Moon.away)) { g.world.view(camera, scene.fog.density); g.navy.view(camera); } if (g.state === 'cine' && cp) cp.visible = false;
-    if (cp && cp.visible && g.view === 1) { const P = g.model.userData.cp, S = P.stick.rotation; P.light.move = S.x + S.z * 1.37 + P.thr.position.z * 3 + (P.co ? P.co.S.e * 0.4 : 0); g.cabin.update(cp, P.light, camera, eff().shadows); }
-    if (g.post && eff().post) { g.post.render(camera, cp && cp.visible && g.view === 1 ? cp : null, G.fx.shocks, g.state === 'fly' && g.view !== 1 && eff().fx >= 1 ? G.haze(g.model, g.flight, g.spec, camera, dtS, renderer.getDrawingBufferSize(_v2).y) : null, rush()); return; } // hot air only at high detail
+    const car = g.state === 'walk' && G.Car.cabin, cp = car ? car.group : g.model && g.model.userData.cockpit, seat = !!(cp && cp.visible && (car || g.view === 1)); if (g.model && g.state === 'fly') G.Vapour.view(g.model, camera); if (!(g.spec && g.spec.rocket && G.Moon.away)) { g.world.view(camera, scene.fog.density); g.navy.view(camera); } if (g.state === 'cine' && cp) cp.visible = false;
+    if (car) g.cabin.update(cp, car.light, camera, eff().shadows); else if (seat) { const P = g.model.userData.cp, S = P.stick.rotation; P.light.move = S.x + S.z * 1.37 + P.thr.position.z * 3 + (P.co ? P.co.S.e * 0.4 : 0); g.cabin.update(cp, P.light, camera, eff().shadows); }
+    if (g.post && eff().post) { g.post.render(camera, seat ? cp : null, G.fx.shocks, g.state === 'fly' && g.view !== 1 && eff().fx >= 1 ? G.haze(g.model, g.flight, g.spec, camera, dtS, renderer.getDrawingBufferSize(_v2).y) : null, rush()); return; } // hot air only at high detail
     renderer.setRenderTarget(null); renderer.render(scene, camera);
-    if (cp && cp.visible && g.view === 1) {
+    if (seat) {
       renderer.autoClear = false; renderer.shadowMap.autoUpdate = false; renderer.clearDepth(); camera.layers.set(1);
       renderer.render(scene, camera);
       camera.layers.set(0); renderer.shadowMap.autoUpdate = true; renderer.autoClear = true;

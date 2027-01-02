@@ -26,21 +26,27 @@ for o, n, r in META.pop('holes'):
 say('windows cut')
 
 # ---------- the printed sheet
-at = kit.Atlas(4096, 2048); BALLPICS = {}
+BALLPICS = {}
 for name, pr in mod.pictures().items(): BALLPICS[name] = pr
 for s in kit.SHEETS: s.finish()
-full = at.pack(kit.SHEETS); at.im.save(f'{A.out}/{A.id}.webp', quality=88, method=6); say('sheet %.0f%% full' % (full * 100)); META['pics'] = {k: [s.at[0] / at.w, s.at[1] / at.h, s.pic.width / at.w, s.pic.height / at.h] for k, s in BALLPICS.items()}
+for high in (2048, 2560, 3072, 4096): # as high as it has to be: a flight deck for two needs more than a fighter
+    try: at = kit.Atlas(4096, high); full = at.pack(kit.SHEETS); break
+    except AssertionError: pass
+else: raise SystemExit('the printed sheet is full')
+at.im.save(f'{A.out}/{A.id}.webp', quality=88, method=6); say('sheet %.0f%% full' % (full * 100)); META['pics'] = {k: [s.at[0] / at.w, s.at[1] / at.h, s.pic.width / at.w, s.pic.height / at.h] for k, s in BALLPICS.items()}
 
 # ---------- the canvas the game draws the lit displays on: every display gets its place there
 def tiles(screens, W=1024):
     big = {}
     for q in screens: w, h = q[2] * 1e3, q[3] * 1e3; n = q[4]; k = 4.25 if max(w, h) < 190 else 3.6 if max(w, h) < 300 else 2.5; k = max(k, 26 / min(w, h)) if n[:2] != 'B:' else 3; e = (max(8, round(w * k)), max(8, round(h * k))); big[n] = max(big.get(n, (0, 0)), e)
-    for W in (512, 1024, 1536, 2048):
-        if max(w for w, h in big.values()) > W: continue
-        sky = np.zeros(W, int); out = {}; top = 0
-        for n, (w, h) in sorted(big.items(), key=lambda q: (-q[1][1], q[0])):
-            b = min(((int(sky[x:x + w + 2].max()), x) for x in range(0, W - w + 1, 2))); out[n] = [b[1], b[0], w, h]; sky[b[1]:b[1] + w + 2] = b[0] + h + 2; top = max(top, b[0] + h)
-        if top <= W: return out, [W, math.ceil(top / 64) * 64]
+    for f in (1, .9, .8, .7, .6): # the large ones shrink until all of them fit
+        fit = {n: (round(w * f), round(h * f)) if w * h > 60000 else (w, h) for n, (w, h) in big.items()}
+        for W in (512, 1024, 1536):
+            if max(w for w, h in fit.values()) > W: continue
+            sky = np.zeros(W, int); out = {}; top = 0
+            for n, (w, h) in sorted(fit.items(), key=lambda q: (-q[1][1], q[0])):
+                b = min(((int(sky[x:x + w + 2].max()), x) for x in range(0, W - w + 1, 2))); out[n] = [b[1], b[0], w, h]; sky[b[1]:b[1] + w + 2] = b[0] + h + 2; top = max(top, b[0] + h)
+            if top <= W: return out, [W, math.ceil(top / 64) * 64]
     raise SystemExit('too much on the displays')
 META['tiles'], META['canvas'] = tiles(META['screens']); say('displays', META['canvas'])
 
@@ -100,7 +106,7 @@ def rays(C, N):
     return out
 
 # ---------- pack
-blob, head = bytearray(), []; R = 1.4
+blob, head = bytearray(), []; R = max(1.4, max(float(np.abs(p.P).max()) for p in PARTS) * 1.001)
 def put(a):
     while len(blob) % 4: blob.append(0)
     o = len(blob); blob.extend(a.tobytes()); return o
@@ -131,5 +137,6 @@ if A.blend: # the cockpit as a Blender file, standing upright, with its printing
             if p.uvf: pr, x, y = p.uvf(C); U.append(pr.uv(x, y, at) * [1, -1] + [0, 1])
             else: U.append(np.tile((at.white[0], 1 - at.white[1]), (len(C), 1)))
         uv.uv.foreach_set('vector', np.concatenate(U).astype(np.float32).ravel()); ca.data.foreach_set('color', np.concatenate(K).astype(np.float32).ravel()); q.data.normals_split_custom_set(np.concatenate([p.N.reshape(-1, 3) for p in L]).tolist())
-        if g in ('stick', 'thr', 'gear'): q.location = {'stick': META['stick'], 'thr': (-.385, -.478, -.12), 'gear': META['gear']['dn']}[g]
+        dk = META['cfg'].get('deck')
+        if g != 'hull': q.location = {'stick': META['stick'], 'thr': (-.385, -.478, -.12), 'gear': META.get('gear', dict(dn=(0, 0, 0)))['dn'], 'coll': (META.get('cfg', {}).get('coll') or (dk or {}).get('coll') or dict(p=(0, 0, 0)))['p'], **({'wheel': np.add(dk['stick'], dk.get('wheel', (0, 0, 0))), 'lever': (dk['cx'] + (dk['levers'] or [0])[0], dk['ly'], -.2), 'flap': (dk['cx'] + dk['flapX'], dk['ly'], -.2), 'brk': (dk['cx'] - dk['flapX'], dk['ly'], -.2)} if dk else {})}[g]
     bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(f'{A.blend}/cockpit-{A.id}.blend'), compress=True); say('saved the Blender file')

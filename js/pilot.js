@@ -112,9 +112,9 @@
   K.gripGeo = () => cache.grip || (cache.grip = skin((x, y, z) => { let d = Math.max(cone(x, y, z * 0.93, [0, -0.09, 0], [0, 0.05, 0], 0.0186, 0.0176), -0.076 - y); d = SM(d, cone(x, y, z, [0, 0.052, -0.004], [0.001, 0.071, 0.004], 0.0195, 0.0215), 0.012); d = SM(d, cone(x, y, z, [0, 0.074, -0.012], [0, 0.07, 0.014], 0.017, 0.0165), 0.008); d = SM(d, ell(x, y, z, [0.012, -0.0605, 0.004], [0.032, 0.0065, 0.03]), 0.01); return d; }, [-0.034, -0.084, -0.042], [0.054, 0.104, 0.046], 0.0034, (x, y, z) => { const s = Math.abs(x) < 0.0014 && y > -0.05 ? 0.55 : 1; return [0.021 * s, 0.022 * s, 0.024 * s]; }));
 
   // ---------- body: torso, thighs, knees and shins as one garment, then the boots. z is where the hips sit.
-  K.bodyGeo = function (civ) {
-    const key = 'b' + civ; if (cache[key]) return cache[key];
-    const suit = lin(civ ? 0xe4e7ea : 0x656a50), leg = lin(civ ? 0x202738 : 0x656a50), gs = lin(0x434b36), belt = lin(0x15171a);
+  K.bodyGeo = function (civ, dye) { // dye: the colour of a pressure suit, worn in place of the plain flight suit
+    const key = 'b' + civ + (dye || ''); if (cache[key]) return cache[key];
+    const suit = lin(dye || (civ ? 0xe4e7ea : 0x656a50)), leg = lin(dye || (civ ? 0x202738 : 0x656a50)), gs = lin(dye || 0x434b36), belt = lin(0x15171a);
     const legs = (x, y, z) => { const a = Math.abs(x), k = x < 0 ? 1.3 : 0, H = [0.1, -0.775, -0.01], N = [0.155, -0.672, -0.47], A = [0.172, -0.93, -0.84]; let d = SM(cone(a, y, z, H, N, 0.093, 0.066), cone(a, y, z, [0.158, -0.69, -0.49], A, 0.064, 0.055), 0.03); const w = nz3(a * 26 + k, y * 30 + z * 34, z * 22 - k), kn = Math.exp(-Math.pow((z + 0.42) / 0.07, 2)), hp = Math.exp(-Math.pow((z + 0.08) / 0.09, 2)); return d + w * (0.0016 + 0.0035 * kn + 0.0045 * hp) + 0.0022 * Math.sin(z * 14 + a * 30 + k); };
     const torso = (x, y, z) => { let d = ell(x, y, z, [0, -0.52, 0.02], [0.185, 0.3, 0.118]); d = SM(d, cone(Math.abs(x), y, z, [0.03, -0.335, 0.035], [0.17, -0.352, 0.03], 0.085, 0.068), 0.06); d = SM(d, ell(x, y, z, [0, -0.77, 0.0], [0.19, 0.12, 0.13]), 0.07); return d + nz3(x * 20, y * 24 + x * 6, z * 16) * (0.002 + 0.003 * Math.exp(-Math.pow((y + 0.68) / 0.08, 2))); };
     const f = (x, y, z) => SM(legs(x, y, z), torso(x, y, z), 0.03);

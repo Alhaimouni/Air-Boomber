@@ -29,7 +29,7 @@ def faces():
             an = lambda v: a0 + (a1 - a0) * (v - v0) / (v1 - v0)
             if red: p.arc(x, y, r * .96, an(red[0]), an(red[1]), r * .09, '#c0281e')
             if green: p.arc(x, y, r * .96, an(green[0]), an(green[1]), r * .07, '#2f8f45')
-            p.scale(x, y, r * .97, tk(v0, v1, step, big, a0, a1), r * .15, r * .09, .28); p.nums(x, y, r * .66, [(an(v), str(round(v / div) if v % div == 0 else v / div)) for v in (nums or np.arange(v0, v1 + .1, big))], r * mm); p.text(x, y + r * .3, lab, r * .13); sub and p.text(x, y + r * .48, sub, r * .1)
+            p.scale(x, y, r * .97, tk(v0, v1, step, big, a0, a1), r * .15, r * .09, .28); p.nums(x, y, r * .66, [(an(v), '%g' % round(v / div, 3)) for v in (nums or np.arange(v0, v1 + .1, big))], r * mm); p.text(x, y + r * .3, lab, r * .13); sub and p.text(x, y + r * .48, sub, r * .1)
         f.map = [[v0, v1], [a0, a1]]; return f
     asi.map = [list(range(60, 851, 10)), [ASI(v) for v in range(60, 851, 10)]]; alt.map = [[0, 1000], [0, 360]]
     return asi, alt, rnd
