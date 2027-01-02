@@ -107,7 +107,7 @@
   // ---------- shared shader pieces
   TR.U = { tDet: { value: null }, tGeo: { value: null }, uCloudT: { value: 0 }, tPaved: { value: new T.DataTexture(new Uint8Array(1), 1, 1, T.RedFormat, T.UnsignedByteType) } }; // tPaved: ground wholly under streets and blocks, see World._paved
   // cloud shade drifting over land, sea and trees
-  TR.CLOUDS = 'float cloudShade(vec2 p){ vec2 q = p * 0.000052 + uCloudT * vec2(0.00042, 0.00017); float c = texture2D(tDet, q).r; if (cameraPosition.y > 25000.0) c = mix(c, textureLod(tDet, q * 0.071, 0.0).r, smoothstep(25000.0, 120000.0, cameraPosition.y)); return 1.0 - 0.42 * smoothstep(0.54, 0.68, c); }';
+  TR.CLOUDS = 'float cloudShade(vec2 p){ vec2 q = p * 0.000052 + uCloudT * vec2(0.00042, 0.00017); float c = texture2D(tDet, q).r; if (cameraPosition.y > 25000.0) c = mix(c, textureLod(tDet, q * 0.071, 0.0).r, smoothstep(25000.0, 120000.0, cameraPosition.y)); return 1.0 - 0.55 * smoothstep(0.55, 0.66, c); }';
 
   // ---------- mesh
   const Q = 16; // quads along one side of a patch
@@ -238,7 +238,7 @@
         vertexShader: `attribute float iRow; uniform highp sampler2D tPos; uniform vec3 uSun; varying vec2 vT; varying float vK;
           #include <common>
           #include <logdepthbuf_pars_vertex>
-          void main(){ ivec2 at = ivec2(gl_VertexID / 4, int(iRow + 0.5)); vec4 iPos = texelFetch(tPos, at, 0); vec2 iVar = vec2(floor(iPos.w / 100.0), fract(dot(floor(iPos.xz * 2.0), vec2(0.6180339, 0.7548777)))); iPos.w = mod(iPos.w, 100.0); vec3 c = iPos.xyz; float d = distance(cameraPosition, c), s = iPos.w, k = smoothstep(1500.0, 900.0, d) * smoothstep(0.08, 0.2, uSun.y); vec2 l = normalize(uSun.xz + vec2(1e-4)); float len = min(length(uSun.xz) / max(uSun.y, 0.05), 3.5);
+          void main(){ ivec2 at = ivec2(gl_VertexID / 4, int(iRow + 0.5)); vec4 iPos = texelFetch(tPos, at, 0); vec2 iVar = vec2(floor(iPos.w / 100.0), fract(dot(floor(iPos.xz * 2.0), vec2(0.6180339, 0.7548777)))); iPos.w = mod(iPos.w, 100.0); vec3 c = iPos.xyz; float d = distance(cameraPosition, c), s = iPos.w, k = smoothstep(2600.0, 1700.0, d) * smoothstep(0.08, 0.2, uSun.y); vec2 l = normalize(uSun.xz + vec2(1e-4)); float len = min(length(uSun.xz) / max(uSun.y, 0.05), 3.5);
             vec3 p = c + vec3(-l.y, 0.0, l.x) * position.x * s; p.xz -= l * position.y * s * max(len, 0.55); p.y += 0.6 + 0.004 * d + position.y * 0.3; vK = k; vT = vec2((iVar.x + position.x * 0.98 + 0.5) / 8.0, 0.5 - 0.004 - position.y * 0.49);
             p += normalize(cameraPosition - p) * min(1.2, d * 0.01); vec4 mv = viewMatrix * vec4(p, 1.0); gl_Position = k <= 0.0 || s <= 0.0 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * mv;
             #include <logdepthbuf_vertex>
@@ -277,7 +277,7 @@
         V.sort((a, b) => a[0] - b[0]);
       }
       const put = (m, lim) => { const g = m.geometry, a = g.attributes.iRow; let n = 0; for (; n < V.length && V[n][0] < lim; n++) a.array[n] = V[n][1]; g.instanceCount = n; m.visible = n > 0; if (n) { a.clearUpdateRanges(); a.addUpdateRange(0, n); a.needsUpdate = true; } };
-      put(this.m, 1e9); put(this.sh, G.SUN.y > 0.08 ? 1500 : -1e9);
+      put(this.m, 1e9); put(this.sh, G.SUN.y > 0.08 ? 2600 : -1e9);
     }
     // pictures of the trees of js/flora.js instead of the simple ones
     useAtlas(tex, S) { const u = this.mat.uniforms; u.tTree.value.dispose(); u.tTree.value = tex; u.uAtlas.value.set(S * 8, S * 2); }

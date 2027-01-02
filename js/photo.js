@@ -24,7 +24,7 @@
         out[o + 2] = d[(row + i) * 4]; out[o + 3] = d[at * 2 + (row + i) * 4]; } }
       await new Promise((r) => setTimeout(r, 0)); // one surface at a time, so the menu keeps moving
     }
-    const t = new T.DataArrayTexture(out, n, n, count); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = key === 'wall' ? 4 : 2; t.needsUpdate = true; return t;
+    const t = new T.DataArrayTexture(out, n, n, count); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = G.game && G.game.shared ? (key === 'wall' ? 4 : 2) : 8; /* keeps the ground sharp when it is seen at a low angle; a chip that shares its memory cannot afford that */ t.needsUpdate = true; return t;
   }
   P.load = () => Promise.all([load('ground'), load('wall')]).then((t) => { P.U.tPhG.value = t[0]; P.U.tPhW.value = t[1]; P.U.uPh.value = 1; P.done = true; }).catch(() => { P.done = true; }); // no pictures: the plain surfaces stay
   P.load();

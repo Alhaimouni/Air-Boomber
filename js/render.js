@@ -42,17 +42,20 @@
   };
 
   // ---------- city-wide sun shadow
-  const FAR = G.farU = { tFar: { value: null }, mFar: { value: new T.Matrix4() }, uFarOn: { value: 0 }, uFarPx: { value: 1 / 2048 } };
-  const FAR_PARS = `varying vec3 vFsw; uniform sampler2D tFar; uniform mat4 mFar; uniform float uFarOn; uniform float uFarPx;
+  // Two squares round the view share one picture, side by side: a fine one for what is near, and a wide one that reaches to the far side of a city
+  const FAR = G.farU = { tFar: { value: null }, mFar: { value: new T.Matrix4() }, mFarW: { value: new T.Matrix4() }, uFarOn: { value: 0 }, uFarPx: { value: 1 / 2048 }, uFarB: { value: new T.Vector2() } };
+  const FAR_PARS = `varying vec3 vFsw; uniform highp sampler2D tFar; uniform mat4 mFar; uniform mat4 mFarW; uniform float uFarOn; uniform float uFarPx; uniform vec2 uFarB;
+    float farAt(vec2 i, float z){ return step(z, textureLod(tFar, (i + 0.5) * vec2(uFarPx * 0.5, uFarPx), 0.0).r); }
     float sunFar(){
       if (uFarOn < 0.5) return 1.0;
-      vec3 q = (mFar * vec4(vFsw, 1.0)).xyz; vec2 e = abs(q.xy - 0.5) * 2.0; float edge = 1.0 - smoothstep(0.86, 1.0, max(e.x, e.y));
-      if (edge <= 0.0 || q.z >= 1.0) return 1.0;
-      float z = q.z - 0.00035, s = 0.0;
-      s += step(z, texture2D(tFar, q.xy + uFarPx * vec2(-0.4, -1.1)).r); s += step(z, texture2D(tFar, q.xy + uFarPx * vec2(1.1, -0.4)).r);
-      s += step(z, texture2D(tFar, q.xy + uFarPx * vec2(0.4, 1.1)).r); s += step(z, texture2D(tFar, q.xy + uFarPx * vec2(-1.1, 0.4)).r);
-      s += step(z, texture2D(tFar, q.xy).r);
-      return mix(1.0, s * 0.2, edge);
+      vec3 q = (mFar * vec4(vFsw, 1.0)).xyz; vec2 e = abs(q.xy - 0.5) * 2.0; float k = 1.0 - smoothstep(0.88, 0.98, max(e.x, e.y)), a = 1.0, b = 1.0;
+      if (k < 1.0) { vec3 w = (mFarW * vec4(vFsw, 1.0)).xyz; vec2 g = abs(w.xy - 0.5) * 2.0; float o = 1.0 - smoothstep(0.90, 0.99, max(g.x, g.y));
+        if (o > 0.0 && w.z < 1.0) { vec2 p = w.xy / uFarPx - 0.5, i = floor(p), f = p - i; i.x += 1.0 / uFarPx; float z = w.z - uFarB.y; // four looks, blended by where the point lies between them
+          b = mix(1.0, mix(mix(farAt(i, z), farAt(i + vec2(1.0, 0.0), z), f.x), mix(farAt(i + vec2(0.0, 1.0), z), farAt(i + vec2(1.0), z), f.x), f.y), o); } }
+      if (k > 0.0 && q.z < 1.0) { vec2 p = q.xy / uFarPx, i = floor(p), f = p - i; float z = q.z - uFarB.x; vec3 c; // nine looks: a soft edge two steps wide
+        for (int y = 0; y < 3; y++) { float j = float(y) - 1.0; c[y] = farAt(i + vec2(-1.0, j), z) * (1.0 - f.x) + farAt(i + vec2(0.0, j), z) + farAt(i + vec2(1.0, j), z) * f.x; }
+        a = (c.x * (1.0 - f.y) + c.y + c.z * f.y) * 0.25; }
+      return mix(b, a, k);
     }`;
   // make a standard material receive that shadow; wraps whatever shader patch the material already has
   G.sunShadow = function (mat) {
@@ -69,27 +72,38 @@
   };
 
   class FarShadow {
-    constructor(renderer, scene) {
-      this.r = renderer; this.scene = scene; this.half = 1500; this.size = Math.min(3072, renderer.capabilities.maxTextureSize);
-      const dt = new T.DepthTexture(this.size, this.size, T.UnsignedIntType); dt.format = T.DepthFormat; dt.minFilter = dt.magFilter = T.NearestFilter;
-      this.rt = new T.WebGLRenderTarget(this.size, this.size, { depthTexture: dt, minFilter: T.NearestFilter, magFilter: T.NearestFilter });
-      const h = this.half; this.cam = new T.OrthographicCamera(-h, h, h, -h, 100, 6000); this.cam.layers.set(2);
+    constructor(renderer, scene, small) {
+      this.r = renderer; this.scene = scene; const n = this.size = Math.min(small ? 2048 : 2560, renderer.capabilities.maxTextureSize >> 1);
+      const dt = new T.DepthTexture(n * 2, n, T.UnsignedIntType); dt.format = T.DepthFormat; dt.minFilter = dt.magFilter = T.NearestFilter;
+      this.rt = new T.WebGLRenderTarget(n * 2, n, { depthTexture: dt, minFilter: T.NearestFilter, magFilter: T.NearestFilter }); this.rt.scissorTest = true;
       this.mat = new T.MeshBasicMaterial({ side: T.DoubleSide, colorWrite: false });
-      FAR.tFar.value = dt; FAR.uFarPx.value = 1 / this.size; this.c = new T.Vector3(1e9, 0, 0); this.l = new T.Vector3(); this.t = 0; this.bias = new T.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
+      FAR.tFar.value = dt; FAR.uFarPx.value = 1 / n; this.v = new T.Vector3(); this.bias = new T.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
+      // half: metres from the middle to the edge; ahead: how far the middle lies before the camera; step: how far that may move before it is drawn again; wait: seconds between two drawings when something has changed
+      const mk = (half, ahead, step, back, wait, sun, m) => { const cam = new T.OrthographicCamera(-half, half, half, -half, 100, back * 2); cam.layers.set(2); return { half, ahead, step, back, wait, sun, m, cam, c: new T.Vector3(1e9, 0, 0), l: new T.Vector3(), t: 0, dirty: true }; };
+      this.parts = [mk(900, 480, 240, 3000, 0.12, 0.99996, FAR.mFar.value), mk(5200, 2600, 1100, 7000, 1.5, 0.9998, FAR.mFarW.value)];
     }
-    // re-drawn only when the view has moved on, or something in the city has changed
+    // re-drawn only when the view has moved on, the sun has turned, or something in the city has changed; never both squares in one frame, but for the first time
     update(dt, cam, fwd, on, dirty) {
-      FAR.uFarOn.value = on && cam.y < 9000 ? 1 : 0; if (!FAR.uFarOn.value) { this.c.x = 1e9; return false; }
-      this.t -= dt; const x = cam.x + fwd.x * 800, z = cam.z + fwd.z * 800;
-      if (!((Math.hypot(x - this.c.x, z - this.c.z) > 330) || this.l.dot(G.SUN) < 0.99996 || (dirty && this.t <= 0))) return false; // the sun has moved by half a degree
-      this.t = 0.12; this.c.set(x, 0, z); this.l.copy(G.SUN);
-      const c = this.cam, R = this.r, S = this.scene; c.position.copy(this.c).addScaledVector(G.SUN, 3000); c.up.set(0, 1, 0); c.lookAt(this.c); c.updateMatrixWorld(); c.updateProjectionMatrix();
-      FAR.mFar.value.multiplyMatrices(this.bias, c.projectionMatrix).multiply(c.matrixWorldInverse.copy(c.matrixWorld).invert());
-      const o = S.overrideMaterial, e = S.environment, rt = R.getRenderTarget(), au = R.shadowMap.autoUpdate, on0 = FAR.uFarOn.value;
-      S.overrideMaterial = this.mat; R.shadowMap.autoUpdate = false; FAR.tFar.value = null; FAR.uFarOn.value = 0;
-      R.setRenderTarget(this.rt); R.render(S, c); R.setRenderTarget(rt);
-      S.overrideMaterial = o; S.environment = e; R.shadowMap.autoUpdate = au; FAR.tFar.value = this.rt.depthTexture; FAR.uFarOn.value = on0;
-      return true;
+      const P = this.parts, was = FAR.uFarOn.value; FAR.uFarOn.value = on && cam.y < 9000 ? 1 : 0; if (!FAR.uFarOn.value) return false; if (!was) P.forEach((p) => { p.c.x = 1e9; });
+      if (dirty) P.forEach((p) => { p.dirty = true; }); let drawn = false;
+      const el = Math.max(G.SUN.y, 0.07), cot = Math.min(Math.sqrt(1 - el * el) / el, 4.5);
+      for (let i = 0; i < 2; i++) {
+        const p = P[i], px = 2 * p.half / this.size; p.t -= dt; const x = cam.x + fwd.x * p.ahead, z = cam.z + fwd.z * p.ahead, far = Math.hypot(x - p.c.x, z - p.c.z);
+        if (!(far > p.step || p.l.dot(G.SUN) < p.sun || (p.dirty && p.t <= 0))) continue; if (drawn && far < p.half * 0.6) continue;
+        p.t = p.wait; p.dirty = false; if (far > p.half) { p.dirty = true; p.t = 0.05; } /* after a jump the blocks that were out of reach a moment ago are not shown yet: once more in a moment */ p.l.copy(G.SUN); p.c.set(x, 0, z); this._draw(p, i, px); FAR.uFarB.value.setComponent(i, (px * (i ? 1.1 : 1.5) * Math.max(cot, 1) + 0.25) / (p.cam.far - p.cam.near)); drawn = true;
+      }
+      return drawn;
+    }
+    _draw(p, i, px) {
+      const c = p.cam, R = this.r, S = this.scene, n = this.size, v = this.v; c.position.copy(p.c).addScaledVector(G.SUN, p.back); c.up.set(0, 1, 0); c.lookAt(p.c); c.updateMatrixWorld();
+      // moved only in whole steps of the picture, so that the edges do not crawl from one drawing to the next
+      const e = c.matrixWorld.elements, sx = e[0] * c.position.x + e[1] * c.position.y + e[2] * c.position.z, sy = e[4] * c.position.x + e[5] * c.position.y + e[6] * c.position.z;
+      c.position.add(v.set(e[0], e[1], e[2]).multiplyScalar(Math.round(sx / px) * px - sx)).add(v.set(e[4], e[5], e[6]).multiplyScalar(Math.round(sy / px) * px - sy)); c.updateMatrixWorld(); c.updateProjectionMatrix();
+      p.m.multiplyMatrices(this.bias, c.projectionMatrix).multiply(c.matrixWorldInverse.copy(c.matrixWorld).invert());
+      const o = S.overrideMaterial, env = S.environment, rt = R.getRenderTarget(), au = R.shadowMap.autoUpdate, on0 = FAR.uFarOn.value, ac = R.autoClear;
+      S.overrideMaterial = this.mat; R.shadowMap.autoUpdate = false; R.autoClear = false; FAR.tFar.value = null; FAR.uFarOn.value = 0;
+      this.rt.viewport.set(i * n, 0, n, n); this.rt.scissor.set(i * n, 0, n, n); R.setRenderTarget(this.rt); R.clear(); R.render(S, c); R.setRenderTarget(rt);
+      S.overrideMaterial = o; S.environment = env; R.shadowMap.autoUpdate = au; R.autoClear = ac; FAR.tFar.value = this.rt.depthTexture; FAR.uFarOn.value = on0;
     }
   }
   G.FarShadow = FarShadow;
@@ -160,10 +174,10 @@
   // an invalid pixel (not a number) fails every comparison: it becomes black instead of growing into a glowing dot
   const VALID = 'vec3 valid(vec3 c){ return vec3(c.r > 0.0 ? c.r : 0.0, c.g > 0.0 ? c.g : 0.0, c.b > 0.0 ? c.b : 0.0); }';
   const qmat = (fs, u, add) => new T.ShaderMaterial({ uniforms: u, vertexShader: QVS, fragmentShader: fs, depthTest: false, depthWrite: false, toneMapped: false, blending: add ? T.AdditiveBlending : T.NoBlending, transparent: !!add });
-  const LV = 5;
+  const LV = 5, NK = G.NEAR.toFixed(1);
   class Post {
     constructor(renderer, scene, samples) {
-      this.air = true; this.r = renderer; this.scene = scene; this.samples = samples; this.ok = !!(renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float'));
+      this.air = true; this.shade = 0.8; this.key = -1.85; this.r = renderer; this.scene = scene; this.samples = samples; this.dt = 1 / 60; this.ok = !!(renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float'));
       if (!this.ok) return;
       const o = { type: T.HalfFloatType, minFilter: T.LinearFilter, magFilter: T.LinearFilter, depthBuffer: false, generateMipmaps: false };
       // nobody reads the depth of the frame, so it is not copied out with the colours
@@ -178,7 +192,7 @@
         void main(){ vec3 c = texture2D(t, vUv).rgb * 4.0; c += (texture2D(t, vUv + vec2(px.x, 0.0)).rgb + texture2D(t, vUv - vec2(px.x, 0.0)).rgb + texture2D(t, vUv + vec2(0.0, px.y)).rgb + texture2D(t, vUv - vec2(0.0, px.y)).rgb) * 2.0;
           c += texture2D(t, vUv + px).rgb + texture2D(t, vUv - px).rgb + texture2D(t, vUv + vec2(px.x, -px.y)).rgb + texture2D(t, vUv + vec2(-px.x, px.y)).rgb; gl_FragColor = vec4(c / 16.0, 1.0); }`, { t: { value: null }, px: { value: new T.Vector2() } }, true);
       this.fin = qmat(`uniform sampler2D t; uniform sampler2D b; uniform vec4 shock[2]; uniform vec4 shockK[2]; uniform vec3 upV; uniform vec2 tanF; uniform float seed; varying vec2 vUv;
-        uniform int hzN; uniform vec4 hz[24]; uniform vec4 hzB; uniform vec4 hzO; uniform vec2 hzF; uniform sampler2D tNz; uniform sampler2D ry; uniform vec4 sunV; uniform vec3 sunC; uniform vec4 mv;
+        uniform int hzN; uniform vec4 hz[24]; uniform vec4 hzB; uniform vec4 hzO; uniform vec2 hzF; uniform sampler2D tNz; uniform sampler2D ry; uniform vec4 sunV; uniform vec3 sunC; uniform vec4 mv; uniform sampler2D tAo; uniform vec4 aoK; uniform sampler2D tEv; uniform vec3 uEv;
         ${VALID}
         void main(){ vec2 uv = vUv;
           // a shock front is a shell of dense air. It bends light only where the line of sight grazes it, so each pixel looks for the place where its ray passes the centre most closely; below the ground there is no such place
@@ -191,17 +205,38 @@
               uv += n * min(s, 1.0) * hzF.y * (1.0 - 0.85 * smoothstep(1.2, 3.0, max(g.r, max(g.g, g.b)))) / vec2(tanF.x / tanF.y, 1.0); } } } // the flame itself keeps its shape
           vec4 tx = texture2D(t, uv); vec3 c = valid(tx.rgb);
           // ground that rushes past close by smears while the shutter is open. How near it is stands in alpha (js/landlight.js); the aircraft travels with the camera and stays sharp
-          if (mv.w > 0.0 && tx.a > 1.0) { float far = 100.0 / (tx.a - 1.0); if (far > mv.w) { vec3 P = ray * far, Q = P - mv.xyz; Q.z = min(Q.z, -1.0); vec2 d = (Q.xy / -Q.z - P.xy / -P.z) / tanF * 0.5; d *= smoothstep(mv.w, mv.w * 1.5, far) * min(1.0, 0.028 / max(length(d * vec2(tanF.x / tanF.y, 1.0)), 1e-5));
-            if (dot(d, d) > 1.5e-6) { float n = 1.0, j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5, lim = 1.0 + 100.0 / mv.w; for (int i = 0; i < 5; i++) { vec4 s = textureLod(t, uv + d * ((float(i) + 0.5 + j) / 5.0 - 0.5), 0.0); if (s.a < lim) { c += valid(s.rgb); n += 1.0; } } c /= n; } } }
+          if (mv.w > 0.0 && tx.a > 1.0) { float far = ${NK} / (tx.a - 1.0); if (far > mv.w) { vec3 P = ray * far, Q = P - mv.xyz; Q.z = min(Q.z, -1.0); vec2 d = (Q.xy / -Q.z - P.xy / -P.z) / tanF * 0.5; d *= smoothstep(mv.w, mv.w * 1.5, far) * min(1.0, 0.028 / max(length(d * vec2(tanF.x / tanF.y, 1.0)), 1e-5));
+            if (dot(d, d) > 1.5e-6) { float n = 1.0, j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5, lim = 1.0 + ${NK} / mv.w; for (int i = 0; i < 5; i++) { vec4 s = textureLod(t, uv + d * ((float(i) + 0.5 + j) / 5.0 - 0.5), 0.0); if (s.a < lim) { c += valid(s.rgb); n += 1.0; } } c /= n; } } }
+          // corners and creases that see little of the sky are darker; full sunshine hides it, and so does the haze in between
+          if (aoK.x > 0.0 && tx.a > 1.0) { float w0 = tx.a - 1.0, s = 0.0, n = 1e-4; for (int i = 0; i < 4; i++) { vec2 v = textureLod(tAo, uv + vec2(i < 2 ? -1.0 : 1.0, (i == 0 || i == 2) ? -1.0 : 1.0) * aoK.zw, 0.0).rg; float k = exp(-abs(v.y - w0) / w0 * 24.0) + 1e-3; s += v.x * k; n += k; }
+            float hz = aoK.y * ${NK} / w0, l = dot(c, vec3(0.3, 0.55, 0.15)); c *= 1.0 - (1.0 - s / n) * aoK.x * exp(-hz * hz) * (1.0 - 0.45 * smoothstep(0.25, 1.1, l)); }
           c += texture2D(b, uv).rgb * 0.3; c *= 1.0 + lens;
           // the sun in one's eyes: light scattered in the air and the lens, with the shadows of whatever stands before the sun drawn through it
           if (sunV.w > 0.0) { float s = max(dot(ray, sunV.xyz), 0.0), s2 = s * s, s8 = s2 * s2; s8 *= s8; float r = texture2D(ry, vUv).r; c += sunC * sunV.w * r * (s2 * s2 * 0.05 + s8 * s8 * 0.11 + pow(s, 90.0) * 0.16); }
           vec2 q = vUv - 0.5; c *= 1.0 - dot(q, q) * 0.34;
+          if (uEv.z > 0.0) c *= exp2(clamp((uEv.x - texture2D(tEv, vec2(0.5)).r) * 0.5, uEv.y, uEv.z)); // the eye gets used to the light
           gl_FragColor = vec4(c, 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
-          vec3 o = gl_FragColor.rgb; o = mix(o, o * o * (3.0 - 2.0 * o), 0.16);
-          o += (fract(sin(dot(gl_FragCoord.xy + seed, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.012; gl_FragColor = vec4(o, 1.0); }`, { t: { value: this.rt.texture }, b: { value: this.mips[0].texture }, shock: { value: [new T.Vector4(), new T.Vector4()] }, shockK: { value: [new T.Vector4(), new T.Vector4()] }, upV: { value: new T.Vector3() }, tanF: { value: new T.Vector2() }, seed: { value: 0 }, hzN: { value: 0 }, hz: { value: Array.from({ length: 24 }, () => new T.Vector4()) }, hzB: { value: new T.Vector4() }, hzO: { value: new T.Vector4() }, hzF: { value: new T.Vector2() }, tNz: { value: G.AF.noise() }, ry: { value: null }, sunV: { value: new T.Vector4() }, sunC: { value: new T.Vector3() }, mv: { value: new T.Vector4() } });
+          vec3 o = gl_FragColor.rgb; o = mix(o, o * o * (3.0 - 2.0 * o), 0.22);
+          { float l = dot(o, vec3(0.2126, 0.7152, 0.0722)), sh = (1.0 - l) * (1.0 - l); o = max(mix(vec3(l), o, 1.17), 0.0); o *= mix(vec3(1.018, 1.0, 0.972), vec3(0.975, 0.995, 1.03), sh * sh); } // as on film: cool shade, warm light
+         
+          o += (fract(sin(dot(gl_FragCoord.xy + seed, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.012; gl_FragColor = vec4(o, 1.0); }`, { tAo: { value: null }, aoK: { value: new T.Vector4() }, tEv: { value: null }, uEv: { value: new T.Vector3() }, t: { value: this.rt.texture }, b: { value: this.mips[0].texture }, shock: { value: [new T.Vector4(), new T.Vector4()] }, shockK: { value: [new T.Vector4(), new T.Vector4()] }, upV: { value: new T.Vector3() }, tanF: { value: new T.Vector2() }, seed: { value: 0 }, hzN: { value: 0 }, hz: { value: Array.from({ length: 24 }, () => new T.Vector4()) }, hzB: { value: new T.Vector4() }, hzO: { value: new T.Vector4() }, hzF: { value: new T.Vector2() }, tNz: { value: G.AF.noise() }, ry: { value: null }, sunV: { value: new T.Vector4() }, sunC: { value: new T.Vector3() }, mv: { value: new T.Vector4() } });
+      // How shut in each point is, from the nearness that stands in alpha. Nearness runs evenly across any flat surface, however it is tilted, so two points on either side of a
+      // third tell at once whether that one lies in a hollow: no normals are needed. The reach grows with distance: a hand's breadth on a wing, twenty metres between houses
+      this.ao = new T.WebGLRenderTarget(4, 4, o); this.fin.uniforms.tAo.value = this.ao.texture;
+      this.aoM = qmat(`uniform sampler2D t; uniform vec2 tanF; varying vec2 vUv;
+        void main(){ float w0 = textureLod(t, vUv, 0.0).a - 1.0; if (w0 < ${NK} / 9000.0) { gl_FragColor = vec4(1.0, max(w0, 0.0), 0.0, 1.0); return; }
+          float d = ${NK} / w0, R = clamp(d * 0.042, 0.1, 15.0), m = d / w0, lo = R * 0.05 + d * 0.0012, s = 0.0, j = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))); vec2 r = R / d * 0.5 / tanF;
+          for (int i = 0; i < 6; i++) { float a = (float(i) + j) * 2.61799, l = sqrt((float(i) + 0.35 + 0.6 * fract(j * 7.0)) / 6.0); vec2 o = vec2(cos(a), sin(a)) * r * l; float p = textureLod(t, vUv + o, 0.0).a - 1.0 - w0, q = textureLod(t, vUv - o, 0.0).a - 1.0 - w0, h = (p + q) * 0.5 * m;
+            s += smoothstep(lo, lo + R * 0.45 * l, h) * (1.0 - smoothstep(0.6, 1.7, h / R)) * (1.0 - smoothstep(3.0, 8.0, max(abs(p), abs(q)) * m / R)); } /* a roof far in front of the street behind it does not shade that street */
+          gl_FragColor = vec4(1.0 - s / 6.0 * (1.0 - smoothstep(5000.0, 9000.0, d)), w0, 0.0, 1.0); }`, { t: { value: null }, tanF: { value: new T.Vector2() } });
+      // how bright the picture is on the whole, kept in a single point that follows slowly
+      this.ev = new T.WebGLRenderTarget(1, 1, o); this.fin.uniforms.tEv.value = this.ev.texture; this.evNew = true;
+      this.evM = qmat(`uniform sampler2D t; uniform float rate; uniform vec2 j; varying vec2 vUv;
+        void main(){ float s = 0.0, n = 0.0; for (int y = 0; y < 8; y++) for (int x = 0; x < 12; x++) { vec4 c = textureLod(t, (vec2(float(x), float(y)) + j) / vec2(12.0, 8.0), 0.0); float l = dot(c.rgb, vec3(0.3, 0.55, 0.15)); if (!(l >= 0.0)) continue; float w = c.a < 1.01 ? 0.35 : c.a > ${NK} / 3.0 ? 0.1 : 1.0; s += log2(clamp(l, 0.002, 4.0)) * w; n += w; }
+          gl_FragColor = vec4(s / max(n, 0.01), 0.0, 0.0, rate); }`, { t: { value: null }, rate: { value: 1 }, j: { value: new T.Vector2(0.5, 0.5) } });
+      this.evM.blending = T.NormalBlending; this.evM.transparent = true;
       // from each point towards the sun: how much of the way is open sky
       this.ray = new T.WebGLRenderTarget(4, 4, o); this.fin.uniforms.ry.value = this.ray.texture;
       this.rays = qmat(`uniform sampler2D t; uniform vec2 sun; varying vec2 vUv;
@@ -216,7 +251,7 @@
     }
     size() {
       const s = this.r.getDrawingBufferSize(this.sz); if (this.rt.width === s.x && this.rt.height === s.y) return;
-      this.rt.setSize(s.x, s.y); this.ray.setSize(Math.max(2, s.x >> 2), Math.max(2, s.y >> 2)); let w = s.x, h = s.y; this.mips.forEach((m) => { w = Math.max(2, w >> 1); h = Math.max(2, h >> 1); m.setSize(w, h); });
+      this.rt.setSize(s.x, s.y); this.ray.setSize(Math.max(2, s.x >> 2), Math.max(2, s.y >> 2)); this.ao.setSize(Math.max(2, s.x >> 1), Math.max(2, s.y >> 1)); let w = s.x, h = s.y; this.mips.forEach((m) => { w = Math.max(2, w >> 1); h = Math.max(2, h >> 1); m.setSize(w, h); });
     }
     pass(mat, src, dst) { const R = this.r; mat.uniforms.t.value = src.texture; if (mat.uniforms.px) mat.uniforms.px.value.set(1 / src.width, 1 / src.height); this.quad.material = mat; R.setRenderTarget(dst); R.render(this.qs, this.qc); }
     render(camera, cockpit, shocks, haze, move) { // haze: from G.haze, or nothing; move: how far the camera travels while the shutter is open (metres in the world, w: what is nearer than this travels along), or nothing
@@ -239,6 +274,9 @@
       U.hzN.value = haze ? haze.n : 0; if (haze) { U.hz.value = haze.d; U.hzB.value = haze.box; U.hzO.value = haze.o; U.hzF.value = haze.f; }
       { const K = G.Sky, v = this.v.copy(K.sun).transformDirection(camera.matrixWorldInverse), l = K.light, k = cockpit || !this.air || K.el < -1.2 ? 0 : K.seeSun * G.smoothstep(0.02, 0.25, -v.z); U.sunV.value.set(v.x, v.y, v.z, k); U.sunC.value.set(l[0], l[1] * 0.93, l[2] * 0.8);
         if (k > 0.01) { this.rays.uniforms.sun.value.set(v.x / -v.z / U.tanF.value.x * 0.5 + 0.5, v.y / -v.z / U.tanF.value.y * 0.5 + 0.5); this.pass(this.rays, this.rt, this.ray); } else U.sunV.value.w = 0; }
+      // U.aoK: strength, thickness of the haze, half a step of the small picture. U.uEv: the brightness aimed at, and how far the picture may be darkened or lifted
+      if (this.shade > 0) { this.aoM.uniforms.tanF.value.copy(U.tanF.value); this.pass(this.aoM, this.rt, this.ao); U.aoK.value.set(this.shade, S.fog ? S.fog.density : 0, 1 / this.ao.width, 1 / this.ao.height); } else U.aoK.value.x = 0;
+      if (this.air) { const e = this.evM.uniforms, n = Math.max(G.Sky.night, G.smoothstep(14000, 75000, camera.position.y)); e.rate.value = this.evNew ? 1 : 1 - Math.exp(-this.dt * 1.6); this.evNew = false; e.j.value.set((U.seed.value * 0.618) % 1, (U.seed.value * 0.382) % 1); this.pass(this.evM, this.rt, this.ev); U.uEv.value.set(this.key, -0.35 + 0.25 * n, 0.75 - 0.55 * n); } else U.uEv.value.z = 0;
       U.mv.value.w = 0; if (move) { const v = this.v.set(move.x, move.y, move.z), m = v.length(); if (m > 1e-4) { v.transformDirection(camera.matrixWorldInverse).multiplyScalar(m); U.mv.value.set(v.x, v.y, v.z, move.w); } }
       this.pass(this.fin, this.rt, null); R.autoClear = ac; R.shadowMap.autoUpdate = au;
     }
