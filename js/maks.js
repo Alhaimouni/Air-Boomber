@@ -12,7 +12,7 @@
     CL0: 0.05, CLa: 3.0, alphaStall: 0.42, flapCL: 0.2, CD0: 0.045, k: 0.12, CDw: 0.06,
     maxG: 3, minG: -1, rollRate: 1.1, pitchRate: 0.32, yawRate: 0.1, tauRoll: 0.35, tauPitch: 0.4,
     qRef: 5000, machLimit: 25, ceiling: 1e6, gearH: 2.75, maxRot: 0.2, sinkLimit: 5, spool: 1, landPay: 600000, landText: 'Back from space and landed',
-    weapons: [], flares: 0, cam: { dist: 40, height: 7, cockpit: [0, 1.12, -6.15] },
+    weapons: [], flares: 0, cam: { dist: 40, height: 7, cockpit: [-0.44, 1.12, -6.15] },
     sound: { whine: [50, 80, 0, 'sine'], roar: [330, 0.9], rumble: [80, 1.1], ab: 1.4 }, stats: ''
   };
   const _a = new V3(), _b = new V3(), _c = new V3(), _n = new V3(), _q = new Q(), _q1 = new Q(), _e = new T.Euler(0, 0, 0, 'YXZ'), _m = new T.Matrix4(), O = new V3();
@@ -148,7 +148,7 @@
     // every flight begins here, with or without a spaceplane
     start(s) {
       G.X15.start(s); [prop, loose].forEach((q) => { if (q) g.scene.remove(q.m); }); prop = loose = orb = tank = null; t0 = -1; ready = told = laying = false; if (!s.carry) return;
-      const p = build({}); orb = p[0]; tank = p[1]; M.glowOn(orb, 9.5, 5.2, 13.5); glow.position.y = -0.8; mount(g.model, p);
+      const p = build({}), o = orb = p[0]; tank = p[1]; G.Cockpits.later(o, SPEC, () => { setTimeout(() => { if (orb === o && g.model !== o) hide(o); }, 0); return orb === o; }); M.glowOn(orb, 9.5, 5.2, 13.5); glow.position.y = -0.8; mount(g.model, p);
     },
     // nobody else uses the runway while a glider without engines is coming down to it
     clears(ap) { const f = g.flight; return !!(g.spec && g.spec.space) && f.ap === ap && (f.mode === 'entry' || f.mode === 'glide') && !(f.onGround && f.V < 2); },
