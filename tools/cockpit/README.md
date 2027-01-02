@@ -34,3 +34,9 @@ The layouts follow photographs of the real cockpits on Wikimedia Commons (looked
 displays. No photograph was within reach of the Chinook, the X3 and
 the Moon capsule, nor of the displays of the H145; these are from general knowledge. So is what the other photographs do not show: the backs of the consoles, the walls behind the seat, parts of the small print.
 The game has no fuel, so the fuel gauge and fuel flow are worked out from the throttle and change nothing in flight.
+
+## What is seen of the airframe from the seat
+
+`K.outside` in `js/cockpit.js` takes the real skin of the aircraft and keeps only the faces turned towards the eye, so the nose, shoulders and spine are those of the outside view. Markings and seams near the nose go with it (`ud.shell` is hidden from inside). On aircraft without a canopy, whatever lies straight ahead is left out. In `parts.py` the walls of `tub()` follow the rail where it narrows: anything wider sticks up beside the hood.
+
+After a change, look ahead, 40 degrees to both sides, 95 to both sides, back and up: parts that hang in the air hardly ever show straight ahead.
