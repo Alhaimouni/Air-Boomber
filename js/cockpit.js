@@ -199,7 +199,7 @@
       vec3 n = normalize(vN), v = normalize(vV); if (dot(n, v) < 0.0) n = -n;
       float f = pow(1.0 - dot(n, v), 3.0), sd = max(dot(-v, sunV), 0.0);
       float glint = pow(max(dot(reflect(-v, n), sunV), 0.0), 90.0), glare = pow(sd, 14.0); vec4 key = uWx[${G.WX.S0 + 4}]; vec3 amb = uWx[${G.WX.S0 + 3}].rgb; float see = key.w * min(1.0, dot(key.rgb, vec3(0.4))); glint *= see; glare *= see; // no glare when a cloud hides the sun
-      float s = (scr(vP.xz * 23.0) + scr(vP.zy * 31.0 + 4.0)) * pow(sd, 5.0) * see;
+      float s = (scr(vP.xz * 23.0) + scr(vP.zy * 31.0 + 4.0)) * pow(sd, 18.0) * see;
       vec3 c = mix(tint * amb, mix(vec3(0.86, 0.93, 1.0) * amb, key.rgb, glare), clamp(f * 0.7 + glare * 0.5, 0.0, 1.0)) + key.rgb * (glint * 1.4 + s * 0.4);
       float a = haze + f * 0.3 + glare * 0.1 + glint * 0.6 + s * 0.35;
       if (wet.x > 0.01) { vec2 q = abs(vP.x) > 0.3 ? vec2(vP.y, vP.z) : vec2(vP.x, vP.z - vP.y); float b = beads(q * 34.0, 0.0) + beads(q * 61.0 + 9.0, 5.0) * 0.7; c = mix(c, vec3(0.62, 0.68, 0.74) * amb, min(1.0, b)); a += b * 0.32 + wet.x * 0.03; }
@@ -381,15 +381,39 @@
       if (!m.transparent) o.renderOrder = m.vertexColors ? -4 : m === hood ? -3 : m.map ? -2 : 0; });
     c.visible = false; model.add(c); ud.cockpit = c;
 
-    // first-person exterior: the real nose ahead of the panel and the spine behind the seat, closed where the interior takes over, so the
-    // airframe is still there when you look around
-    const fp = new T.Group(), zF = heavy ? -1e9 : e[2] - 1.09, zA = e[2] + (heavy ? 1.2 : 0.7), plain = K.paint(0xeef0f2, 0.36);
-    model.updateMatrixWorld(true);
-    (ud.core ? ud.core.children.slice() : []).forEach((ch) => {
-      if (!ch.isMesh || ch.userData.fpHide) return;
-      if (ch.userData.loft) [[zF, -1], [zA, 1]].forEach((q) => { const p = K.clip(ch, q[0] - ch.position.z, q[1]); if (!p) return; if (p.userData.unit) p.material = plain; p.castShadow = true; fp.add(p); });
-      else { const bb = new T.Box3().setFromObject(ch); if (bb.max.z < zF || bb.min.z > zA || ch.userData.fpKeep) fp.add(ch.clone()); }
-    });
-    fp.visible = false; model.add(fp); ud.fp = fp;
+    if (!ud.fp && !s.heli) outside(model, s);
   };
+
+  // The airframe as the pilot sees it: the very skin of the outside view, of which only the faces turned towards the eye are kept. From inside a closed
+  // nose that leaves nothing in front of the windows but what really rises into view; from under a bubble canopy it leaves the nose, the shoulders and
+  // the spine. Markings and seams lying on the nose (ud.shell) are treated the same and put away with it, so that nothing hangs in the air.
+  const TAU = Math.PI * 2;
+  K.outside = outside; function outside(model, s) {
+    const ud = model.userData, e = new V3().fromArray(s.cam.cockpit), fp = new T.Group(), shell = new T.Group(), inv = new T.Matrix4(), M4 = new T.Matrix4(), N3 = new T.Matrix3(), a = new V3(), b = new V3(), c = new V3(), n = new V3(), q = new V3(), bb = new T.Box3(), N = 240, heavy = !!HEAVY[s.id], cols = heavy || s.heli ? null : Array.from({ length: N }, () => []);
+    model.updateMatrixWorld(true); inv.copy(model.matrixWorld).invert();
+    // where the kept skin of the fuselage is seen in each direction round the eye: [height angle, x, y, z] of both ends of every cut
+    const column = (pt) => {
+      const A = pt.map((v) => Math.atan2(v.x - e.x, e.z - v.z)); let lo = Math.min(...A), hi = Math.max(...A); if (hi - lo > Math.PI) return; // straight behind: the seat is there
+      for (let i = Math.ceil(lo / TAU * N); i <= hi / TAU * N; i++) { const t = i / N * TAU, cut = []; for (let k = 0; k < 3; k++) { const m = (k + 1) % 3, f = (t - A[k]) / (A[m] - A[k]); if (f >= 0 && f <= 1) { q.copy(pt[k]).lerp(pt[m], f); cut.push([Math.atan2(q.y - e.y, Math.hypot(q.x - e.x, q.z - e.z)), q.x, q.y, q.z]); } } if (cut.length > 1) { cut.sort((u, v) => v[0] - u[0]); cols[((i % N) + N) % N].push([cut[0], cut[cut.length - 1]]); } }
+    };
+    const facing = (o, hull) => {
+      const g = o.geometry, P = g.attributes.position, A = g.attributes.normal, I = g.index, cnt = I ? I.count : P.count, keep = []; if (!A) return; M4.multiplyMatrices(inv, o.matrixWorld); N3.getNormalMatrix(M4);
+      for (let i = 0; i + 2 < cnt; i += 3) {
+        const x = I ? I.getX(i) : i, y = I ? I.getX(i + 1) : i + 1, z = I ? I.getX(i + 2) : i + 2; a.fromBufferAttribute(P, x).applyMatrix4(M4); b.fromBufferAttribute(P, y).applyMatrix4(M4); c.fromBufferAttribute(P, z).applyMatrix4(M4);
+        n.set(0, 0, 0).add(q.fromBufferAttribute(A, x)).add(q.fromBufferAttribute(A, y)).add(q.fromBufferAttribute(A, z)).applyMatrix3(N3); q.copy(e).sub(a); b.sub(a); c.sub(a); b.cross(c); if (b.dot(n) < 0) b.negate(); if (b.dot(q) > 0 && !(heavy ? a.z < e.z - 1 && Math.abs(a.x) < 3.5 : s.heli && Math.abs(a.x) < 1.5)) { keep.push(x, y, z); if (hull) column([x, y, z].map((k) => new V3().fromBufferAttribute(P, k).applyMatrix4(M4))); }
+      }
+      if (!keep.length) return; const r = new T.BufferGeometry(); Object.keys(g.attributes).forEach((k) => r.setAttribute(k, g.attributes[k])); r.setIndex(keep); r.userData = g.userData; const ms = new T.Mesh(r, o.material); M4.decompose(ms.position, ms.quaternion, ms.scale); ms.castShadow = false; ms.receiveShadow = o.receiveShadow; ms.renderOrder = o.renderOrder; fp.add(ms);
+    };
+    let inCore = true; const walk = (o) => { if (!o.visible || o.userData.fpHide || o === ud.driver) return; if (o.isMesh && (!o.material.transparent || !inCore)) { let h = false; if (cols) { bb.setFromObject(o).applyMatrix4(inv); h = Math.abs(bb.min.x + bb.max.x) < 0.05 ? o.parent === ud.core && bb.min.x < -0.15 && bb.min.z < e.z + 0.8 : bb.min.z < e.z - 0.3 && bb.max.z > e.z && bb.min.x < 1 && bb.max.x > -1; } facing(o, h); } /* h: the fuselage, or a fairing along its side */ o.children.forEach(walk); };
+    if (ud.core) { const moves = new Set((ud.surf || []).map((k) => k.pivot).concat(ud.struts || [])); ud.core.children.forEach((o) => { if (!moves.has(o)) walk(o); }); }
+    const own = new Set([ud.core, ud.gear, ud.cockpit].concat(ud.flames || [], ud.nozzles || [], ud.stores || [], ud.keep || [], (ud.surf || []).map((k) => k.pivot))), wide = Math.max(1.6, (s.length || 15) * 0.06);
+    inCore = false; if (!s.heli) model.children.slice().forEach((o) => { if (own.has(o) || !o.visible) return; bb.setFromObject(o).applyMatrix4(inv); if (bb.isEmpty() || bb.min.z > e.z + 1 || bb.max.x > wide || bb.min.x < -wide) return; walk(o); shell.add(o); });
+    // between the shoulder of the fuselage and the cockpit's own rail the outside model has its canopy frame, which is hidden from inside: close that gap
+    if (cols) {
+      const pos = [], idx = [], rim = cols.map((l) => { if (!l.length) return null; l.sort((u, v) => v[0][0] - u[0][0]); let low = l[0][1]; for (const k of l) { if (k[0][0] < low[0] - 0.03) break; if (k[1][0] < low[0]) low = k[1]; } return low; });
+      rim.forEach((v, i) => { const t = i / N * TAU, d = v && Math.hypot(v[1] - e.x, v[3] - e.z), w = v && Math.min(0.3, d * 0.5); pos.push(...(v ? [v[1], v[2], v[3], e.x + Math.sin(t) * w, Math.min(v[2] - 0.05, e.y - 0.9), e.z - Math.cos(t) * w] : [0, 0, 0, 0, 0, 0])); const j = (i + 1) % N; if (v && rim[j] && Math.abs(v[0] - rim[j][0]) < 0.2) idx.push(i * 2, i * 2 + 1, j * 2, j * 2, i * 2 + 1, j * 2 + 1); });
+      if (idx.length) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setIndex(idx); const k = new T.Mesh(g, new T.MeshStandardMaterial({ color: (ud.baseColor || new T.Color(0x6a7078)).clone().multiplyScalar(0.42), roughness: 0.6, metalness: 0.1, side: T.DoubleSide })); k.receiveShadow = true; fp.add(k); }
+    }
+    model.add(shell); ud.shell = shell; fp.visible = false; model.add(fp); ud.fp = fp;
+  }
 })();

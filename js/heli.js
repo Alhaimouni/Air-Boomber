@@ -98,6 +98,7 @@
     });
     H.gun = grp.gun; H.stab = grp.stab; H.gear = grp.gear; if (D.fold) ud.gear = grp.gear; ud.driver = null;
     ud.engines = D.points.exhaust.slice(); ud.jets = { L: D.points.exhaust.map((q) => ({ x: q[0], y: q[1], z: q[2], r: 0.3, n: 1 })), fan: true };
+    if (!opt.noCockpit) K.outside(m, spec); // stub wings and engine pods seen from the seat
     if (!opt.parked) { if (!opt.noCockpit || opt.detail) G.Lights.mount(m, spec); } pose(m, REST, 0);
   }
   const REST = { rpm: 0, pitch: 0, roll: 0, yaw: 0, gear: 1, V: 0, throttle: 0, onGround: true };

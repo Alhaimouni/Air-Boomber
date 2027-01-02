@@ -271,7 +271,7 @@
     if (P) { const mv = [P.stick, P.stick2, P.thr, P.gearH, P.flapL, P.brkL].concat(P.levers || [], (P.arms || []).map((a) => a.up), (P.arms || []).map((a) => a.fore)).filter(Boolean); if (P.wheel) { F(P.turn, []); F(P.wheel, [P.turn]); F(P.wheel2, []); } mv.forEach((o) => F(o, [P.wheel, P.wheel2])); F(ud.cockpit, mv.concat(P.co ? [P.co.group] : [], P.real ? [P.real.group] : [])); }
     if (ud.swing) ud.surf.filter((q) => q.kind === 'sweep').forEach((q) => F(q.pivot, ud.surf.filter((s) => s.inSwing).map((s) => s.pivot)));
     if (ud.fp) F(ud.fp, []); if (ud.core) { const mv = (ud.surf || []).filter((q) => q.kind === 'nose').map((q) => q.pivot).concat(ud.struts || []); if (ud.driver) F(ud.driver, []); mv.forEach((o) => F(o, [])); F(ud.core, [ud.driver].concat(mv)); }
-    F(m, [ud.core, ud.gear, ud.cockpit, ud.fp].concat(ud.flames || [], ud.nozzles || [], ud.stores || [], ud.keep || [], (ud.surf || []).map((q) => q.pivot)));
+    if (ud.shell) F(ud.shell, []); F(m, [ud.core, ud.gear, ud.cockpit, ud.fp, ud.shell].concat(ud.flames || [], ud.nozzles || [], ud.stores || [], ud.keep || [], (ud.surf || []).map((q) => q.pivot)));
     (ud.keep || []).forEach((o) => F(o, [])); // bay doors that lie flush in the skin: they stay when the gear is hidden
   }
   G.buildAircraft = function (spec, opt) {
@@ -287,7 +287,7 @@
     if (ud.gear) { m.add(ud.gear); const own = new Map(); const hull = (ud.core || m).children.find((o) => o.userData.loft); ud.gear.traverse((o) => { if (o.userData.skin && hull && !spec.civil && spec.id !== 'x29') { o.material = hull.material; return; } if (!o.isMesh || !o.material.isMeshStandardMaterial || o.material === ud.brakeMat) return; let q = own.get(o.material); if (!q) { const door = !o.material.userData.noPaint; q = o.material.clone(); q.userData = { noPaint: true }; if (door && !spec.civil) q.color.copy(ud.baseColor); K.coat(q, { kind: 'trim' }); own.set(o.material, q); } o.material = q; }); }
     K.dress(m, m, spec.id + (K.full ? '|1' : '|0'));
     m.traverse((o) => { if (o.isMesh) { o.castShadow = o.material.blending !== T.AdditiveBlending && !o.userData.noCast && nav.indexOf(o.material) < 0; o.receiveShadow = !!o.material.isMeshStandardMaterial && (!o.material.transparent || !!o.material.userData.decal); } });
-    if (!opt.noCockpit && !spec.rocket) { K.addCockpit(m, spec); K.dress(m, ud.fp); }
+    if (!opt.noCockpit && !spec.rocket) { K.addCockpit(m, spec); }
     if (K.full) { if (info.swing) swingWings(m, info.swing); G.poseAircraft(m, REST, 0); if (!opt.parked) G.Lights.mount(m, spec); bake(m); if (!opt.parked && !opt.noCockpit) { G.Vapour.mount(m, spec); G.Flex.mount(m, spec); } }
     return m;
   };

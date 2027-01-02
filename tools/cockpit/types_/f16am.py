@@ -299,7 +299,7 @@ def seat(): # ACES II
     s = Panel((.222, -.597, -.10), X, unit(V(0, -.02, 1)), 24, 100, bg='#d9a51c'); s.p.hatch(0, 0, 24, 100, step=9); s.p.rect(7, 2, 10, 96, '#141414'); s.text(12, 50, 'EMERGENCY MANUAL CHUTE', 3.6, YEL, rot=-90); s.put(slab(.028, .106, .016, .006, .003), 12, 50, -15.5, col='#a97a1a', rough=.45, metal=.3); s.put(slab(.024, .100, .002, .003, .0005), 12, 50, .2, col=1., rough=.5, uv=s.uv)
     # lap belts over the cushion
     for sd in (-1, 1): add(sheet([[(sd * (.205 - t * .12), -.735 + .05 * math.sin(t * 3) , .06 - t * .06 + w) for w in (-.022, .022)] for t in np.linspace(0, 1, 8)], 60, .002, flip=sd < 0), col='#6b7268', rough=.95)
-    add(tube([(-.215, -.63, .12), (-.225, -.55, .22), (-.235, -.5, .33)], .03, 16, 6), col='#2f9a48', rough=.35); add(tube([(-.235, -.50, .33), (-.24, -.46, .36)], .012, 10, 1), col='#9aa0a3', rough=.3, metal=.8) # the bottle of oxygen
+    add(tube([(-.215, -.63, .12), (-.225, -.55, .22), (-.235, -.5, .33)], .024, 16, 6), col='#24402d', rough=.45); add(tube([(-.235, -.50, .33), (-.24, -.46, .36)], .012, 10, 1), col='#9aa0a3', rough=.3, metal=.8) # the bottle of oxygen
 
 def stick(): # its own frame: the origin is where it stands on the console, the grip runs along +y; the game puts the hand round it at GY
     GY = .115; g = 'stick'
