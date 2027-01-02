@@ -314,7 +314,6 @@
     if (code === 'KeyV') { g.view = 1 - g.view; g.camYaw = 0; g.camPitch = 0; }
     if (code === 'KeyX' && g.ammo.length) { g.weaponIdx = (g.weaponIdx + 1) % g.ammo.length; msg('Selected ' + g.currentWeapon().def.name); G.audio.click(); }
     { const t = G.Lights.press(code, save.lights, g.model, f.gear); if (t) { msg(t); G.audio.click(); persist(); } }
-    if (code === 'KeyR') restart();
     if (code === 'KeyN') g.mapRange = g.mapRange === 6000 ? 12000 : g.mapRange === 12000 ? 30000 : g.mapRange === 30000 ? 60000 : g.mapRange === 60000 ? 300000 : 6000;
     if (code === 'Home') { g.camYaw = 0; g.camPitch = 0; }
   }
@@ -374,7 +373,7 @@
   $('startCity').innerHTML = G.CITIES.map((c, i) => `<option value="${i}">${c.name}</option>`).join('');
   $('startCity').onchange = (e) => { save.startCity = +e.target.value; persist(); modeUI(); };
   G.onCrush = (res) => earn(Math.round(res.money / 100) * 100, (res.destroyed ? res.destroyed + ' crushed' : 'damage') + ' by a falling tower');
-  $('btnResume').onclick = resume; $('btnHangar').onclick = toHangar; $('btnSumHangar').onclick = toHangar; $('btnAgain').onclick = () => restart(); $('btnRestart').onclick = () => restart();
+  $('btnResume').onclick = resume; $('btnHangar').onclick = toHangar; $('btnSumHangar').onclick = toHangar; $('btnAgain').onclick = () => restart();
   $('btnResetCity').onclick = () => location.reload();
   // ---------- game modes and the hangar menu
   const MODES = ['free', 'mission', 'landing', 'story'], MODE_NAMES = { story: 'Story', free: 'Free flight', mission: 'Strike mission', landing: 'Landing challenge' };
