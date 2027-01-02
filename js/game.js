@@ -943,7 +943,7 @@
   function syncModel(dt) {
     const f = g.flight, m = g.model, ud = m.userData, fx = G.fx;
     const cockpit = g.view === 1 && g.state === 'fly';
-    if (ud.cockpit) ud.cockpit.visible = cockpit; if (ud.core) ud.core.visible = !cockpit || !!g.spec.rocket; if (ud.fp) ud.fp.visible = cockpit;
+    if (ud.cockpit) ud.cockpit.visible = cockpit; if (ud.core) ud.core.visible = !cockpit || !!g.spec.rocket; if (ud.fp) ud.fp.visible = cockpit; if (ud.shell) ud.shell.visible = !cockpit;
     // drive every moving part from the flight state: gear legs and doors, flaps, slats, control surfaces, brakes, nozzles
     const c = f.ctl || pose;
     pose.gear = f.gear; pose.flaps = f.flaps; pose.brake = f.brake; pose.pitch = f.ctl ? c.pitch : 0; pose.roll = f.ctl ? c.roll : 0; pose.yaw = f.ctl ? c.yaw : 0;

@@ -4,7 +4,7 @@
 //   G.Cockpits.need(id)  K.realPit(id) -> builds it into the cockpit group; G.Cockpits.draw(g) draws its displays
 (function () {
   'use strict';
-  const T = THREE, K = G.AF, V3 = T.Vector3, clamp = G.clamp, VER = 2, OF = { f16jo: 'f16am', f16: 'f16c', f22: 'f22', f35: 'f35', f14: 'f14d', x29: 'x29', su27: 'su27', mig29: 'mig29', su57: 'su57', su47: 'su47', typhoon: 'typhoon', rafale: 'rafale', j20: 'j20', a10: 'a10c', f117: 'f117', sr71: 'sr71', b52: 'b52', b1: 'b1b', b2: 'b2', xb70: 'xb70', tu160: 'tu160', a320: 'a320', beluga: 'beluga', a380: 'a380', b747: 'b747', concorde: 'concorde', an225: 'an225', apache: 'ah64', blackhawk: 'uh60', chinook: 'ch47', h145: 'h145', jetranger: 'b206', raider: 's97', x3: 'x3', x15: 'x15', rocket: 'orion', maks: 'maks', laguna: 'laguna' }, DIRT = { laguna: 0.3, orion: 0.25, f22: 0.45, f35: 0.3, su57: 0.35, rafale: 0.45, j20: 0.4, typhoon: 0.7 }, all = {};
+  const T = THREE, K = G.AF, V3 = T.Vector3, clamp = G.clamp, VER = 3, OF = { f16jo: 'f16am', f16: 'f16c', f22: 'f22', f35: 'f35', f14: 'f14d', x29: 'x29', su27: 'su27', mig29: 'mig29', su57: 'su57', su47: 'su47', typhoon: 'typhoon', rafale: 'rafale', j20: 'j20', a10: 'a10c', f117: 'f117', sr71: 'sr71', b52: 'b52', b1: 'b1b', b2: 'b2', xb70: 'xb70', tu160: 'tu160', a320: 'a320', beluga: 'beluga', a380: 'a380', b747: 'b747', concorde: 'concorde', an225: 'an225', apache: 'ah64', blackhawk: 'uh60', chinook: 'ch47', h145: 'h145', jetranger: 'b206', raider: 's97', x3: 'x3', x15: 'x15', rocket: 'orion', maks: 'maks', laguna: 'laguna' }, DIRT = { laguna: 0.3, orion: 0.25, f22: 0.45, f35: 0.3, su57: 0.35, rafale: 0.45, j20: 0.4, typhoon: 0.7 }, all = {};
   const pic = (src, srgb) => new Promise((ok, no) => { const i = new Image(); i.onload = () => { const t = new T.Texture(i); t.flipY = false; t.colorSpace = srgb ? T.SRGBColorSpace : T.NoColorSpace; t.anisotropy = 8; t.needsUpdate = true; (i.decode ? i.decode() : Promise.resolve()).then(() => ok(t), () => ok(t)); }; i.onerror = no; i.src = src; });
   const C = G.Cockpits = {
     has: (id) => !!OF[id], ready: (id) => !!(all[OF[id]] && all[OF[id]].data),
@@ -15,7 +15,7 @@
         .catch((err) => { console.warn('No cockpit for ' + id, err); setTimeout(() => { e.wait = null; }, 20000); return false; }));
     },
     // the aircraft is already flying with the plain interior when the real one arrives
-    later(model, s, current) { if (!C.has(s.id) || C.ready(s.id)) return; C.need(s.id).then((ok) => { if (!ok || !current()) return; const ud = model.userData; model.remove(ud.cockpit, ud.fp); ud.fp.traverse((o) => { if (o.isMesh) o.visible = false; }); K.addCockpit(model, s); K.dress(model, ud.fp); }); }
+    later(model, s, current) { if (!C.has(s.id) || C.ready(s.id)) return; C.need(s.id).then((ok) => { if (!ok || !current()) return; const ud = model.userData; model.remove(ud.cockpit); K.addCockpit(model, s); }); }
   };
 
   // ---------- the displays: one canvas for each cockpit (its places come with the cockpit file), redrawn ten times a second. What is on a place follows

@@ -91,18 +91,19 @@ def stack(s, x, w, y, h, subs, bg='#1f2122', gap=2): # sub-panels below one anot
 # ---------- the tub
 def tub(line=None, col='#17191a', floor='#141516', rail='#232627', inner='#3c4145', dx=0, top=-.372, front=-1.14, pipes=True, hooks=True, deck=True, hose=True, arch='rear', cw=.196, ycon=-.588, zcon=-.447, pedals=True, tun=.234, tunnel='#2b2e30', placard=None):
     add(box(1.0 + 2 * dx, .02, 1.9), (0, -1.06, -.25), col=floor, rough=.9, big=True); W = .440 + dx
-    if line: P = [(0, line[0][1] - .055)] + [(x * .97 + .004, y - .055 - .03 * (x - .098) / .28) for x, y in line] + [(W + .01, -.43)]; both(sheet([[(x, y, front) for y in (q, -1.06)] for x, q in P]), (0, 0, 0), col=floor, rough=.9, big=True)
-    zs = np.linspace(front, .66, 9); both(sheet([[(W, -1.07, z), (W - .012, -.60, z), (W - .004, -.54, z), (W, -.46, z), (W - .006, top - .028, z), (W - .016, top, z)] for z in zs], 60, flip=True), (0, 0, 0), col=col, rough=.8, big=True)
+    px = lambda z: 1 if z > -.62 else 1 - .17 * ((-.62 - z) / .5) ** 1.5; lo = lambda z: .05 * max(0, (-.72 - z) / .4) ** 1.6
+    if line: # the wall in front, behind the hood: it follows the edge of the hood, then meets the rails at their front end
+        r0 = (.418 + dx) * .83; rt = top + .372 - .052; P = [(0, line[0][1] - .055)] + [(x * .97 + .004, y - .055 - .03 * (x - .098) / .28) for x, y in line if x * .97 < r0 - .05 and y > rt - .28] + [(x * r0 / .347, rt + .052 + y) for x, y in ((.335, -.374), (.380, -.392), (.415, -.408), (.432, -.425))] + [(W + .012, rt - .42)]; both(sheet([[(x, y, front) for y in (q, -1.06)] for x, q in P]), (0, 0, 0), col=floor, rough=.9, big=True)
+    zs = [front, -1.0, -.86, -.74, -.62, -.4, 0, .3, .66]; both(sheet([[(W, -1.07, z), (W - .012, -.60, z), (W - .004, -.54, z), (W * px(z), -.46 - lo(z), z), ((W - .006) * px(z), top - .028 - lo(z), z), ((W - .016) * px(z), top - lo(z), z)] for z in zs], 60, flip=True), (0, 0, 0), col=col, rough=.8, big=True)
     both(box(.006, .012, 1.66, 2e-3), (W - .009, -.452, -.24), col='#26292b', rough=.6, big=True)
     for z in (-.52, -.30, -.02, .24): both(box(.007, .17, .022, 2e-3), (W - .0055, -.475, z), eul(z=-1), col=rail, rough=.65)
     if pipes:
-        for k, c in ((0, '#0f1011'), (.011, '#16181a'), (.020, '#0f1011')): both(tube([(W - .009, -.415 - k, z) for z in (-.95, -.5, 0, .55)], .0042, 8, 1), (0, 0, 0), col=c, rough=.7)
-        for z in np.arange(-.9, .5, .17): both(box(.010, .036, .010, 1e-3), (W - .009, -.425, z), col='#5d6265', rough=.4, metal=.6)
+        for k, c in ((0, '#0f1011'), (.011, '#16181a'), (.020, '#0f1011')): both(tube([((W - .010) * px(z) - .002 * (z < -.62), -.415 - k - lo(z), z) for z in (-.95, -.86, -.74, -.62, -.5, 0, .55)], .0042, 8, 1), (0, 0, 0), col=c, rough=.7)
+        for z in np.arange(-.9, .5, .17): both(box(.010, .036, .010, 1e-3), ((W - .010) * px(z), -.425 - lo(z), z), col='#5d6265', rough=.4, metal=.6)
     xi = W - .204 if cw == .196 else W - .008 - cw; both(sheet([[(xi, ycon - .002, z), (xi - .004, ycon - .13, z), (xi - .004, -1.05, z)] for z in (zcon - .008, 0, .6)]), (0, 0, 0), col=inner, rough=.6, big=True)
     if tun: both(sheet([[(tun, y, z) for z in (z1, -.9, -1.12)] for y, z1 in ((S1[0][1] + .003, S1[0][2]), (S1[0][1] * .45 + ycon * .55, S1[0][2] * .45 + zcon * .55) if S1 is not F.S1 else (-.49, -.600), (ycon, zcon), (-1.05, zcon))]), (0, 0, 0), col=tunnel, rough=.7, big=True)
     if pedals: both(box(.098, .135, .016, 4e-3), (.166, -.90, -.93), eul(x=-28), col='#3a3e41', rough=.5, metal=.4); [both(box(.098, .004, .005, 1e-3), (.166, -.85 - i * .022, -.915 + i * -.0115), eul(x=-28), col='#15171a', rough=.8) for i in range(5)]; both(tube([(.166, -.84, -.96), (.166, -.70, -1.05)], .010, 10, 1), (0, 0, 0), col='#777c80', rough=.4, metal=.6)
     dy = top + .372; prof = [(.418, -.392), (.416, -.372), (.419, -.362), (.430, -.358), (.446, -.3575), (.450, -.350), (.462, -.349), (.474, -.353), (.492, -.366), (.520, -.400), (.535, -.47)]
-    px = lambda z: 1 if z > -.62 else 1 - .17 * ((-.62 - z) / .5) ** 1.5; lo = lambda z: .05 * max(0, (-.72 - z) / .4) ** 1.6
     both(sheet([[((x + dx) * px(z), y + dy - lo(z), z) for x, y in prof] for z in np.linspace(-1.12, .78, 24)], 30, flip=True), (0, 0, 0), col=rail, rough=.55, big=True)
     both(tube([((.4475 + dx) * px(z), dy - .354 - lo(z), z) for z in np.linspace(-1.1, .74, 20)], .0045, 8, 1), (0, 0, 0), col='#0c0d0d', rough=.85)
     for z in np.linspace(-.6, .6, 13): both(lathe(((.0035, 0), (.0035, .0008), (.0025, .0014)), 10), (.482 + dx, dy - .3585, z), rot((0, 0, 1), (1, -.72, 0)), col='#63686b', rough=.4, metal=.7)
